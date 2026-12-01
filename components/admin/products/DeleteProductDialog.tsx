@@ -1,0 +1,52 @@
+'use client';
+
+import React from 'react';
+import type { AdminProductSummary } from '../../../types/product.types';
+
+interface DeleteProductDialogProps {
+  product: AdminProductSummary | null;
+  deleting: boolean;
+  error?: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}
+
+export default function DeleteProductDialog({
+  product,
+  deleting,
+  error,
+  onCancel,
+  onConfirm,
+}: DeleteProductDialogProps) {
+  if (!product) return null;
+
+  return (
+    <div className="modal-backdrop" onClick={() => !deleting && onCancel()}>
+      <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
+        <h3>Delete product?</h3>
+        <p className="muted" style={{ marginBottom: 12 }}>
+          This will permanently delete <strong>“{product.name}”</strong> ({product.slug}). This action cannot be undone.
+        </p>
+        {error && (
+          <div className="auth-error" style={{ marginBottom: 12, textAlign: 'left' }}>
+            {error}
+          </div>
+        )}
+        <div className="btn-row">
+          <button type="button" className="btn ghost" onClick={onCancel} disabled={deleting}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn"
+            style={{ background: '#b42318', color: '#fff' }}
+            onClick={onConfirm}
+            disabled={deleting}
+          >
+            {deleting ? 'Deleting...' : 'Delete Product'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

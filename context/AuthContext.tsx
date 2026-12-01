@@ -1,0 +1,221 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { authService } from '../services/auth.service';
+import { tokenStorage } from '../lib/tokenStorage';
+import { getCartToken } from '../lib/cartStorage';
+import { normalizeAuthResponse, isAdminRole } from '../lib/authHelpers';
+import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, PendingAction } from '../types/auth.types';
+
+interface AuthContextValue {
+  user: AuthUser | null;
+  accessToken: string | null;
+  refreshToken: string | null;
+  isAuthenticated: boolean;
+  isAdmin: boolean;
+  loading: boolean;
+  authModalOpen: boolean;
+  openAuthModal: (pending?: PendingAction) => void;
+  closeAuthModal: () => void;
+  login: (data: LoginRequest) => Promise<AuthSession | null>;
+  register: (data: RegisterRequest) => Promise<unknown>;
+  verifyEmail: (email: string, code: string) => Promise<AuthSession | null>;
+  logout: () => void;
+  logoutAll: () => Promise<void>;
+  changePassword: (currentPassword: string, newPassword: string) => Promise<AuthSession | null>;
+  forgotPassword: (email: string) => Promise<void>;
+  resetPassword: (token: string, newPassword: string) => Promise<void>;
+  resendOtp: (email: string) => Promise<void>;
+  googleLogin: (idToken: string) => Promise<AuthSession | null>;
+  refreshSession: () => Promise<string | null>;
+  requireAuth: (action: () => void | Promise<void>) => void;
+}
+
+const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [refreshToken, setRefreshToken] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const pendingActionRef = useRef<PendingAction | null>(null);
+  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  const router = useRouter();
+
+  const applySession = useCallback((session: AuthSession | null) => {
+    if (!session) return;
+    setUser(session.user);
+    setAccessToken(session.tokens.accessToken);
+    if (session.tokens.refreshToken) setRefreshToken(session.tokens.refreshToken);
+    tokenStorage.set({ accessToken: session.tokens.accessToken, refreshToken: session.tokens.refreshToken ?? undefined });
+  }, []);
+
+  const clearSession = useCallback(() => {
+    setUser(null);
+    setAccessToken(null);
+    setRefreshToken(null);
+    tokenStorage.clear();
+  }, []);
+
+  const refreshSession = useCallback(async (): Promise<string | null> => {
+    if (refreshPromiseRef.current) return refreshPromiseRef.current;
+    const rt = refreshToken ?? tokenStorage.getRefresh();
+    if (!rt) { clearSession(); return null; }
+    const p = (async () => {
+      try {
+        const raw = await authService.refresh({ refreshToken: rt });
+        const session = normalizeAuthResponse(raw);
+        if (!session) { clearSession(); return null; }
+        applySession(session);
+        return session.tokens.accessToken;
+      } catch {
+        clearSession();
+        return null;
+      } finally {
+        refreshPromiseRef.current = null;
+      }
+    })();
+    refreshPromiseRef.current = p;
+    return p;
+  }, [refreshToken, applySession, clearSession]);
+
+  useEffect(() => {
+    const at = tokenStorage.getAccess();
+    const rt = tokenStorage.getRefresh();
+    if (at) setAccessToken(at);
+    if (rt) setRefreshToken(rt);
+    if (rt) {
+      refreshSession().finally(() => setLoading(false));
+    } else {
+      setLoading(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const runPending = useCallback(async () => {
+    if (pendingActionRef.current) {
+      const pa = pendingActionRef.current;
+      pendingActionRef.current = null;
+      setAuthModalOpen(false);
+      try { await pa.run(); } catch { /* ignore */ }
+    } else {
+      setAuthModalOpen(false);
+    }
+  }, []);
+
+  const login = useCallback(async (data: LoginRequest) => {
+    const raw = await authService.login(data, getCartToken());
+    const session = normalizeAuthResponse(raw, { email: data.email });
+    if (!session) throw new Error('Invalid login response');
+    const hadPending = !!pendingActionRef.current;
+    applySession(session);
+    await runPending();
+    // Stay on current page - navbar will be updated by AuthProvider
+    // Only redirect admins to their dashboard
+    if (isAdminRole(session.user.role)) {
+      router.push('/admin/dashboard');
+    }
+    // For non-admin users, we stay on the current page
+    // The navbar will automatically update to show the authenticated user
+    return session;
+  }, [applySession, runPending, router, isAdminRole]);
+
+  const register = useCallback(async (data: RegisterRequest) => {
+    return authService.register(data);
+  }, []);
+
+  const verifyEmail = useCallback(async (email: string, code: string) => {
+    const raw = await authService.verifyEmail({ email, code }, getCartToken());
+    const session = normalizeAuthResponse(raw, { email });
+    if (session) {
+      const hadPending = !!pendingActionRef.current;
+      applySession(session);
+      await runPending();
+      if (isAdminRole(session.user.role)) router.push('/admin/dashboard');
+      else if (!hadPending) router.push('/account');
+    }
+    return session;
+  }, [applySession, runPending, router]);
+
+  const logout = useCallback(() => {
+    clearSession();
+    router.push('/');
+  }, [clearSession, router]);
+
+  const logoutAll = useCallback(async () => {
+    try { await authService.logoutAll(accessToken); } catch { /* ignore */ }
+    clearSession();
+    router.push('/');
+  }, [accessToken, clearSession, router]);
+
+  const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
+    const raw = await authService.changePassword({ currentPassword, newPassword }, accessToken);
+    const session = normalizeAuthResponse(raw);
+    if (session) applySession(session);
+    return session;
+  }, [accessToken, applySession]);
+
+  const forgotPassword = useCallback(async (email: string) => {
+    await authService.forgotPassword({ email });
+  }, []);
+
+  const resetPassword = useCallback(async (token: string, newPassword: string) => {
+    await authService.resetPassword({ token, newPassword });
+  }, []);
+
+  const resendOtp = useCallback(async (email: string) => {
+    await authService.resendOtp({ email });
+  }, []);
+
+  const googleLogin = useCallback(async (idToken: string) => {
+    const raw = await authService.google({ idToken }, getCartToken());
+    const session = normalizeAuthResponse(raw);
+    if (session) {
+      const hadPending = !!pendingActionRef.current;
+      applySession(session);
+      await runPending();
+      if (isAdminRole(session.user.role)) router.push('/admin/dashboard');
+      else if (!hadPending) router.push('/account');
+    }
+    return session;
+  }, [applySession, runPending, router]);
+
+  const openAuthModal = useCallback((pending?: PendingAction) => {
+    if (pending) pendingActionRef.current = pending;
+    setAuthModalOpen(true);
+  }, []);
+
+  const closeAuthModal = useCallback(() => {
+    pendingActionRef.current = null;
+    setAuthModalOpen(false);
+  }, []);
+
+  const requireAuth = useCallback((action: () => void | Promise<void>) => {
+    if (user || accessToken) {
+      try { void action(); } catch { /* ignore */ }
+    } else {
+      openAuthModal({ run: action });
+    }
+  }, [user, accessToken, openAuthModal]);
+
+  const value = useMemo<AuthContextValue>(() => ({
+    user, accessToken, refreshToken,
+    isAuthenticated: !!user || !!accessToken,
+    isAdmin: isAdminRole(user?.role),
+    loading, authModalOpen, openAuthModal, closeAuthModal,
+    login, register, verifyEmail, logout, logoutAll, changePassword,
+    forgotPassword, resetPassword, resendOtp, googleLogin, refreshSession, requireAuth,
+  }), [user, accessToken, refreshToken, loading, authModalOpen, openAuthModal, closeAuthModal,
+    login, register, verifyEmail, logout, logoutAll, changePassword, forgotPassword,
+    resetPassword, resendOtp, googleLogin, refreshSession, requireAuth]);
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error('useAuth must be used within AuthProvider');
+  return ctx;
+}
