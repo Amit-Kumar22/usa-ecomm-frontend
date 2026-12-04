@@ -124,7 +124,7 @@ function AdjustmentApprovalsInner() {
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
       {toast && <div className="auth-success" style={{ marginBottom: 16 }}>{toast}</div>}
 
-      <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+      <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
         {TABS.map((t) => (
           <button
             key={t.key}

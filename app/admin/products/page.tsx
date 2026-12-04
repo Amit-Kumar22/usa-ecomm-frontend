@@ -1,17 +1,25 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Download, Loader2, Plus, Upload } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminProductService } from '../../../services/admin/admin-product.service';
 import { adminCategoryService } from '../../../services/admin/admin-category.service';
 import type { AdminCategory } from '../../../types/category.types';
 import type { AdminProductSummary, ProductStatus } from '../../../types/product.types';
+import type { CsvImportReport } from '../../../types/product-csv.types';
+import {
+  describeCsvError,
+  downloadBlob,
+  ensureUtf8Bom,
+  productCsvFilename,
+} from '../../../lib/product-csv';
 import ProductFilters from '../../../components/admin/products/ProductFilters';
 import ProductTable from '../../../components/admin/products/ProductTable';
 import ProductForm, { type ProductModalTab } from '../../../components/admin/products/ProductForm';
 import DeleteProductDialog from '../../../components/admin/products/DeleteProductDialog';
+import ImportCsvDialog from '../../../components/admin/products/ImportCsvDialog';
 
 function ProductsInner() {
   const { accessToken } = useAuth();
@@ -51,6 +59,11 @@ function ProductsInner() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  // CSV import / export state
+  const [exporting, setExporting] = useState(false);
+  const exportingRef = useRef(false);
+  const [importOpen, setImportOpen] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -186,6 +199,36 @@ function ProductsInner() {
     }
   };
 
+  const handleExportCsv = async () => {
+    if (exportingRef.current) return;
+    if (!accessToken) {
+      setError('Not authenticated. Please log in again.');
+      return;
+    }
+    exportingRef.current = true;
+    setExporting(true);
+    setError('');
+    try {
+      const blob = await adminProductService.exportCsv(accessToken);
+      const csvBlob = await ensureUtf8Bom(blob);
+      downloadBlob(csvBlob, productCsvFilename());
+      showToast('Products CSV exported successfully (one row per variant).');
+    } catch (err: unknown) {
+      setError(describeCsvError(err, 'Failed to export products CSV.'));
+    } finally {
+      exportingRef.current = false;
+      setExporting(false);
+    }
+  };
+
+  const handleImported = (report: CsvImportReport) => {
+    setError('');
+    refreshAll();
+    showToast(
+      `Import complete: ${report.productsCreated} product(s) created, ${report.productsUpdated} updated.`,
+    );
+  };
+
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
@@ -195,13 +238,32 @@ function ProductsInner() {
             Manage catalog products, pack-size variants, images, nutrition facts, and publishing.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => openModal('create', null, 'basic')}
-        >
-          <Plus size={16} /> Add Product
-        </button>
+        <div className="panel-actions csv-page-actions">
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => setImportOpen(true)}
+            disabled={exporting}
+          >
+            <Upload size={16} /> Import CSV
+          </button>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={handleExportCsv}
+            disabled={exporting}
+          >
+            {exporting ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
+            {exporting ? 'Exporting...' : 'Export CSV'}
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => openModal('create', null, 'basic')}
+          >
+            <Plus size={16} /> Add Product
+          </button>
+        </div>
       </div>
 
       {/* KPI Summary Cards */}
@@ -312,6 +374,13 @@ function ProductsInner() {
         error={deleteError}
         onCancel={() => setDeleteTarget(null)}
         onConfirm={handleConfirmDelete}
+      />
+
+      <ImportCsvDialog
+        open={importOpen}
+        token={accessToken}
+        onClose={() => setImportOpen(false)}
+        onImported={handleImported}
       />
     </>
   );

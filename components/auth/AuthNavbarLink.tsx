@@ -1,147 +1,145 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ChevronDown, Heart, LogOut, MapPin, Package, Shield, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { User, LogOut, ChevronDown, MapPin } from 'lucide-react';
 
 /**
- * Navbar authentication link that shows:
- * - "Sign In" when not logged in (opens auth modal)
- * - User name + profile icon with dropdown when logged in
+ * Navbar authentication control:
+ * - "Sign In" button when logged out (opens auth modal)
+ * - Account trigger + dropdown menu (profile, orders, addresses, wishlist, logout) when logged in
  */
 export function AuthNavbarLink() {
-  const { user, isAuthenticated, openAuthModal, closeAuthModal } = useAuth();
+  const { user, isAuthenticated, isAdmin, openAuthModal, logout } = useAuth();
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Close dropdown when clicking outside
   useEffect(() => {
+    if (!showDropdown) return;
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setShowDropdown(false);
       }
     };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowDropdown(false);
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const handleSignInClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    // Open the auth modal
-    openAuthModal();
-    setShowDropdown(false);
-  };
-
-  const handleProfileClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setShowDropdown(!showDropdown);
-  };
-
-  const handleDropdownItemClick = (item: string) => {
-    setShowDropdown(false);
-    
-    if (item === 'logout') {
-      closeAuthModal();
-    }
-  };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showDropdown]);
 
   if (!isAuthenticated) {
     return (
       <button
+        type="button"
         className="account-link"
-        onClick={handleSignInClick}
+        onClick={(e) => {
+          e.stopPropagation();
+          setShowDropdown(false);
+          openAuthModal();
+        }}
         aria-label="Sign in"
       >
-        <User size={16} /> Sign In
+        <User size={18} />
+        <span>Sign In</span>
       </button>
     );
   }
 
-  // User is authenticated - show profile name and dropdown
-  const name = user?.fullName || user?.name || 'Account';
+  const displayName = user?.fullName || user?.name || user?.email?.split('@')[0] || 'Account';
+  const initial = displayName.trim().charAt(0).toUpperCase() || 'A';
+
+  const handleLogout = () => {
+    setShowDropdown(false);
+    logout();
+  };
 
   return (
-    <div className="navbar-profile-dropdown" style={{ position: 'relative', display: 'inline-block' }}>
-      <div
-        onClick={(e) => {
-          e.stopPropagation();
-          setShowDropdown(!showDropdown);
-        }}
-        style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px' }}
-        ref={dropdownRef}
+    <div className="navbar-profile-dropdown" ref={dropdownRef}>
+      <button
+        type="button"
+        className="navbar-profile-trigger"
+        onClick={() => setShowDropdown((prev) => !prev)}
+        aria-expanded={showDropdown}
+        aria-haspopup="menu"
+        aria-label="Customer account menu"
       >
-        <User size={20} className="profile-icon" />
-        <span className="profile-name">{name}</span>
-        <ChevronDown size={12} className="profile-arrow" />
-      </div>
+        <span className="avatar" aria-hidden>{initial}</span>
+        <span className="profile-name">{displayName}</span>
+        <ChevronDown size={14} className={`profile-arrow ${showDropdown ? 'open' : ''}`} />
+      </button>
 
       {showDropdown && (
-        <div className="profile-dropdown-menu" style={{ 
-          position: 'absolute', 
-          top: '100%', 
-          right: 0, 
-          marginTop: '8px', 
-          background: 'white', 
-          borderRadius: '8px', 
-          boxShadow: '0 4px 12px rgba(0,0,0,0.15)', 
-          minWidth: '180px', 
-          padding: '12px 0', 
-          zIndex: 100,
-          opacity: 0,
-          visibility: 'hidden',
-          transition: 'opacity 0.2s ease',
-        }}>
-          <div style={{ 
-            position: 'absolute', 
-            top: 0, 
-            left: 0, 
-            right: 0, 
-            opacity: 1, 
-            visibility: 'visible',
-            transition: 'opacity 0.2s ease',
-          }}>
-            <a href="/account" style={{ 
-              display: 'block', 
-              padding: '8px 16px', 
-              fontSize: '14px', 
-              color: '#333', 
-              textDecoration: 'none',
-              borderRadius: '4px',
-            }} onClick={(e: React.MouseEvent) => { e.preventDefault(); handleDropdownItemClick('profile'); }}>
-              <User size={14} /> My Profile
-            </a>
-            <a href="/account/orders" style={{ 
-              display: 'block', 
-              padding: '8px 16px', 
-              fontSize: '14px', 
-              color: '#333', 
-              textDecoration: 'none',
-              borderRadius: '4px',
-            }} onClick={(e: React.MouseEvent) => { e.preventDefault(); handleDropdownItemClick('orders'); }}>
-              My Orders
-            </a>
-            <a href="/account/addresses" style={{ 
-              display: 'block', 
-              padding: '8px 16px', 
-              fontSize: '14px', 
-              color: '#333', 
-              textDecoration: 'none',
-              borderRadius: '4px',
-            }} onClick={(e: React.MouseEvent) => { e.preventDefault(); handleDropdownItemClick('addresses'); }}>
-              <MapPin size={14} /> My Addresses
-            </a>
-            <hr style={{ border: '1px solid #eee', margin: '8px 0' }} />
-            <a href="#" style={{
-              display: 'block',
-              padding: '8px 16px',
-              fontSize: '14px',
-              color: '#333',
-              textDecoration: 'none',
-              borderRadius: '4px',
-            }} onClick={(e: React.MouseEvent) => { e.preventDefault(); handleDropdownItemClick('logout'); }}>
-              <LogOut size={14} /> Logout
-            </a>
+        <div className="profile-dropdown-menu" role="menu">
+          <div className="profile-dropdown-header">
+            <b>{displayName}</b>
+            {user?.email && <small>{user.email}</small>}
           </div>
+
+          <Link
+            href="/account"
+            className="profile-dropdown-item"
+            role="menuitem"
+            onClick={() => setShowDropdown(false)}
+          >
+            <User size={15} />
+            <span>My Profile</span>
+          </Link>
+          <Link
+            href="/account/orders"
+            className="profile-dropdown-item"
+            role="menuitem"
+            onClick={() => setShowDropdown(false)}
+          >
+            <Package size={15} />
+            <span>My Orders</span>
+          </Link>
+          <Link
+            href="/account/addresses"
+            className="profile-dropdown-item"
+            role="menuitem"
+            onClick={() => setShowDropdown(false)}
+          >
+            <MapPin size={15} />
+            <span>Saved Addresses</span>
+          </Link>
+          <Link
+            href="/account/wishlist"
+            className="profile-dropdown-item"
+            role="menuitem"
+            onClick={() => setShowDropdown(false)}
+          >
+            <Heart size={15} />
+            <span>Wishlist</span>
+          </Link>
+          {isAdmin && (
+            <Link
+              href="/admin/dashboard"
+              className="profile-dropdown-item"
+              role="menuitem"
+              onClick={() => setShowDropdown(false)}
+            >
+              <Shield size={15} />
+              <span>Admin Dashboard</span>
+            </Link>
+          )}
+
+          <div className="profile-dropdown-divider" role="separator" />
+
+          <button
+            type="button"
+            className="profile-dropdown-item danger"
+            role="menuitem"
+            onClick={handleLogout}
+          >
+            <LogOut size={15} />
+            <span>Logout</span>
+          </button>
         </div>
       )}
     </div>

@@ -17,6 +17,10 @@ export interface PublicProductQuery {
   size?: number;
 }
 
+const HOME_CACHE_TTL_MS = 2 * 60 * 1000;
+let homeCache: { data: HomeFeed; timestamp: number } | null = null;
+let homeInFlight: Promise<HomeFeed> | null = null;
+
 export const publicProductService = {
   list: (params: PublicProductQuery = {}) => {
     const qs = new URLSearchParams();
@@ -48,8 +52,19 @@ export const publicProductService = {
       cache: 'no-store',
     }),
 
-  home: () =>
-    apiFetch<HomeFeed>('/api/v1/public/catalog/home', {
-      cache: 'no-store',
-    }),
+  home: (force = false) => {
+    if (!force && homeCache && Date.now() - homeCache.timestamp < HOME_CACHE_TTL_MS) {
+      return Promise.resolve(homeCache.data);
+    }
+    if (!force && homeInFlight) return homeInFlight;
+    homeInFlight = apiFetch<HomeFeed>('/api/v1/public/catalog/home', { cache: 'no-store' })
+      .then((data) => {
+        homeCache = { data, timestamp: Date.now() };
+        return data;
+      })
+      .finally(() => {
+        homeInFlight = null;
+      });
+    return homeInFlight;
+  },
 };

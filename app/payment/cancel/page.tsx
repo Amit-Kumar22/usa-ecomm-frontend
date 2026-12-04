@@ -1,0 +1,118 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
+import StoreHeader from '../../../components/layout/StoreHeader';
+import { useAuth } from '../../../context/AuthContext';
+import {
+  paymentService,
+  PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY,
+  PENDING_PAYPAL_ORDER_STORAGE_KEY,
+} from '../../../services/payment.service';
+import type { PaymentStatus } from '../../../types/payment.types';
+
+export default function PayPalCancelPage() {
+  const { accessToken, loading: authLoading } = useAuth();
+  const [identifiersReady, setIdentifiersReady] = useState(false);
+  const [orderId, setOrderId] = useState('');
+  const [orderNumber, setOrderNumber] = useState('');
+  const [status, setStatus] = useState<PaymentStatus | null>(null);
+  const [loadingStatus, setLoadingStatus] = useState(true);
+  const [error, setError] = useState('');
+  const statusRequestInFlightRef = useRef(false);
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    let storedOrderId = '';
+    let storedOrderNumber = '';
+    try {
+      storedOrderId = window.sessionStorage.getItem(PENDING_PAYPAL_ORDER_STORAGE_KEY) || '';
+      storedOrderNumber = window.sessionStorage.getItem(PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY) || '';
+    } catch (storageError: unknown) {
+      console.warn('Unable to read the saved PayPal cancellation state.', storageError);
+    }
+
+    setOrderId(query.get('orderId') || storedOrderId);
+    setOrderNumber(query.get('orderNumber') || storedOrderNumber);
+    setIdentifiersReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!identifiersReady || authLoading) return;
+    if (!orderId || !accessToken) {
+      setLoadingStatus(false);
+      return;
+    }
+    if (statusRequestInFlightRef.current) return;
+
+    statusRequestInFlightRef.current = true;
+    paymentService.getStatus(orderId, accessToken)
+      .then((result) => {
+        setStatus(result);
+        if (result.orderNumber) setOrderNumber(result.orderNumber);
+        setError('');
+      })
+      .catch((requestError: unknown) => {
+        setError(requestError instanceof Error ? requestError.message : 'Unable to load order status.');
+      })
+      .finally(() => {
+        statusRequestInFlightRef.current = false;
+        setLoadingStatus(false);
+      });
+  }, [accessToken, authLoading, identifiersReady, orderId]);
+
+  const orderLabel = status?.orderNumber || orderNumber || orderId;
+  const paymentConfirmed = status?.orderStatus === 'PAID';
+  const paymentPending = Boolean(status?.confirming || status?.orderStatus === 'PAYMENT_PENDING_REVIEW');
+  const retryEligible = Boolean(status?.payable && !paymentConfirmed && !paymentPending);
+
+  return (
+    <>
+      <StoreHeader />
+      <main className="wrap" style={{ padding: '40px 0' }}>
+        <div className="account-card">
+          {paymentConfirmed ? (
+            <CheckCircle2 size={38} aria-hidden="true" />
+          ) : paymentPending ? (
+            <AlertTriangle size={38} aria-hidden="true" />
+          ) : (
+            <XCircle size={38} aria-hidden="true" />
+          )}
+          <h1 className="page-title">
+            {paymentConfirmed ? 'Payment Confirmed' : paymentPending ? 'Payment Under Review' : 'Payment Cancelled'}
+          </h1>
+          <p>
+            {paymentConfirmed
+              ? 'The backend has confirmed this order as paid.'
+              : paymentPending
+                ? 'The backend is still confirming this payment. Please do not start another payment attempt.'
+                : 'Payment was not completed. Your order has not been cancelled or marked as paid.'}
+          </p>
+          {orderLabel && <p>Order: <b>{orderLabel}</b></p>}
+          {loadingStatus && <p className="muted">Checking whether this order is still payable...</p>}
+          {status?.orderStatus && <p>Current order status: <b>{status.orderStatus}</b></p>}
+          {error && <div className="auth-error" role="status">{error}</div>}
+          {!accessToken && !authLoading && orderId && (
+            <p className="muted">Sign in to check whether this order is eligible for another payment attempt.</p>
+          )}
+          <div className="checkout-success-actions">
+            {retryEligible && orderId && (
+              <Link className="btn primary" href={`/payment/${encodeURIComponent(orderId)}`}>Retry Payment</Link>
+            )}
+            {orderId && (
+              <Link className="btn ghost" href={`/account/orders/${encodeURIComponent(orderId)}`}>
+                View Order Details
+              </Link>
+            )}
+            {paymentConfirmed ? (
+              <Link className="btn ghost" href="/products">Continue Shopping</Link>
+            ) : (
+              <Link className="btn ghost" href="/checkout">Return to Checkout</Link>
+            )}
+          </div>
+        </div>
+      </main>
+    </>
+  );
+}

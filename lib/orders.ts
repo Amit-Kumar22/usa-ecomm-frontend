@@ -1,0 +1,65 @@
+import type { Money } from '../types/category.types';
+
+export function formatOrderMoney(money?: Money | null): string {
+  if (!money) return '—';
+  const amount = Number(money.amount);
+  if (!Number.isFinite(amount)) return '—';
+
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: money.currency,
+    }).format(amount);
+  } catch {
+    return `${money.currency} ${money.amount}`;
+  }
+}
+
+export function formatOrderDate(value?: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+export function humanizeOrderStatus(value?: string | null): string {
+  if (!value) return 'Unknown';
+  return value
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
+}
+
+export function orderStatusTone(value?: string | null): string {
+  const status = (value || '').toUpperCase();
+  if (['PAID', 'DELIVERED'].includes(status)) return 'green';
+  if (status === 'REFUNDED') return 'blue';
+  if (['CANCELLED', 'EXPIRED', 'DELIVERY_FAILED', 'RETURNED_TO_ORIGIN'].includes(status)) return 'red';
+  if (['PENDING_PAYMENT', 'PAYMENT_PENDING_REVIEW', 'ON_HOLD'].includes(status)) return 'saffron';
+  if (['PROCESSING', 'PACKED', 'SHIPPED', 'IN_TRANSIT', 'CUSTOMS_CLEARANCE', 'OUT_FOR_DELIVERY'].includes(status)) {
+    return 'blue';
+  }
+  return '';
+}
+
+export function paymentStatusTone(value?: string | null): string {
+  const status = (value || '').toUpperCase();
+  if (status === 'PAID') return 'green';
+  if (status === 'REFUNDED') return 'blue';
+  if (status === 'UNPAID' || status === 'PENDING' || status === 'PARTIALLY_REFUNDED') return 'saffron';
+  return '';
+}
+
+export function safeTrackingUrl(value?: string | null): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? value : null;
+  } catch {
+    return null;
+  }
+}

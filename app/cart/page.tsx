@@ -6,6 +6,7 @@ import { Minus, Plus, ShoppingBag, Trash2, AlertTriangle } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from 'next/navigation';
+import StoreHeader from '../../components/layout/StoreHeader';
 
 function formatMoney(m?: { amount: string; currency: string } | null) {
   if (!m) return '';
@@ -38,19 +39,24 @@ export default function CartPage() {
 
   if (!loading && items.length === 0) {
     return (
-      <main className="wrap" style={{ padding: '60px 0' }}>
-        <div className="empty-state">
-          <ShoppingBag size={40} style={{ margin: '0 auto 12px', color: 'var(--green)' }} />
-          <h2>Your cart is empty</h2>
-          <p>Browse our authentic Bihari collection and add something delicious.</p>
-          <Link className="btn primary" href="/products">Start shopping</Link>
-        </div>
-      </main>
+      <>
+        <StoreHeader />
+        <main className="wrap" style={{ padding: '60px 0' }}>
+          <div className="empty-state">
+            <ShoppingBag size={40} style={{ margin: '0 auto 12px', color: 'var(--green)' }} />
+            <h2>Your cart is empty</h2>
+            <p>Browse our authentic Bihari collection and add something delicious.</p>
+            <Link className="btn primary" href="/products">Start shopping</Link>
+          </div>
+        </main>
+      </>
     );
   }
 
   return (
-    <main className="wrap cart-layout">
+    <>
+      <StoreHeader />
+      <main className="wrap cart-layout">
       <div>
         <h1 className="page-title">Your cart ({count})</h1>
         {error && <div className="auth-error" style={{ marginBottom: 12 }}>{error}</div>}
@@ -61,11 +67,11 @@ export default function CartPage() {
             const issues = item.issues || [];
             return (
               <div className="cart-item" key={item.variantId} style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-                <div style={{ display: 'flex', gap: 12, alignItems: 'center', width: '100%' }}>
-                  {item.imageUrl ? <img src={item.imageUrl} alt={item.productName} /> : <div style={{ width: 80, height: 80, background: 'var(--cream)' }} />}
-                  <div className="cart-item-info" style={{ flex: 1 }}>
+                <div className="cart-item-main">
+                  {item.imageUrl ? <img src={item.imageUrl} alt={item.productName} /> : <div className="cart-item-fallback" />}
+                  <div className="cart-item-info">
                     <h4>{item.productName}</h4>
-                    <small>{item.variantName} · {item.sku}</small>
+                    <small>{item.variantName} ┬╖ {item.sku}</small>
                     <div style={{ fontSize: 13, marginTop: 4 }}>
                       <b>{formatMoney(item.unitPrice)}</b>
                       {item.compareAtPrice && <del style={{ marginLeft: 8, color: 'var(--muted)' }}>{formatMoney(item.compareAtPrice)}</del>}
@@ -97,7 +103,7 @@ export default function CartPage() {
                 {issues.includes('MAX_QUANTITY_EXCEEDED') && (
                   <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Max allowed: {item.maxQuantity}.</div>
                 )}
-                <div style={{ marginTop: 4, fontSize: 13 }}>
+                <div className="cart-line-total">
                   Line total: <b>{formatMoney(item.lineTotal)}</b>
                 </div>
               </div>
@@ -153,5 +159,6 @@ export default function CartPage() {
         <button className="btn ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => refresh()} disabled={loading}>Refresh cart</button>
       </aside>
     </main>
+    </>
   );
 }

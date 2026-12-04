@@ -1,4 +1,5 @@
-import { apiFetch } from '../../lib/api';
+import { apiFetch, apiFetchBlob, apiUpload } from '../../lib/api';
+import { normalizeCsvImportReport } from '../../lib/product-csv';
 import type {
   AdminProduct,
   AdminProductSummary,
@@ -6,6 +7,7 @@ import type {
   ProductRequest,
   ProductStatus,
 } from '../../types/product.types';
+import type { CsvImportReport } from '../../types/product-csv.types';
 
 export interface AdminProductQuery {
   q?: string;
@@ -62,4 +64,41 @@ export const adminProductService = {
       { method: 'DELETE' },
       token ?? undefined,
     ),
+
+  exportCsv: async (token?: string | null): Promise<Blob> => {
+    const blob = await apiFetchBlob(
+      '/api/v1/admin/catalog/products/export',
+      { cache: 'no-store' },
+      token ?? undefined,
+    );
+    if ((blob.type || '').toLowerCase().includes('json')) {
+      let message = 'Unexpected response from the server while exporting the products CSV.';
+      try {
+        const data = JSON.parse(await blob.text()) as Record<string, unknown>;
+        message =
+          (typeof data.message === 'string' && data.message) ||
+          (typeof data.detail === 'string' && data.detail) ||
+          message;
+      } catch {
+        /* keep the generic message */
+      }
+      throw new Error(message);
+    }
+    return blob;
+  },
+
+  importCsv: async (file: File, dryRun: boolean, token?: string | null): Promise<CsvImportReport> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const raw = await apiUpload<unknown>(
+      `/api/v1/admin/catalog/products/import?dryRun=${dryRun ? 'true' : 'false'}`,
+      formData,
+      token ?? undefined,
+    );
+    const report = normalizeCsvImportReport(raw);
+    if (!report) {
+      throw new Error('Unexpected response from the server while importing the CSV.');
+    }
+    return report;
+  },
 };

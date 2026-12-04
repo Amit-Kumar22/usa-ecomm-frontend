@@ -1,32 +1,6 @@
 import type { Money } from './category.types';
 
-export interface Address {
-  addressType?: 'HOME' | 'WORK' | 'OTHER';
-  city?: string;
-  country?: string;
-  createdAt?: string;
-  defaultAddress?: boolean;
-  fullName?: string;
-  line1?: string;
-  line2?: string;
-  phone?: string;
-  publicId: string;
-  state?: string;
-  updatedAt?: string;
-  zip?: string;
-}
-
-export interface AddressRequest {
-  addressType: 'HOME' | 'WORK' | 'OTHER';
-  city: string;
-  defaultAddress?: boolean;
-  fullName: string;
-  line1: string;
-  line2?: string;
-  phone: string;
-  state: string;
-  zip: string;
-}
+export type { Address, AddressFormErrors, AddressRequest, AddressType } from './address.types';
 
 export interface CheckoutPreviewRequest {
   addressId: string;

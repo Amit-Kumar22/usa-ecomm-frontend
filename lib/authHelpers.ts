@@ -33,20 +33,25 @@ export function normalizeAuthResponse(raw: any, fallbackUser?: Partial<AuthUser>
   if (!accessToken) return null;
   const claims = readTokenClaims(accessToken);
   const userRaw = root.user ?? root.profile ?? root.account ?? {};
+  const rawRole =
+    pick(userRaw, ['role', 'userRole', 'authority', 'authorities', 'roles', 'type']) ??
+    pick(claims, ['role', 'userRole', 'authority', 'authorities', 'roles', 'type']) ??
+    fallbackUser?.role ??
+    'CUSTOMER';
+  const role = Array.isArray(rawRole)
+    ? (rawRole.find((r) => String(r).toUpperCase().includes('ADMIN')) ?? rawRole[0] ?? 'CUSTOMER')
+    : rawRole;
   const user: AuthUser = {
-    id: pick(userRaw, ['id', 'userId', 'uuid']) ?? pick(claims, ['id', 'userId', 'uuid', 'sub']),
-    email: pick(userRaw, ['email', 'username']) ?? pick(claims, ['email', 'username']) ?? fallbackUser?.email ?? '',
+    id: pick(userRaw, ['id', 'userId', 'uuid']) ?? pick(claims, ['id', 'userId', 'uuid', 'sub']) ?? fallbackUser?.id,
+    email: pick(userRaw, ['email', 'username']) ?? pick(claims, ['email', 'username']) ?? fallbackUser?.email ?? (pick(claims, ['sub']) as string | undefined) ?? '',
     fullName: pick(userRaw, ['fullName', 'full_name', 'name', 'displayName']) ?? fallbackUser?.fullName,
     name: pick(userRaw, ['name', 'fullName']) ?? fallbackUser?.name,
     phone: pick(userRaw, ['phone', 'phoneNumber']) ?? fallbackUser?.phone,
-    role: pick(userRaw, ['role', 'userRole', 'authority', 'authorities', 'roles', 'type'])
-      ?? pick(claims, ['role', 'userRole', 'authority', 'authorities', 'roles', 'type'])
-      ?? fallbackUser?.role
-      ?? 'CUSTOMER',
+    role,
     permissions: pick(userRaw, ['permissions', 'authorities', 'scopes'])
-      ?? pick(claims, ['permissions', 'authorities', 'scopes']),
+      ?? pick(claims, ['permissions', 'authorities', 'scopes'])
+      ?? fallbackUser?.permissions,
   };
-  if (!user.email) return null;
   return { user, tokens: { accessToken, refreshToken, expiresIn } };
 }
 
@@ -57,4 +62,14 @@ export function isAdminRole(role: unknown): boolean {
 
 export function normalizeRole(role: unknown): string {
   return String(role ?? 'CUSTOMER').toUpperCase().replace(/^ROLE_/, '');
+}
+
+export function isSuperAdminRole(role: unknown): boolean {
+  const r = normalizeRole(role);
+  return r === 'SUPER_ADMIN' || r === 'SUPERADMIN';
+}
+
+export function isStaffRole(role: unknown): boolean {
+  const r = normalizeRole(role);
+  return r.includes('ADMIN') || r.includes('SUPPORT');
 }

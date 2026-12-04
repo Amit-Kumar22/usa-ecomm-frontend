@@ -11,10 +11,14 @@ export interface StockQuery {
 export const stockService = {
   list: (params: StockQuery = {}, token?: string | null) => {
     const qs = new URLSearchParams();
+    // The inventory API accepts a maximum page size of 100. Keep this guard
+    // at the service boundary so every caller is protected from bad values.
+    const page = Math.max(0, Math.floor(params.page ?? 0));
+    const size = Math.min(100, Math.max(1, Math.floor(params.size ?? 10)));
     if (params.q?.trim()) qs.set('q', params.q.trim());
     if (params.lowStock !== undefined) qs.set('lowStock', String(params.lowStock));
-    qs.set('page', String(params.page ?? 0));
-    qs.set('size', String(params.size ?? 10));
+    qs.set('page', String(page));
+    qs.set('size', String(size));
     return apiFetch<PageResponse<InventoryStockItem>>(
       `/api/v1/admin/inventory/stock?${qs.toString()}`,
       {},

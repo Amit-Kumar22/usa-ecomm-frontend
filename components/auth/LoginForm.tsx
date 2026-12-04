@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import type { ApiError } from '../../lib/api';
+import type { AuthSession } from '../../types/auth.types';
 
-export default function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
+export default function LoginForm({ onSuccess }: { onSuccess?: (session?: AuthSession | null) => void }) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,8 +20,8 @@ export default function LoginForm({ onSuccess }: { onSuccess?: () => void }) {
     if (!email || !password) { setError('Email and password are required'); return; }
     setLoading(true);
     try {
-      await login({ email: email.trim(), password });
-      onSuccess?.();
+      const session = await login({ email: email.trim(), password });
+      onSuccess?.(session);
     } catch (err) {
       const e2 = err as ApiError;
       if (e2.status === 423) setError('Account locked. Try again in 15 minutes.');

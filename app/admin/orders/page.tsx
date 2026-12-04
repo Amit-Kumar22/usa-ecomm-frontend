@@ -1,66 +1,166 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertCircle, CheckCircle2, Download, Loader2, Package, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
-import { adminService } from '../../../services/admin.service';
 import { useAuth } from '../../../context/AuthContext';
-import { useAdminList } from '../../../hooks/useAdminList';
+import { useAdminOrders } from '../../../hooks/use-admin-orders';
+import { adminOrdersService } from '../../../services/admin/admin-orders.service';
+import OrdersFilters from '../../../components/orders/OrdersFilters';
+import OrdersTable from '../../../components/orders/OrdersTable';
+import OrderDetails from '../../../components/orders/OrderDetails';
+import {
+  buildOrderQueryRecord,
+  downloadBlob,
+  errorMessage,
+  getOrderPermissions,
+  orderCsvFilename,
+} from '../../../lib/admin-orders';
 
-const STATUSES = ['PENDING', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
+interface ToastState {
+  type: 'success' | 'error';
+  message: string;
+}
 
 function OrdersInner() {
-  const { accessToken } = useAuth();
-  const { rows, loading, error, reload } = useAdminList(adminService.orders, accessToken);
-  const [query, setQuery] = useState('');
-  const [msg, setMsg] = useState('');
-  const [busy, setBusy] = useState<string | number | null>(null);
+  const { accessToken, user } = useAuth();
+  const permissions = useMemo(() => getOrderPermissions(user?.role), [user?.role]);
+  const list = useAdminOrders(20);
 
-  const updateStatus = async (id: string | number, status: string) => {
-    setBusy(id); setMsg('');
-    try { await adminService.updateOrderStatus(id, status, accessToken); setMsg(`Order #${id} updated`); reload(); }
-    catch (err: any) { setMsg(err?.message || 'Update failed'); }
-    finally { setBusy(null); }
-  };
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const filtered = rows.filter((o: any) => `${o.id} ${o.customerName ?? o.customerEmail ?? ''}`.toLowerCase().includes(query.toLowerCase()));
+  const showToast = useCallback((type: 'success' | 'error', message: string) => {
+    setToast({ type, message });
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 4500);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) clearTimeout(toastTimer.current);
+    };
+  }, []);
+
+  const refreshEverything = useCallback(() => {
+    list.refresh();
+  }, [list]);
+
+  const handleOrderChanged = useCallback(
+    (message: string, ok: boolean) => {
+      showToast(ok ? 'success' : 'error', message);
+      if (ok) {
+        list.refresh();
+      }
+    },
+    [list, showToast],
+  );
+
+  const handleExport = useCallback(async () => {
+    if (!permissions.canExport || exporting) return;
+    if (!accessToken) {
+      showToast('error', 'Please sign in again to export orders.');
+      return;
+    }
+    setExporting(true);
+    try {
+      const query = buildOrderQueryRecord(list.applied);
+      const blob = await adminOrdersService.exportOrders(query, accessToken);
+      downloadBlob(blob, orderCsvFilename());
+      showToast('success', 'Orders exported as CSV.');
+    } catch (cause) {
+      showToast('error', errorMessage(cause, 'Failed to export orders.'));
+    } finally {
+      setExporting(false);
+    }
+  }, [permissions.canExport, exporting, accessToken, list.applied, showToast]);
 
   return (
     <>
-      <h1 className="page-title">Orders</h1>
-      <p className="page-sub">Track and manage order fulfilment.</p>
-      {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
-      {msg && <div className="auth-success" style={{ marginBottom: 16 }}>{msg}</div>}
-      <div className="panel">
-        <div className="panel-head">
-          <h3>All orders ({rows.length})</h3>
-          <div className="panel-actions"><input placeholder="Search order / customer..." value={query} onChange={(e) => setQuery(e.target.value)} /><button className="btn ghost small" onClick={reload}>Refresh</button></div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+        <div>
+          <h1 className="page-title">Order Management</h1>
+          <p className="page-sub" style={{ marginBottom: 0 }}>
+            Search, review and manage customer orders across fulfilment, payments and shipping.
+          </p>
         </div>
-        <div className="table-wrap">
-          <table className="data-table">
-            <thead><tr><th>Order</th><th>Customer</th><th>Total</th><th>Date</th><th>Status</th></tr></thead>
-            <tbody>
-              {loading ? <tr><td colSpan={5} className="muted">Loading...</td></tr> :
-                filtered.length === 0 ? <tr><td colSpan={5} className="muted">No orders.</td></tr> :
-                filtered.map((o: any, i) => (
-                  <tr key={o.id ?? i}>
-                    <td>#{o.id ?? i}</td><td>{o.customerName ?? o.customerEmail ?? '—'}</td>
-                    <td>${Number(o.total ?? 0).toFixed(2)}</td>
-                    <td>{o.createdAt ? new Date(o.createdAt).toLocaleDateString() : '—'}</td>
-                    <td>
-                      <select className="status-select" value={o.status ?? 'PENDING'} disabled={busy === o.id} onChange={(e) => updateStatus(o.id, e.target.value)}>
-                        {STATUSES.map((s) => <option key={s}>{s}</option>)}
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <button type="button" className="btn ghost small" onClick={refreshEverything} disabled={list.loading}>
+            <RefreshCw size={14} className={list.loading ? 'spin' : undefined} /> Refresh
+          </button>
+          {permissions.canExport && (
+            <button type="button" className="btn ghost small" onClick={handleExport} disabled={exporting || list.loading}>
+              {exporting ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
+              {exporting ? 'Exporting…' : 'Export CSV'}
+            </button>
+          )}
         </div>
       </div>
+
+      {list.error && (
+        <div className="auth-error" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }} role="alert">
+          <AlertCircle size={16} /> {list.error}
+        </div>
+      )}
+
+      <div className="panel">
+        <div className="panel-head">
+          <h3><Package size={17} style={{ verticalAlign: '-3px', marginRight: 6 }} /> Order Records</h3>
+          <span className="muted" style={{ fontSize: 13 }}>{list.meta.totalElements} total</span>
+        </div>
+
+        <OrdersFilters
+          values={list.draft}
+          onChange={list.setDraft}
+          onApply={list.applyFilters}
+          onClear={list.clearFilters}
+          loading={list.loading}
+          sortField={list.sortField}
+          sortDirection={list.sortDirection}
+          onSortFieldChange={list.setSortField}
+          onSortDirectionChange={list.setSortDirection}
+        />
+
+        <OrdersTable
+          orders={list.orders}
+          loading={list.loading}
+          meta={list.meta}
+          sortField={list.sortField}
+          sortDirection={list.sortDirection}
+          onSort={list.toggleSort}
+          onPageChange={list.setPage}
+          onSizeChange={list.setSize}
+          onView={(order) => setSelectedId(order.publicId)}
+          canView={permissions.canView}
+        />
+      </div>
+
+      <OrderDetails
+        orderId={selectedId}
+        token={accessToken}
+        permissions={permissions}
+        onClose={() => setSelectedId(null)}
+        onChanged={handleOrderChanged}
+      />
+
+      {toast && (
+        <div className={`toast ${toast.type}`} role="status">
+          {toast.type === 'success'
+            ? <CheckCircle2 size={16} style={{ verticalAlign: '-3px', marginRight: 6 }} />
+            : <AlertCircle size={16} style={{ verticalAlign: '-3px', marginRight: 6 }} />}
+          {toast.message}
+        </div>
+      )}
     </>
   );
 }
 
 export default function AdminOrdersPage() {
-  return <AdminLayout><OrdersInner /></AdminLayout>;
+  return (
+    <AdminLayout allowStaff>
+      <OrdersInner />
+    </AdminLayout>
+  );
 }

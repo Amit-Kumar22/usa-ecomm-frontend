@@ -177,6 +177,33 @@ export async function apiFetch<T = unknown>(
   return data as T;
 }
 
+export async function apiFetchBlob(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null,
+): Promise<Blob> {
+  const url = buildUrl(path);
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  let res = await fetch(url, { ...options, headers, credentials: 'omit' });
+  if (res.status === 401 && token && !path.includes('/auth/refresh')) {
+    const newToken = await tryRefreshAccessToken();
+    if (newToken) {
+      headers['Authorization'] = `Bearer ${newToken}`;
+      res = await fetch(url, { ...options, headers, credentials: 'omit' });
+    }
+  }
+
+  if (!res.ok) {
+    const data = await parseResponseBody(res);
+    throw buildApiError(res.status, data);
+  }
+  return res.blob();
+}
+
 export async function apiUpload<T = unknown>(path: string, formData: FormData, token?: string | null): Promise<T> {
   const url = buildUrl(path);
   const headers: Record<string, string> = {};

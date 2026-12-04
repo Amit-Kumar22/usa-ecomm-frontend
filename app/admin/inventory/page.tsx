@@ -35,7 +35,7 @@ function StockDashboardInner() {
     setError('');
     try {
       const [stockRes, nearRes, adjRes, movRes] = await Promise.all([
-        stockService.list({ page: 0, size: 500 }, accessToken),
+        stockService.list({ page: 0, size: 100 }, accessToken),
         nearExpiryService.list({ days: 30, page: 0, size: 10 }, accessToken),
         adjustmentService.list({ status: 'PENDING_APPROVAL', page: 0, size: 10, sort: 'createdAt,DESC' }, accessToken),
         movementService.list({ page: 0, size: 10, sort: 'occurredAt,DESC' }, accessToken),
@@ -108,7 +108,7 @@ function StockDashboardInner() {
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+      <div className="inventory-split">
         <div className="panel">
           <div className="panel-head"><h3>Low Stock Items</h3><Link href="/admin/inventory/stock" className="btn ghost small">View all</Link></div>
           <div className="table-wrap">
@@ -152,7 +152,7 @@ function StockDashboardInner() {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 16 }}>
+      <div className="inventory-split">
         <div className="panel">
           <div className="panel-head"><h3>Pending Approvals</h3><Link href="/admin/inventory/adjustments" className="btn ghost small">View all</Link></div>
           <div className="table-wrap">

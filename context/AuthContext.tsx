@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { authService } from '../services/auth.service';
 import { tokenStorage } from '../lib/tokenStorage';
 import { getCartToken } from '../lib/cartStorage';
-import { normalizeAuthResponse, isAdminRole } from '../lib/authHelpers';
+import { normalizeAuthResponse, isAdminRole, isStaffRole, isSuperAdminRole } from '../lib/authHelpers';
 import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, PendingAction } from '../types/auth.types';
 
 interface AuthContextValue {
@@ -14,6 +14,8 @@ interface AuthContextValue {
   refreshToken: string | null;
   isAuthenticated: boolean;
   isAdmin: boolean;
+  isStaff: boolean;
+  isSuperAdmin: boolean;
   loading: boolean;
   authModalOpen: boolean;
   openAuthModal: (pending?: PendingAction) => void;
@@ -30,6 +32,12 @@ interface AuthContextValue {
   googleLogin: (idToken: string) => Promise<AuthSession | null>;
   refreshSession: () => Promise<string | null>;
   requireAuth: (action: () => void | Promise<void>) => void;
+}
+
+function staffLandingPath(role: unknown): string | null {
+  if (isAdminRole(role)) return '/admin/dashboard';
+  if (isStaffRole(role)) return '/admin/orders';
+  return null;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -49,7 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(session.user);
     setAccessToken(session.tokens.accessToken);
     if (session.tokens.refreshToken) setRefreshToken(session.tokens.refreshToken);
-    tokenStorage.set({ accessToken: session.tokens.accessToken, refreshToken: session.tokens.refreshToken ?? undefined });
+    tokenStorage.set({ accessToken: session.tokens.accessToken, refreshToken: session.tokens.refreshToken ?? undefined, user: session.user });
   }, []);
 
   const clearSession = useCallback(() => {
@@ -63,10 +71,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (refreshPromiseRef.current) return refreshPromiseRef.current;
     const rt = refreshToken ?? tokenStorage.getRefresh();
     if (!rt) { clearSession(); return null; }
+    const fallbackUser = user ?? tokenStorage.getUser();
     const p = (async () => {
       try {
         const raw = await authService.refresh({ refreshToken: rt });
-        const session = normalizeAuthResponse(raw);
+        const session = normalizeAuthResponse(raw, fallbackUser ? {
+          id: fallbackUser.id,
+          email: fallbackUser.email,
+          fullName: fallbackUser.fullName,
+          name: fallbackUser.name,
+          phone: fallbackUser.phone,
+          role: fallbackUser.role,
+          permissions: fallbackUser.permissions,
+        } : undefined);
         if (!session) { clearSession(); return null; }
         applySession(session);
         return session.tokens.accessToken;
@@ -79,13 +96,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     })();
     refreshPromiseRef.current = p;
     return p;
-  }, [refreshToken, applySession, clearSession]);
+  }, [refreshToken, user, applySession, clearSession]);
 
   useEffect(() => {
     const at = tokenStorage.getAccess();
     const rt = tokenStorage.getRefresh();
+    const storedUser = tokenStorage.getUser();
     if (at) setAccessToken(at);
     if (rt) setRefreshToken(rt);
+    if (storedUser) {
+      setUser(storedUser);
+    } else if (at) {
+      const session = normalizeAuthResponse({ accessToken: at });
+      if (session?.user) {
+        setUser(session.user);
+        tokenStorage.setUser(session.user);
+      }
+    }
     if (rt) {
       refreshSession().finally(() => setLoading(false));
     } else {
@@ -114,13 +141,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await runPending();
     // Stay on current page - navbar will be updated by AuthProvider
     // Only redirect admins to their dashboard
-    if (isAdminRole(session.user.role)) {
-      router.push('/admin/dashboard');
+    const landing = staffLandingPath(session.user.role);
+    if (landing) {
+      router.push(landing);
     }
-    // For non-admin users, we stay on the current page
+    // For non-staff users, we stay on the current page
     // The navbar will automatically update to show the authenticated user
     return session;
-  }, [applySession, runPending, router, isAdminRole]);
+  }, [applySession, runPending, router]);
 
   const register = useCallback(async (data: RegisterRequest) => {
     return authService.register(data);
@@ -133,7 +161,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const hadPending = !!pendingActionRef.current;
       applySession(session);
       await runPending();
-      if (isAdminRole(session.user.role)) router.push('/admin/dashboard');
+      const landing = staffLandingPath(session.user.role);
+      if (landing) router.push(landing);
       else if (!hadPending) router.push('/account');
     }
     return session;
@@ -176,7 +205,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const hadPending = !!pendingActionRef.current;
       applySession(session);
       await runPending();
-      if (isAdminRole(session.user.role)) router.push('/admin/dashboard');
+      const landing = staffLandingPath(session.user.role);
+      if (landing) router.push(landing);
       else if (!hadPending) router.push('/account');
     }
     return session;
@@ -204,6 +234,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     user, accessToken, refreshToken,
     isAuthenticated: !!user || !!accessToken,
     isAdmin: isAdminRole(user?.role),
+    isStaff: isStaffRole(user?.role),
+    isSuperAdmin: isSuperAdminRole(user?.role),
     loading, authModalOpen, openAuthModal, closeAuthModal,
     login, register, verifyEmail, logout, logoutAll, changePassword,
     forgotPassword, resetPassword, resendOtp, googleLogin, refreshSession, requireAuth,
