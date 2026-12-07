@@ -1,8 +1,21 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Search, SlidersHorizontal, X } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import type { FlatCategory } from '../../lib/catalog';
+
+const PRICE_RANGES = [
+  { label: 'Under $10', min: '', max: '10' },
+  { label: '$10 – $25', min: '10', max: '25' },
+  { label: '$25 – $50', min: '25', max: '50' },
+  { label: '$50+', min: '50', max: '' },
+];
+
+const DIET_OPTIONS = [
+  { value: '', label: 'All' },
+  { value: 'true', label: 'Veg' },
+  { value: 'false', label: 'Non-veg' },
+];
 
 export interface CatalogCollectionOption {
   slug: string;
@@ -35,6 +48,7 @@ interface CatalogFiltersProps {
   onInStockChange: (value: boolean) => void;
   onToggleTag: (tag: string) => void;
   onClearAll: () => void;
+  onClose?: () => void;
 }
 
 export default function CatalogFilters({
@@ -52,6 +66,7 @@ export default function CatalogFilters({
   onInStockChange,
   onToggleTag,
   onClearAll,
+  onClose,
 }: CatalogFiltersProps) {
   const [search, setSearch] = useState(values.q);
   const [minInput, setMinInput] = useState(values.minPrice);
@@ -78,7 +93,7 @@ export default function CatalogFilters({
           onSearch(search.trim());
         }}
       >
-        <Search size={16} />
+        <Search size={15} />
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -101,90 +116,171 @@ export default function CatalogFilters({
       </form>
 
       {mode !== 'category' && (
-        <div className="filter-group">
-          <div className="sidebar-label">Category</div>
-          <select value={values.category} onChange={(e) => onCategoryChange(e.target.value)}>
-            <option value="">All categories</option>
+        <div className="filter-block">
+          <div className="filter-block-head">
+            <span>Category</span>
+            {values.category && (
+              <button type="button" className="filter-reset" onClick={() => onCategoryChange('')}>
+                Reset
+              </button>
+            )}
+          </div>
+          <div className="filter-chip-list filter-chip-scroll">
+            <button
+              type="button"
+              className={`filter-chip${!values.category ? ' active' : ''}`}
+              onClick={() => onCategoryChange('')}
+            >
+              All
+            </button>
             {categories.map((c) => (
-              <option key={c.slug} value={c.slug}>
-                {`${'\u00A0'.repeat(c.depth * 2)}${c.name}`}
-              </option>
+              <button
+                key={c.slug}
+                type="button"
+                className={`filter-chip${values.category === c.slug ? ' active' : ''}`}
+                onClick={() => onCategoryChange(c.slug)}
+              >
+                {c.depth > 0 ? '– ' : ''}{c.name}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
       )}
 
       {mode !== 'collection' && collections.length > 0 && (
-        <div className="filter-group">
-          <div className="sidebar-label">Collection</div>
-          <select value={values.collection} onChange={(e) => onCollectionChange(e.target.value)}>
-            <option value="">All collections</option>
+        <div className="filter-block">
+          <div className="filter-block-head">
+            <span>Collection</span>
+            {values.collection && (
+              <button type="button" className="filter-reset" onClick={() => onCollectionChange('')}>
+                Reset
+              </button>
+            )}
+          </div>
+          <div className="filter-chip-list filter-chip-scroll">
+            <button
+              type="button"
+              className={`filter-chip${!values.collection ? ' active' : ''}`}
+              onClick={() => onCollectionChange('')}
+            >
+              All
+            </button>
             {collections.map((c) => (
-              <option key={c.slug} value={c.slug}>{c.name}</option>
+              <button
+                key={c.slug}
+                type="button"
+                className={`filter-chip${values.collection === c.slug ? ' active' : ''}`}
+                onClick={() => onCollectionChange(c.slug)}
+              >
+                {c.name}
+              </button>
             ))}
-          </select>
+          </div>
         </div>
       )}
 
-      <div className="filter-group">
-        <div className="sidebar-label">Price (USD)</div>
-        <div className="price-range">
-          <input
-            type="number"
-            min="0"
-            inputMode="decimal"
-            placeholder="Min"
-            value={minInput}
-            onChange={(e) => setMinInput(e.target.value)}
-          />
-          <span>to</span>
-          <input
-            type="number"
-            min="0"
-            inputMode="decimal"
-            placeholder="Max"
-            value={maxInput}
-            onChange={(e) => setMaxInput(e.target.value)}
-          />
+      <div className="filter-block">
+        <div className="filter-block-head">
+          <span>Price</span>
+          {(values.minPrice || values.maxPrice) && (
+            <button type="button" className="filter-reset" onClick={() => onPriceApply('', '')}>
+              Reset
+            </button>
+          )}
         </div>
-        <button
-          type="button"
-          className="btn ghost small filter-apply"
-          onClick={() => onPriceApply(minInput.trim(), maxInput.trim())}
-        >
-          Apply price
-        </button>
+        <div className="filter-chip-list">
+          {PRICE_RANGES.map((range) => {
+            const active = values.minPrice === range.min && values.maxPrice === range.max;
+            return (
+              <button
+                key={range.label}
+                type="button"
+                className={`filter-chip${active ? ' active' : ''}`}
+                onClick={() => onPriceApply(range.min, range.max)}
+              >
+                {range.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className="filter-price-custom">
+          <div className="price-range">
+            <input
+              type="number"
+              min="0"
+              inputMode="decimal"
+              placeholder="Min"
+              value={minInput}
+              onChange={(e) => setMinInput(e.target.value)}
+              aria-label="Minimum price"
+            />
+            <span>to</span>
+            <input
+              type="number"
+              min="0"
+              inputMode="decimal"
+              placeholder="Max"
+              value={maxInput}
+              onChange={(e) => setMaxInput(e.target.value)}
+              aria-label="Maximum price"
+            />
+          </div>
+          <button
+            type="button"
+            className="filter-apply-btn"
+            onClick={() => onPriceApply(minInput.trim(), maxInput.trim())}
+          >
+            Apply
+          </button>
+        </div>
       </div>
 
-      <div className="filter-group">
-        <div className="sidebar-label">Dietary</div>
-        <select value={values.veg} onChange={(e) => onVegChange(e.target.value)}>
-          <option value="">All products</option>
-          <option value="true">Vegetarian</option>
-          <option value="false">Non-vegetarian</option>
-        </select>
+      <div className="filter-block">
+        <div className="filter-block-head">
+          <span>Dietary preference</span>
+        </div>
+        <div className="filter-segment" role="group" aria-label="Dietary preference">
+          {DIET_OPTIONS.map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              className={values.veg === option.value ? 'active' : ''}
+              onClick={() => onVegChange(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <label className="filter-checkbox">
-        <input
-          type="checkbox"
-          checked={values.inStock}
-          onChange={(e) => onInStockChange(e.target.checked)}
-        />
-        In stock only
+      <label className="filter-switch-row">
+        <span className="filter-switch-copy">
+          <b>In stock only</b>
+          <small>Hide sold-out products</small>
+        </span>
+        <span className="filter-switch">
+          <input
+            type="checkbox"
+            checked={values.inStock}
+            onChange={(e) => onInStockChange(e.target.checked)}
+          />
+          <span className="filter-switch-slider" aria-hidden />
+        </span>
       </label>
 
       {availableTags.length > 0 && (
-        <div className="filter-group">
-          <div className="sidebar-label">Tags</div>
-          <div className="tag-list">
+        <div className="filter-block">
+          <div className="filter-block-head">
+            <span>Tags</span>
+          </div>
+          <div className="filter-chip-list filter-chip-scroll">
             {availableTags.map((tag) => {
               const active = values.tags.includes(tag);
               return (
                 <button
                   key={tag}
                   type="button"
-                  className={`tag-chip${active ? ' active' : ''}`}
+                  className={`filter-chip${active ? ' active' : ''}`}
                   onClick={() => onToggleTag(tag)}
                   aria-pressed={active}
                 >
@@ -196,10 +292,15 @@ export default function CatalogFilters({
         </div>
       )}
 
-      {hasFilters && (
-        <button type="button" className="btn ghost small clear-all-filters" onClick={onClearAll}>
-          <SlidersHorizontal size={14} /> Clear all filters
-        </button>
+      {onClose && (
+        <div className="filter-mobile-actions">
+          <button type="button" className="btn ghost small" onClick={onClearAll} disabled={!hasFilters}>
+            Clear all
+          </button>
+          <button type="button" className="btn primary small" onClick={onClose}>
+            Show results
+          </button>
+        </div>
       )}
     </div>
   );

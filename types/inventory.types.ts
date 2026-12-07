@@ -78,7 +78,11 @@ export interface InventoryAdjustment {
   requestedBy?: string;
   sku?: string;
   status?: string;
-  value?: number;
+  value?: {
+    amount?: string | number;
+    amountMinor?: number;
+    currency?: string;
+  } | number | null;
 }
 
 export interface Warehouse {

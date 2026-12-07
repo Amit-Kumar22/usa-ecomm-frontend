@@ -4,10 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import {
-  BadgeCheck,
-  ShieldCheck,
   SlidersHorizontal,
-  Truck,
   X,
 } from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
@@ -20,7 +17,7 @@ import CatalogPagination from './CatalogPagination';
 import { publicProductService } from '../../services/public/public-product.service';
 import type { PublicProductSort } from '../../services/public/public-product.service';
 import { publicCategoryService } from '../../services/public/public-category.service';
-import { flattenCategories, humanizeSlug } from '../../lib/catalog';
+import { categoryHref, findCategoryPath, flattenCategories, humanizeSlug } from '../../lib/catalog';
 import type { CategoryNode } from '../../types/category.types';
 import type { HomeFeed, ProductSummary } from '../../types/product.types';
 
@@ -64,7 +61,6 @@ export default function CatalogListing({
   breadcrumbs,
   lockedCategory,
   lockedCollection,
-  heroImage,
 }: CatalogListingProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -101,6 +97,22 @@ export default function CatalogListing({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const requestId = useRef(0);
+
+  useEffect(() => {
+    if (!filtersOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFiltersOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [filtersOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -295,26 +307,7 @@ export default function CatalogListing({
         </nav>
       )}
 
-      {mode !== 'shop' && (
-        <section className={`catalog-hero${heroImage ? ' has-image' : ''}`}>
-          {heroImage && <img className="catalog-hero-img" src={heroImage} alt="" aria-hidden />}
-          <div className="catalog-hero-glow" aria-hidden />
-          <div className="wrap catalog-hero-inner">
-            <div className="catalog-hero-copy">
-              <p className="eyebrow">{mode === 'category' ? 'Category' : 'Collection'}</p>
-              <h1>{headingTitle}</h1>
-              {description && <p className="catalog-hero-desc">{description}</p>}
-              <div className="catalog-hero-meta">
-                <span><BadgeCheck size={15} /> 100% authentic</span>
-                <span><Truck size={15} /> Ships across the USA</span>
-                <span><ShieldCheck size={15} /> Secure checkout</span>
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className={`listing-content wrap${mode === 'shop' ? ' is-shop' : ''}`}>
+      <section className="listing-content wrap is-plp">
         <div className="listing-heading">
           <div className="listing-heading-copy">
             <p className="listing-kicker">
@@ -326,7 +319,7 @@ export default function CatalogListing({
                 {totalElements} {totalElements === 1 ? 'product' : 'products'}
               </span>
             </h2>
-            {mode === 'shop' && description && (
+            {description && (
               <p className="listing-sub">{description}</p>
             )}
           </div>
@@ -336,6 +329,8 @@ export default function CatalogListing({
               className="filter-toggle"
               onClick={() => setFiltersOpen(true)}
               aria-label="Open filters"
+              aria-expanded={filtersOpen}
+              aria-controls="catalog-filter-drawer"
             >
               <SlidersHorizontal size={16} /> Filters
               {chips.length > 0 && <i className="filter-count">{chips.length}</i>}
@@ -351,21 +346,58 @@ export default function CatalogListing({
           </div>
         </div>
 
+        {mode === 'shop' && categoriesTree.length > 0 && (
+          <div className="catalog-cat-rail" aria-label="Shop by category">
+            <button
+              type="button"
+              aria-pressed={!queryCategory}
+              className={`catalog-cat-pill${!queryCategory ? ' active' : ''}`}
+              onClick={() => updateParams({ category: null })}
+            >
+              All products
+            </button>
+            {categoriesTree.map((c) => (
+              <button
+                key={c.slug}
+                type="button"
+                aria-pressed={queryCategory === c.slug}
+                className={`catalog-cat-pill${queryCategory === c.slug ? ' active' : ''}`}
+                onClick={() => updateParams({ category: c.slug })}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div className="listing-layout">
           <aside
+            id="catalog-filter-drawer"
             className={`category-sidebar catalog-filters${filtersOpen ? ' is-open' : ''}`}
             aria-label="Product filters"
+            role="dialog"
+            aria-modal={filtersOpen}
           >
             <div className="catalog-filters-head">
-              <span><SlidersHorizontal size={15} /> Filters</span>
-              <button
-                type="button"
-                className="filters-close"
-                onClick={() => setFiltersOpen(false)}
-                aria-label="Close filters"
-              >
-                <X size={16} />
-              </button>
+              <span>
+                <SlidersHorizontal size={15} /> Filters
+                {chips.length > 0 && <i className="filter-count">{chips.length}</i>}
+              </span>
+              <div className="catalog-filters-head-actions">
+                {chips.length > 0 && (
+                  <button type="button" className="filters-clear" onClick={clearAll}>
+                    Clear
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="filters-close"
+                  onClick={() => setFiltersOpen(false)}
+                  aria-label="Close filters"
+                >
+                  <X size={16} />
+                </button>
+              </div>
             </div>
             <CatalogFilters
               mode={mode}
@@ -385,6 +417,7 @@ export default function CatalogListing({
                 updateParams({ tags: next.length ? next : null });
               }}
               onClearAll={clearAll}
+              onClose={() => setFiltersOpen(false)}
             />
           </aside>
           {filtersOpen && (
