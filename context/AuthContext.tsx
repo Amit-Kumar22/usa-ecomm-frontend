@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { authService } from '../services/auth.service';
 import { tokenStorage } from '../lib/tokenStorage';
 import { getCartToken } from '../lib/cartStorage';
-import { normalizeAuthResponse, isAdminRole, isStaffRole, isSuperAdminRole } from '../lib/authHelpers';
+import { normalizeAuthResponse, isAdminRole, isStaffRole, isSuperAdminRole, isWarehouseRole } from '../lib/authHelpers';
 import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, PendingAction } from '../types/auth.types';
 
 interface AuthContextValue {
@@ -36,6 +36,7 @@ interface AuthContextValue {
 
 function staffLandingPath(role: unknown): string | null {
   if (isAdminRole(role)) return '/admin/dashboard';
+  if (isWarehouseRole(role)) return '/admin/warehouse';
   if (isStaffRole(role)) return '/admin/orders';
   return null;
 }

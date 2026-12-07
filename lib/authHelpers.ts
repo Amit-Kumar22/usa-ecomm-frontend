@@ -69,7 +69,12 @@ export function isSuperAdminRole(role: unknown): boolean {
   return r === 'SUPER_ADMIN' || r === 'SUPERADMIN';
 }
 
+export function isWarehouseRole(role: unknown): boolean {
+  const r = normalizeRole(role);
+  return r === 'WAREHOUSE_STAFF' || r === 'WAREHOUSE' || r.includes('WAREHOUSE');
+}
+
 export function isStaffRole(role: unknown): boolean {
   const r = normalizeRole(role);
-  return r.includes('ADMIN') || r.includes('SUPPORT');
+  return r.includes('ADMIN') || r.includes('SUPPORT') || isWarehouseRole(r);
 }

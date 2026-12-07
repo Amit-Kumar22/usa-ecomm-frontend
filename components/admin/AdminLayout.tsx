@@ -8,9 +8,11 @@ import ProtectedRoute from '../auth/ProtectedRoute';
 export default function AdminLayout({
   children,
   allowStaff = false,
+  requireWarehouse = false,
 }: {
   children: React.ReactNode;
   allowStaff?: boolean;
+  requireWarehouse?: boolean;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -38,7 +40,11 @@ export default function AdminLayout({
   }, []);
 
   return (
-    <ProtectedRoute requireAdmin={!allowStaff} requireStaff={allowStaff}>
+    <ProtectedRoute
+      requireAdmin={!allowStaff && !requireWarehouse}
+      requireStaff={allowStaff && !requireWarehouse}
+      requireWarehouse={requireWarehouse}
+    >
       <div className="admin-shell">
         <AdminSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         {sidebarOpen && (

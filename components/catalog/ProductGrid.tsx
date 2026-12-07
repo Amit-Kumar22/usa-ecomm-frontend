@@ -18,7 +18,7 @@ function ProductSkeleton() {
   return (
     <div className="product product-skeleton" aria-hidden>
       <div className="product-img">
-        <div className="skeleton" style={{ width: '100%', height: 200 }} />
+        <div className="skeleton product-skeleton-img" />
       </div>
       <div className="product-info">
         <div className="skeleton" style={{ width: '40%', height: 10, marginBottom: 8 }} />

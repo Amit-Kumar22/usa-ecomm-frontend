@@ -1,0 +1,270 @@
+'use client';
+
+import React, { useEffect, useRef, useState } from 'react';
+import { AlertCircle, AlertTriangle, Loader2, Undo2, X } from 'lucide-react';
+import IssueResolutionContext from './IssueResolutionContext';
+import { adminIssueService } from '../../../services/admin/admin-issue.service';
+import {
+  errorMessage,
+  issueResolutionMessage,
+  MAX_ISSUE_NOTE_LENGTH,
+  parseRefundAmount,
+  validateIssueNote,
+} from '../../../lib/issues';
+import type { AdminIssue } from '../../../types/issue.types';
+
+interface IssueRefundModalProps {
+  issue: AdminIssue | null;
+  token: string | null;
+  onClose: () => void;
+  onResolved: (updated: AdminIssue, message: string) => void;
+}
+
+interface FieldErrors {
+  amount?: string;
+  note?: string;
+}
+
+export default function IssueRefundModal({
+  issue,
+  token,
+  onClose,
+  onResolved,
+}: IssueRefundModalProps) {
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [reviewAmount, setReviewAmount] = useState<number | null>(null);
+  const [step, setStep] = useState<'form' | 'confirm'>('form');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const savingRef = useRef(false);
+
+  useEffect(() => {
+    if (!issue) return;
+    setAmount('');
+    setNote('');
+    setReviewAmount(null);
+    setStep('form');
+    setFieldErrors({});
+    setError('');
+    setSubmitting(false);
+    savingRef.current = false;
+  }, [issue]);
+
+  useEffect(() => {
+    if (!issue) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !savingRef.current) onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [issue, onClose]);
+
+  if (!issue) return null;
+
+  const handleClose = () => {
+    if (savingRef.current) return;
+    onClose();
+  };
+
+  const goToConfirm = () => {
+    const parsed = parseRefundAmount(amount);
+    const noteError = validateIssueNote(note);
+    const nextErrors: FieldErrors = {};
+    if (parsed.error) nextErrors.amount = parsed.error;
+    if (noteError) nextErrors.note = noteError;
+    setFieldErrors(nextErrors);
+    setError('');
+    if (Object.keys(nextErrors).length > 0 || parsed.amount === undefined) return;
+    setReviewAmount(parsed.amount);
+    setStep('confirm');
+  };
+
+  const submit = async () => {
+    if (savingRef.current) return;
+    if (reviewAmount === null) {
+      setStep('form');
+      setError('Review the refund amount before submitting.');
+      return;
+    }
+    const noteError = validateIssueNote(note);
+    if (noteError) {
+      setFieldErrors({ note: noteError });
+      setStep('form');
+      setError(noteError);
+      return;
+    }
+    if (!token) {
+      setError('Please sign in again to approve this refund.');
+      return;
+    }
+
+    savingRef.current = true;
+    setSubmitting(true);
+    setError('');
+    try {
+      const updated = await adminIssueService.approveIssueRefund(
+        issue.issue.publicId,
+        { amount: reviewAmount, note: note.trim() },
+        token,
+      );
+      onResolved(updated, issueResolutionMessage(updated, 'refund'));
+    } catch (cause: unknown) {
+      setError(errorMessage(cause, 'Failed to approve the refund.'));
+    } finally {
+      savingRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="modal-backdrop issue-modal-backdrop" onClick={handleClose}>
+      <div
+        className="modal issue-modal"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="issue-refund-title"
+      >
+        <div className="issue-modal-head">
+          <div>
+            <span className="issue-modal-eyebrow">Resolution · Refund</span>
+            <h3 id="issue-refund-title">Approve Refund</h3>
+            <p className="muted">Order {issue.orderNumber || '—'}</p>
+          </div>
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={handleClose}
+            disabled={submitting}
+            aria-label="Close refund dialog"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        <IssueResolutionContext issue={issue} />
+
+        {step === 'form' ? (
+          <>
+            <label className={`field issue-modal-field ${fieldErrors.amount ? 'has-error' : ''}`}>
+              <span>Refund Amount (order currency) *</span>
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={amount}
+                onChange={(event) => {
+                  setAmount(event.target.value);
+                  setFieldErrors((current) => ({ ...current, amount: undefined }));
+                  setError('');
+                }}
+                placeholder="0.00"
+                disabled={submitting}
+                autoFocus
+              />
+              {fieldErrors.amount ? (
+                <small className="field-hint shipping-field-error">{fieldErrors.amount}</small>
+              ) : (
+                <small className="field-hint">
+                  Enter the full or partial amount to refund through PayPal. The backend enforces the refundable limit.
+                </small>
+              )}
+            </label>
+
+            <label className={`field issue-modal-field ${fieldErrors.note ? 'has-error' : ''}`}>
+              <span>Resolution Note *</span>
+              <textarea
+                rows={4}
+                maxLength={MAX_ISSUE_NOTE_LENGTH}
+                value={note}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                  setFieldErrors((current) => ({ ...current, note: undefined }));
+                  setError('');
+                }}
+                placeholder="Sorry about this. We have refunded the damaged pack."
+                disabled={submitting}
+              />
+              {fieldErrors.note ? (
+                <small className="field-hint shipping-field-error">{fieldErrors.note}</small>
+              ) : (
+                <small className="field-hint">
+                  {note.length}/{MAX_ISSUE_NOTE_LENGTH} · This note is shown to the customer.
+                </small>
+              )}
+            </label>
+
+            {error && <div className="auth-error issue-modal-error">{error}</div>}
+
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={handleClose} disabled={submitting}>
+                Cancel
+              </button>
+              <button type="button" className="btn primary" onClick={goToConfirm}>
+                <Undo2 size={15} /> Review Refund
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="issue-confirm-box">
+              <span className="issue-confirm-icon"><Undo2 size={20} /></span>
+              <h4>Confirm refund</h4>
+              <p>
+                You are about to refund <b>{reviewAmount?.toFixed(2)}</b> for order <b>{issue.orderNumber}</b>.
+                This decision is final and will be sent to PayPal.
+              </p>
+              <div className="issue-confirm-summary">
+                <div><span>Refund amount</span><b>{reviewAmount?.toFixed(2)}</b></div>
+                <div><span>Order</span><b>{issue.orderNumber || '—'}</b></div>
+                <div><span>Issue type</span><b>{issue.issue.type.replace(/_/g, ' ')}</b></div>
+              </div>
+              <div className="issue-confirm-note">
+                <span>Customer note</span>
+                <p>{note.trim()}</p>
+              </div>
+            </div>
+
+            <div className="review-alert">
+              <AlertTriangle size={18} />
+              <div>
+                <b>PayPal processes this refund</b>
+                <span>
+                  If PayPal refuses the refund later, the order is flagged and administrators receive an email.
+                  Do not close this window while the request is being submitted.
+                </span>
+              </div>
+            </div>
+
+            {error && (
+              <div className="auth-error issue-modal-error">
+                <AlertCircle size={15} /> {error}
+              </div>
+            )}
+
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => {
+                  setStep('form');
+                  setError('');
+                }}
+                disabled={submitting}
+              >
+                Back
+              </button>
+              <button type="button" className="btn primary" onClick={submit} disabled={submitting}>
+                {submitting
+                  ? <><Loader2 size={15} className="spin" /> Submitting Refund…</>
+                  : <><Undo2 size={15} /> Confirm Refund</>}
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

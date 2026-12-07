@@ -208,6 +208,8 @@ function BannersInner() {
               setSort('sortOrder');
               setPage(0);
             }}
+            totalCount={total}
+            filteredCount={totalElements}
           />
         </div>
 

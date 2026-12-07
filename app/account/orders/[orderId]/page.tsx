@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
+import OrderIssuesSection from '../../../../components/orders/issues/OrderIssuesSection';
 import { formatOrderDate, formatOrderMoney, humanizeOrderStatus, orderStatusTone, paymentStatusTone, safeTrackingUrl } from '../../../../lib/orders';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../../services/order.service';
 import type { Money } from '../../../../types/category.types';
@@ -443,6 +444,12 @@ export default function OrderDetailsPage() {
             </div>
           ) : <p className="orders-muted-note">Shipment tracking is not available yet.</p>}
         </section>
+
+        <OrderIssuesSection
+          items={items}
+          orderId={order.publicId || orderId}
+          reportIssuesUntil={detail.reportIssuesUntil}
+        />
       </div>
 
       {cancelOpen && detail.cancellable === true && (

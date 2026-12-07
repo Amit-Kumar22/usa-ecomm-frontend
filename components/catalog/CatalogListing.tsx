@@ -3,7 +3,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { SlidersHorizontal, X } from 'lucide-react';
+import {
+  BadgeCheck,
+  ShieldCheck,
+  SlidersHorizontal,
+  Truck,
+  X,
+} from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
 import ProductGrid from './ProductGrid';
 import CatalogFilters from './CatalogFilters';
@@ -289,23 +295,40 @@ export default function CatalogListing({
         </nav>
       )}
 
-      <section className={`catalog-hero${heroImage ? ' has-image' : ''}`}>
-        {heroImage && <img className="catalog-hero-img" src={heroImage} alt="" aria-hidden />}
-        <div className="wrap catalog-hero-inner">
-          <p className="eyebrow">
-            {mode === 'category' ? 'Category' : mode === 'collection' ? 'Collection' : 'Shop'}
-          </p>
-          <h1>{headingTitle}</h1>
-          {description && <p>{description}</p>}
-        </div>
-      </section>
+      {mode !== 'shop' && (
+        <section className={`catalog-hero${heroImage ? ' has-image' : ''}`}>
+          {heroImage && <img className="catalog-hero-img" src={heroImage} alt="" aria-hidden />}
+          <div className="catalog-hero-glow" aria-hidden />
+          <div className="wrap catalog-hero-inner">
+            <div className="catalog-hero-copy">
+              <p className="eyebrow">{mode === 'category' ? 'Category' : 'Collection'}</p>
+              <h1>{headingTitle}</h1>
+              {description && <p className="catalog-hero-desc">{description}</p>}
+              <div className="catalog-hero-meta">
+                <span><BadgeCheck size={15} /> 100% authentic</span>
+                <span><Truck size={15} /> Ships across the USA</span>
+                <span><ShieldCheck size={15} /> Secure checkout</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
-      <section className="listing-content wrap">
+      <section className={`listing-content wrap${mode === 'shop' ? ' is-shop' : ''}`}>
         <div className="listing-heading">
-          <div>
+          <div className="listing-heading-copy">
+            <p className="listing-kicker">
+              {mode === 'category' ? 'Category' : mode === 'collection' ? 'Collection' : 'Shop the collection'}
+            </p>
             <h2>
-              {headingTitle} <span>{totalElements} results</span>
+              {headingTitle}
+              <span className="listing-count">
+                {totalElements} {totalElements === 1 ? 'product' : 'products'}
+              </span>
             </h2>
+            {mode === 'shop' && description && (
+              <p className="listing-sub">{description}</p>
+            )}
           </div>
           <div className="listing-toolbar">
             <button
@@ -329,10 +352,18 @@ export default function CatalogListing({
         </div>
 
         <div className="listing-layout">
-          <aside className={`category-sidebar catalog-filters${filtersOpen ? ' is-open' : ''}`}>
+          <aside
+            className={`category-sidebar catalog-filters${filtersOpen ? ' is-open' : ''}`}
+            aria-label="Product filters"
+          >
             <div className="catalog-filters-head">
-              <span>Filters</span>
-              <button type="button" className="icon-btn" onClick={() => setFiltersOpen(false)} aria-label="Close filters">
+              <span><SlidersHorizontal size={15} /> Filters</span>
+              <button
+                type="button"
+                className="filters-close"
+                onClick={() => setFiltersOpen(false)}
+                aria-label="Close filters"
+              >
                 <X size={16} />
               </button>
             </div>
