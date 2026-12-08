@@ -3,10 +3,12 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { authService } from '../services/auth.service';
+import { accountService } from '../services/account.service';
 import { tokenStorage } from '../lib/tokenStorage';
 import { getCartToken } from '../lib/cartStorage';
 import { normalizeAuthResponse, isAdminRole, isStaffRole, isSuperAdminRole, isWarehouseRole } from '../lib/authHelpers';
 import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, PendingAction } from '../types/auth.types';
+import type { CustomerProfile } from '../types/customer-profile.types';
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -16,7 +18,10 @@ interface AuthContextValue {
   isAdmin: boolean;
   isStaff: boolean;
   isSuperAdmin: boolean;
+  isAccountBlocked: boolean;
   loading: boolean;
+  profile: CustomerProfile | null;
+  profileLoading: boolean;
   authModalOpen: boolean;
   openAuthModal: (pending?: PendingAction) => void;
   closeAuthModal: () => void;
@@ -32,6 +37,10 @@ interface AuthContextValue {
   googleLogin: (idToken: string) => Promise<AuthSession | null>;
   refreshSession: () => Promise<string | null>;
   requireAuth: (action: () => void | Promise<void>) => void;
+  fetchProfile: () => Promise<void>;
+  updateProfile: (data: { fullName: string; phone: string }) => Promise<CustomerProfile | null>;
+  deleteAccount: (currentPassword: string) => Promise<void>;
+  updateMarketingConsent: (optIn: boolean) => Promise<boolean | null>;
 }
 
 function staffLandingPath(role: unknown): string | null {
@@ -49,6 +58,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [refreshToken, setRefreshToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [profile, setProfile] = useState<CustomerProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(false);
   const pendingActionRef = useRef<PendingAction | null>(null);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
   const router = useRouter();
@@ -65,6 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(null);
     setAccessToken(null);
     setRefreshToken(null);
+    setProfile(null);
     tokenStorage.clear();
   }, []);
 
@@ -140,14 +152,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const hadPending = !!pendingActionRef.current;
     applySession(session);
     await runPending();
-    // Stay on current page - navbar will be updated by AuthProvider
-    // Only redirect admins to their dashboard
     const landing = staffLandingPath(session.user.role);
     if (landing) {
       router.push(landing);
     }
-    // For non-staff users, we stay on the current page
-    // The navbar will automatically update to show the authenticated user
     return session;
   }, [applySession, runPending, router]);
 
@@ -213,6 +221,50 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return session;
   }, [applySession, runPending, router]);
 
+  const mergeProfileIntoUser = useCallback((p: CustomerProfile) => {
+    setUser((prev) => prev ? { ...prev, fullName: p.fullName, email: p.email, phone: p.phone ?? undefined } : prev);
+  }, []);
+
+  const fetchProfile = useCallback(async () => {
+    if (!accessToken) return;
+    setProfileLoading(true);
+    try {
+      const p = await accountService.me(accessToken);
+      setProfile(p);
+      mergeProfileIntoUser(p);
+      tokenStorage.setUser({ ...(tokenStorage.getUser() || {}), ...p, fullName: p.fullName, email: p.email, phone: p.phone });
+    } catch {
+      // Profile fetch is best-effort; navbar falls back to token user data.
+    } finally {
+      setProfileLoading(false);
+    }
+  }, [accessToken, mergeProfileIntoUser]);
+
+  const updateProfile = useCallback(async (data: { fullName: string; phone: string }) => {
+    if (!accessToken) return null;
+    const updated = await accountService.updateMe(data, accessToken);
+    setProfile(updated);
+    mergeProfileIntoUser(updated);
+    tokenStorage.setUser({ ...(tokenStorage.getUser() || {}), ...updated, fullName: updated.fullName, email: updated.email, phone: updated.phone });
+    return updated;
+  }, [accessToken, mergeProfileIntoUser]);
+
+  const deleteAccount = useCallback(async (currentPassword: string) => {
+    if (!accessToken) throw new Error('Not authenticated.');
+    await accountService.accountDeletion({ currentPassword }, accessToken);
+    clearSession();
+    router.push('/');
+  }, [accessToken, clearSession, router]);
+
+  const updateMarketingConsent = useCallback(async (optIn: boolean) => {
+    if (!accessToken) return null;
+    const res = await accountService.marketingConsent({ optIn }, accessToken);
+    const consent = Boolean(res?.marketingConsent ?? res?.optIn ?? optIn);
+    setProfile((prev) => prev ? { ...prev, marketingConsent: consent } : null);
+    mergeProfileIntoUser({ ...(profile || {}), marketingConsent: consent } as CustomerProfile);
+    return consent;
+  }, [accessToken, mergeProfileIntoUser, profile]);
+
   const openAuthModal = useCallback((pending?: PendingAction) => {
     if (pending) pendingActionRef.current = pending;
     setAuthModalOpen(true);
@@ -231,18 +283,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, accessToken, openAuthModal]);
 
+  const isAccountBlocked = user?.accountStatus === 'BLOCKED' || user?.accountStatus === 'blocked';
+
   const value = useMemo<AuthContextValue>(() => ({
     user, accessToken, refreshToken,
     isAuthenticated: !!user || !!accessToken,
     isAdmin: isAdminRole(user?.role),
     isStaff: isStaffRole(user?.role),
     isSuperAdmin: isSuperAdminRole(user?.role),
+    isAccountBlocked,
     loading, authModalOpen, openAuthModal, closeAuthModal,
     login, register, verifyEmail, logout, logoutAll, changePassword,
     forgotPassword, resetPassword, resendOtp, googleLogin, refreshSession, requireAuth,
+    profile, profileLoading,
+    fetchProfile, updateProfile, deleteAccount, updateMarketingConsent,
   }), [user, accessToken, refreshToken, loading, authModalOpen, openAuthModal, closeAuthModal,
     login, register, verifyEmail, logout, logoutAll, changePassword, forgotPassword,
-    resetPassword, resendOtp, googleLogin, refreshSession, requireAuth]);
+    resetPassword, resendOtp, googleLogin, refreshSession, requireAuth,
+    profile, profileLoading, fetchProfile, updateProfile, deleteAccount, updateMarketingConsent, isAccountBlocked]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

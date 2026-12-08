@@ -119,7 +119,10 @@ function buildApiError(status: number, data: unknown): ApiError {
         message = 'Authentication required. Please log in again (401).';
         break;
       case 403:
-        message = 'Access denied. Requires ADMIN or SUPER_ADMIN role (403).';
+        message = 'Access denied. Your account does not have permission for this action (403).';
+        break;
+      case 409:
+        message = 'The resource changed or the requested action conflicts with its current state (409).';
         break;
       case 404:
         message = 'Requested resource was not found (404).';

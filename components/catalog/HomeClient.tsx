@@ -292,7 +292,7 @@ export default function HomeClient() {
           <div className="wrap hero-inner single">
             <div className="hero-copy">
               <span className="hero-badge"><Sparkles size={14} /> Authentic Bihari Flavours</span>
-              <h1>Taste the Soul of Bihar</h1>
+              <h1>Authentic Flavours of Bihar, Delivered Across America.</h1>
               <p className="hero-desc">
                 Handpicked regional foods, sweets and snacks sourced from trusted makers and delivered across the USA.
               </p>
@@ -440,42 +440,6 @@ export default function HomeClient() {
         </div>
       </section>
 
-      <footer id="footer">
-        <div className="wrap footer-grid">
-          <div className="footer-brand">
-            <div className="brand">
-              <span className="brand-mark">BB</span>
-              <div><strong>BIHAR</strong><small>BASKET</small></div>
-            </div>
-            <p>Authentic flavours.<br />Shared with love.</p>
-          </div>
-          <div>
-            <h4>Shop</h4>
-            <Link href="/shop">All Products</Link>
-            <Link href="/categories">Categories</Link>
-            <Link href="/shop?sort=popular">Best sellers</Link>
-          </div>
-          <div>
-            <h4>About</h4>
-            <Link href="/#story">Our story</Link>
-          </div>
-          <div>
-            <h4>Help</h4>
-            <a href="#footer">Shipping &amp; delivery</a>
-            <a href="#footer">Returns &amp; refunds</a>
-            <a href="#footer">FAQ</a>
-          </div>
-          <div className="footer-contact">
-            <h4>Questions?</h4>
-            <p>hello@biharbasket.com<br />+1 (800) 247-4247</p>
-            <small>Mon-Fri, 9am-5pm EST</small>
-          </div>
-        </div>
-        <div className="wrap footer-bottom">
-          <span>© 2024 Bihar Basket. Made with love from Bihar.</span>
-          <span>USD · English · Terms</span>
-        </div>
-      </footer>
     </main>
   );
 }

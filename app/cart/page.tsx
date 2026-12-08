@@ -41,12 +41,13 @@ export default function CartPage() {
     return (
       <>
         <StoreHeader />
-        <main className="wrap" style={{ padding: '60px 0' }}>
-          <div className="empty-state">
-            <ShoppingBag size={40} style={{ margin: '0 auto 12px', color: 'var(--green)' }} />
-            <h2>Your cart is empty</h2>
+        <main className="wrap cart-empty-page">
+          <div className="empty-state cart-empty-state">
+            <span className="cart-empty-icon"><ShoppingBag size={26} /></span>
+            <p className="eyebrow">YOUR BIHAR BASKET</p>
+            <h1>Your cart is taking a little break</h1>
             <p>Browse our authentic Bihari collection and add something delicious.</p>
-            <Link className="btn primary" href="/products">Start shopping</Link>
+            <Link className="btn primary" href="/shop">Explore the shop</Link>
           </div>
         </main>
       </>
@@ -57,10 +58,17 @@ export default function CartPage() {
     <>
       <StoreHeader />
       <main className="wrap cart-layout">
-      <div>
-        <h1 className="page-title">Your cart ({count})</h1>
+      <div className="cart-main">
+        <header className="cart-page-head">
+          <div>
+            <p className="eyebrow">YOUR BIHAR BASKET</p>
+            <h1>Your basket <span>{count} {count === 1 ? 'item' : 'items'}</span></h1>
+            <p className="cart-page-sub">A little taste of Bihar is almost yours.</p>
+          </div>
+          <Link className="cart-continue-link" href="/shop">Continue shopping</Link>
+        </header>
         {error && <div className="auth-error" style={{ marginBottom: 12 }}>{error}</div>}
-        {loading && <div className="muted" style={{ marginBottom: 12 }}>Updating cart...</div>}
+        {loading && <div className="muted cart-updating">Updating your basket...</div>}
 
         <div className="cart-items">
           {items.map((item) => {
@@ -71,13 +79,13 @@ export default function CartPage() {
                   {item.imageUrl ? <img src={item.imageUrl} alt={item.productName} /> : <div className="cart-item-fallback" />}
                   <div className="cart-item-info">
                     <h4>{item.productName}</h4>
-                    <small>{item.variantName} ┬╖ {item.sku}</small>
-                    <div style={{ fontSize: 13, marginTop: 4 }}>
+                    <small>{item.variantName}{item.sku ? ` | SKU ${item.sku}` : ''}</small>
+                    <div className="cart-item-pricing">
                       <b>{formatMoney(item.unitPrice)}</b>
                       {item.compareAtPrice && <del style={{ marginLeft: 8, color: 'var(--muted)' }}>{formatMoney(item.compareAtPrice)}</del>}
                     </div>
                     {item.previousUnitPrice && issues.includes('PRICE_CHANGED') && (
-                      <div style={{ fontSize: 12, color: 'var(--muted)' }}>Previously {formatMoney(item.previousUnitPrice)}</div>
+                      <div className="cart-item-note">Previously {formatMoney(item.previousUnitPrice)}</div>
                     )}
                   </div>
                   <div className="quantity">
@@ -85,35 +93,35 @@ export default function CartPage() {
                     <b>{item.quantity}</b>
                     <button onClick={() => updateItem(item.variantId, item.quantity + 1)} disabled={loading || item.quantity >= (item.maxQuantity || 99)} aria-label="Increase"><Plus size={14} /></button>
                   </div>
-                  <button className="icon-btn danger" onClick={() => removeItem(item.variantId)} disabled={loading} aria-label="Remove"><Trash2 size={16} /></button>
+                  <button className="cart-remove" onClick={() => removeItem(item.variantId)} disabled={loading} aria-label={`Remove ${item.productName}`}><Trash2 size={16} /></button>
                 </div>
 
                 {issues.length > 0 && (
-                  <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <div className="cart-item-issues">
                     {issues.map((iss) => (
-                      <span key={iss} className="badge red" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                      <span key={iss} className="badge red">
                         <AlertTriangle size={12} /> {ISSUE_LABELS[iss] || iss}
                       </span>
                     ))}
                   </div>
                 )}
                 {issues.includes('INSUFFICIENT_STOCK') && (
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Only {item.maxQuantity} available.</div>
+                  <div className="cart-item-note">Only {item.maxQuantity} available.</div>
                 )}
                 {issues.includes('MAX_QUANTITY_EXCEEDED') && (
-                  <div style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>Max allowed: {item.maxQuantity}.</div>
+                  <div className="cart-item-note">Max allowed: {item.maxQuantity}.</div>
                 )}
                 <div className="cart-line-total">
-                  Line total: <b>{formatMoney(item.lineTotal)}</b>
+                  <span>Item total</span> <b>{formatMoney(item.lineTotal)}</b>
                 </div>
               </div>
             );
           })}
         </div>
 
-        <div className="btn-row" style={{ marginTop: 12 }}>
+        <div className="btn-row cart-actions">
           <button className="btn ghost" onClick={() => setClearConfirm(true)} disabled={loading}>Clear cart</button>
-          <Link className="btn ghost" href="/products">Continue shopping</Link>
+          <Link className="btn ghost" href="/shop">Keep browsing</Link>
         </div>
 
         {clearConfirm && (
@@ -131,10 +139,17 @@ export default function CartPage() {
       </div>
 
       <aside className="cart-summary">
-        <h3>Order summary</h3>
+        <div className="cart-summary-head">
+          <div>
+            <p className="eyebrow">AT A GLANCE</p>
+            <h3>Order summary</h3>
+          </div>
+          <span className="summary-item-count">{count} {count === 1 ? 'item' : 'items'}</span>
+        </div>
         <div className="summary-line"><span>Items</span><span>{count}</span></div>
         <div className="summary-line"><span>Subtotal</span><span>{formatMoney(subtotal)}</span></div>
         <div className="summary-line total"><span>Total</span><span>{formatMoney(subtotal)}</span></div>
+        <p className="cart-summary-note">Shipping and applicable taxes are calculated at checkout.</p>
 
         {hasPriceChanges && (
           <div style={{ marginTop: 12 }}>
@@ -154,7 +169,7 @@ export default function CartPage() {
           onClick={handleCheckout}
           disabled={loading || !readyForCheckout}
         >
-          Proceed to checkout
+          Continue to checkout <span aria-hidden>→</span>
         </button>
         <button className="btn ghost" style={{ width: '100%', marginTop: 8 }} onClick={() => refresh()} disabled={loading}>Refresh cart</button>
       </aside>

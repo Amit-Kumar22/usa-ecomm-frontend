@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ClipboardList,
   FileText,
+  PackageCheck,
   Package,
   RefreshCw,
   ScanLine,
@@ -41,6 +42,12 @@ function WarehouseDashboardInner() {
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <Link href="/admin/warehouse/goods-receipts" className="btn ghost small">
+            <PackageCheck size={14} /> Receive goods
+          </Link>
+          <Link href="/admin/warehouse/stock" className="btn ghost small">
+            <Package size={14} /> Stock
+          </Link>
           <Link href="/admin/warehouse/orders" className="btn primary small">
             Open Queue <ArrowRight size={14} />
           </Link>
@@ -62,6 +69,17 @@ function WarehouseDashboardInner() {
       )}
 
       <WarehouseStatsCards stats={stats} loading={loading} limited={limited} />
+      <p className="warehouse-note">
+        Shipment totals count each order&apos;s current open parcel. Pending tracking counts open manual shipments that can accept tracking events.
+      </p>
+
+      <div className="warehouse-workflow-links">
+        <Link href="/admin/warehouse/purchase-orders"><strong>Purchase Orders</strong><span>Review incoming orders</span></Link>
+        <Link href="/admin/warehouse/goods-receipts"><strong>Goods Receipts</strong><span>Receive into QC-pending batches</span></Link>
+        <Link href="/admin/inventory/batches"><strong>Batch Management</strong><span>Inspect QC and manage write-offs</span></Link>
+        <Link href="/admin/warehouse/stock"><strong>Stock Lookup</strong><span>Search by SKU or barcode</span></Link>
+        <Link href="/admin/inventory/adjustments"><strong>Stock Adjustments</strong><span>Submit and review adjustments</span></Link>
+      </div>
 
       <div className="warehouse-dashboard-grid">
         <section className="panel warehouse-card">

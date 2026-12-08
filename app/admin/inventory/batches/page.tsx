@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { batchService } from '../../../../services/inventory/batch.service';
+import { createBatchWriteOff, refreshWarehouseStockForSkus, submitBatchQC } from '../../../../services/warehouse.service';
 import type { InventoryBatch } from '../../../../types/inventory.types';
+import type { WarehouseQcRequest, WarehouseWriteOffRequest } from '../../../../types/warehouse.types';
 
 const QC_STATUSES = ['PENDING', 'PASSED', 'FAILED'];
 const BATCH_STATUSES = ['ACTIVE', 'EXPIRED'];
@@ -29,6 +31,16 @@ function BatchesInner() {
   const [totalPages, setTotalPages] = useState(0);
 
   const [viewTarget, setViewTarget] = useState<InventoryBatch | null>(null);
+  const [actionTarget, setActionTarget] = useState<InventoryBatch | null>(null);
+  const [actionType, setActionType] = useState<'qc' | 'writeoff'>('qc');
+  const [actionNotes, setActionNotes] = useState('');
+  const [qcResult, setQcResult] = useState<WarehouseQcRequest['result']>('PASSED');
+  const [writeOffQuantity, setWriteOffQuantity] = useState('');
+  const [writeOffReason, setWriteOffReason] = useState('');
+  const [writeOffType, setWriteOffType] = useState<WarehouseWriteOffRequest['type']>('DAMAGE');
+  const [actionError, setActionError] = useState('');
+  const [submittingAction, setSubmittingAction] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -69,7 +81,7 @@ function BatchesInner() {
     } finally {
       setLoading(false);
     }
-  }, [accessToken, debouncedSku, qcStatus, status, warehouse, expiringBefore, page, size, sort]);
+  }, [accessToken, debouncedSku, qcStatus, status, warehouse, expiringBefore, page, size, sort, reloadKey]);
 
   useEffect(() => {
     load();
@@ -86,6 +98,69 @@ function BatchesInner() {
     return false;
   };
 
+  const openAction = (batch: InventoryBatch, type: 'qc' | 'writeoff') => {
+    setActionTarget(batch);
+    setActionType(type);
+    setActionNotes('');
+    setQcResult('PASSED');
+    setWriteOffQuantity('');
+    setWriteOffReason('');
+    setWriteOffType('DAMAGE');
+    setActionError('');
+  };
+
+  const availableForWriteOff = (batch: InventoryBatch) => batch.qtyFree ?? batch.qtyAvailable ?? 0;
+
+  const submitAction = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!actionTarget || !accessToken) return;
+    setActionError('');
+    if (actionType === 'qc' && !actionNotes.trim()) {
+      setActionError('Inspection notes are required.');
+      return;
+    }
+    const quantity = Number(writeOffQuantity);
+    if (actionType === 'writeoff' && (
+      !Number.isInteger(quantity)
+      || quantity <= 0
+      || quantity > availableForWriteOff(actionTarget)
+      || !writeOffReason.trim()
+    )) {
+      setActionError(`Enter a whole quantity from 1 to ${availableForWriteOff(actionTarget)} and provide a reason.`);
+      return;
+    }
+    setSubmittingAction(true);
+    try {
+      if (actionType === 'qc') {
+        await submitBatchQC(actionTarget.publicId, { notes: actionNotes.trim(), result: qcResult }, accessToken);
+        showToast(`QC inspection recorded as ${qcResult}.`);
+      } else {
+        await createBatchWriteOff(actionTarget.publicId, {
+          quantity,
+          reason: writeOffReason.trim(),
+          type: writeOffType,
+        }, accessToken);
+        showToast('Batch write-off recorded.');
+      }
+      setActionTarget(null);
+      let stockRefreshError = '';
+      try {
+        await refreshWarehouseStockForSkus(actionTarget.sku ? [actionTarget.sku] : [], accessToken);
+      } catch (refreshError: unknown) {
+        stockRefreshError = refreshError instanceof Error ? refreshError.message : 'stock refresh failed';
+      }
+      await load();
+      window.dispatchEvent(new Event('warehouse:inventory-changed'));
+      if (stockRefreshError) {
+        setError(`Warehouse action succeeded, but stock could not be refreshed: ${stockRefreshError}`);
+      }
+    } catch (cause: unknown) {
+      setActionError(cause instanceof Error ? cause.message : 'Warehouse action failed.');
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
+
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
@@ -93,6 +168,9 @@ function BatchesInner() {
           <h1 className="page-title">Batches</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>Inventory batches, QC status, and expiry tracking.</p>
         </div>
+        <button type="button" className="btn ghost small" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>
+          Refresh
+        </button>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
@@ -154,15 +232,16 @@ function BatchesInner() {
                 <th>Expiry</th>
                 <th>Days</th>
                 <th>QC</th>
+                <th>Sellable</th>
                 <th>Status</th>
                 <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={14} className="muted" style={{ textAlign: 'center', padding: 28 }}>Loading batches...</td></tr>
+                <tr><td colSpan={15} className="muted" style={{ textAlign: 'center', padding: 28 }}>Loading batches...</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={14} className="muted" style={{ textAlign: 'center', padding: 32 }}>No batches found.</td></tr>
+                <tr><td colSpan={15} className="muted" style={{ textAlign: 'center', padding: 32 }}>No batches found.</td></tr>
               ) : (
                 rows.map((b) => (
                   <tr key={b.publicId} style={isNearExpiry(b) ? { background: '#fff7ed' } : undefined}>
@@ -178,12 +257,15 @@ function BatchesInner() {
                     <td>{b.expiryDate ? new Date(b.expiryDate).toLocaleDateString() : '—'}</td>
                     <td>{b.daysToExpiry ?? '—'}</td>
                     <td><span className={`badge ${b.qcStatus === 'PASSED' ? 'green' : b.qcStatus === 'FAILED' ? 'red' : 'saffron'}`}>{b.qcStatus || '—'}</span></td>
+                    <td><span className={`badge ${b.qcStatus === 'PASSED' ? 'green' : 'saffron'}`}>{b.qcStatus === 'PASSED' ? 'SELLABLE' : 'NOT SELLABLE'}</span></td>
                     <td><span className={`badge ${b.status === 'EXPIRED' ? 'red' : 'green'}`}>{b.status || '—'}</span></td>
                     <td>
                       <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
                         <button type="button" className="icon-btn" onClick={() => setViewTarget(b)} title="View details">
                           <span style={{ fontSize: 12 }}>View</span>
                         </button>
+                        {b.qcStatus === 'PENDING' && <button type="button" className="icon-btn" onClick={() => openAction(b, 'qc')}>Inspect QC</button>}
+                        {availableForWriteOff(b) > 0 && <button type="button" className="icon-btn danger" onClick={() => openAction(b, 'writeoff')}>Write off</button>}
                       </div>
                     </td>
                   </tr>
@@ -246,13 +328,61 @@ function BatchesInner() {
           </div>
         </div>
       )}
+
+      {actionTarget && (
+        <div className="modal-backdrop" onClick={() => !submittingAction && setActionTarget(null)}>
+          <form className="modal" onClick={(event) => event.stopPropagation()} onSubmit={submitAction} style={{ maxWidth: 520 }}>
+            <h3>{actionType === 'qc' ? 'Quality Control Inspection' : 'Confirm Batch Write-Off'}</h3>
+            <p className="muted" style={{ marginBottom: 12 }}>
+              {actionTarget.batchNo} · {actionTarget.productName || actionTarget.sku || 'Warehouse batch'}
+              {actionType === 'writeoff' ? ` · available ${availableForWriteOff(actionTarget)}` : ''}
+            </p>
+            {actionError && <div className="auth-error" role="alert" style={{ marginBottom: 12 }}>{actionError}</div>}
+            {actionType === 'qc' ? (
+              <>
+                <label className="field">Inspection result *
+                  <select value={qcResult} onChange={(event) => setQcResult(event.target.value as WarehouseQcRequest['result'])} disabled={submittingAction}>
+                    <option value="PASSED">PASSED</option>
+                    <option value="FAILED">FAILED</option>
+                  </select>
+                </label>
+                <label className="field">Inspection notes *
+                  <textarea rows={4} value={actionNotes} onChange={(event) => setActionNotes(event.target.value)} required maxLength={1000} disabled={submittingAction} />
+                </label>
+                <p className="warehouse-note">Passed batches become sellable. Failed batches are written off as damaged.</p>
+              </>
+            ) : (
+              <>
+                <label className="field">Write-off quantity *
+                  <input type="number" min="1" max={availableForWriteOff(actionTarget)} step="1" value={writeOffQuantity} onChange={(event) => setWriteOffQuantity(event.target.value)} required disabled={submittingAction} />
+                </label>
+                <label className="field">Reason *
+                  <textarea rows={3} value={writeOffReason} onChange={(event) => setWriteOffReason(event.target.value)} required maxLength={1000} disabled={submittingAction} />
+                </label>
+                <label className="field">Write-off type *
+                  <select value={writeOffType} onChange={(event) => setWriteOffType(event.target.value as WarehouseWriteOffRequest['type'])} disabled={submittingAction}>
+                    <option value="DAMAGE">DAMAGE</option>
+                  </select>
+                </label>
+                <p className="warehouse-note">This action updates the batch and inventory immediately and cannot be undone.</p>
+              </>
+            )}
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={() => setActionTarget(null)} disabled={submittingAction}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={submittingAction}>
+                {submittingAction ? 'Submitting…' : actionType === 'qc' ? 'Submit inspection' : 'Confirm write-off'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </>
   );
 }
 
 export default function AdminBatchesPage() {
   return (
-    <AdminLayout>
+    <AdminLayout requireWarehouse>
       <BatchesInner />
     </AdminLayout>
   );

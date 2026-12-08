@@ -39,7 +39,7 @@ export default function WarehouseQueueTable({
             <tr>
               <th>Order</th>
               <th>Customer</th>
-              <th>Paid</th>
+              <th>Order date</th>
               <th>Destination</th>
               <th>Service</th>
               <th>Order Status</th>
@@ -88,7 +88,7 @@ export default function WarehouseQueueTable({
                         </span>
                       )}
                     </td>
-                    <td style={{ fontSize: 12 }}>{formatDateTime(row.paidAt)}</td>
+                    <td style={{ fontSize: 12 }}>{formatDateTime(row.detail?.createdAt || row.paidAt)}</td>
                     <td>
                       {row.shipToState ? <span className="badge gray">{row.shipToState}</span> : <span className="muted">—</span>}
                     </td>

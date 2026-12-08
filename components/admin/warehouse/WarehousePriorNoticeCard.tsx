@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { BellRing, CheckCircle2, Loader2 } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import { errorMessage } from '../../../lib/warehouse';
 import { warehouseService } from '../../../services/warehouse.service';
 import type { WarehouseOrder } from '../../../types/warehouse.types';
@@ -19,6 +20,7 @@ export default function WarehousePriorNoticeCard({
   notify,
   onUpdated,
 }: WarehousePriorNoticeCardProps) {
+  const { accessToken } = useAuth();
   const shipment = order.shipment;
   const saved = shipment?.priorNoticeNumber ?? '';
   const [confirmationNumber, setConfirmationNumber] = useState(saved);
@@ -36,7 +38,7 @@ export default function WarehousePriorNoticeCard({
     try {
       const updated = await warehouseService.savePriorNotice(order.orderId, {
         confirmationNumber: value,
-      });
+      }, accessToken);
       onUpdated(updated);
       notify('success', 'FDA Prior Notice confirmation number saved.');
     } catch (cause) {

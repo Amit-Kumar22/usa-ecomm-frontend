@@ -53,6 +53,11 @@ const warehouseItems: SidebarItem[] = [
   { href: '/admin/warehouse', label: 'Fulfillment Dashboard', exact: true },
   { href: '/admin/warehouse/orders', label: 'Fulfillment Queue' },
   { href: '/admin/warehouse/shipments', label: 'Shipments' },
+  { href: '/admin/warehouse/purchase-orders', label: 'Purchase Orders' },
+  { href: '/admin/warehouse/goods-receipts', label: 'Goods Receipts' },
+  { href: '/admin/warehouse/stock', label: 'Stock Lookup' },
+  { href: '/admin/inventory/batches', label: 'Batch Management' },
+  { href: '/admin/inventory/adjustments', label: 'Stock Adjustments' },
 ];
 
 const salesItems: SidebarItem[] = [

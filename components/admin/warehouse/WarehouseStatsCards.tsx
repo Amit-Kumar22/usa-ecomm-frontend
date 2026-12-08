@@ -23,11 +23,14 @@ interface WarehouseStatsCardsProps {
 }
 
 const cards = [
-  { key: 'pendingOrders', label: 'Pending orders', icon: ClipboardList, tone: 'saffron' },
+  { key: 'pendingPicking', label: 'Total awaiting picking', icon: ClipboardList, tone: 'saffron' },
+  { key: 'processingOrders', label: 'Orders processing', icon: ScanLine, tone: 'blue' },
   { key: 'readyForPicking', label: 'Ready for picking', icon: Package, tone: 'blue' },
   { key: 'pickingInProgress', label: 'Picking in progress', icon: ScanLine, tone: 'saffron' },
   { key: 'readyForPacking', label: 'Ready for packing', icon: PackageCheck, tone: 'blue' },
-  { key: 'readyToShip', label: 'Ready to ship', icon: Truck, tone: 'green' },
+  { key: 'readyToShip', label: 'Ready for shipping', icon: Truck, tone: 'green' },
+  { key: 'totalShipments', label: 'Total open shipments', icon: Truck, tone: 'blue' },
+  { key: 'pendingTrackingUpdates', label: 'Pending tracking updates', icon: BellRing, tone: 'saffron' },
   { key: 'shippedOrders', label: 'Shipped orders', icon: Plane, tone: 'blue' },
   { key: 'replacementShipments', label: 'Replacement shipments', icon: Repeat, tone: 'red' },
   { key: 'inTransit', label: 'In transit', icon: Ship, tone: 'blue' },

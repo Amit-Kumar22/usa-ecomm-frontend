@@ -58,6 +58,114 @@ export interface PickLine {
   variantName?: string | null;
 }
 
+export interface ShipmentCost {
+  amount?: string | number | null;
+  amountMinor?: number | null;
+  currency?: string | null;
+}
+
+export interface ShipmentCostRequest {
+  amount: number;
+  currency: 'USD' | 'INR';
+}
+
+export interface WarehouseGoodsReceiptLineRequest {
+  batchNo: string;
+  expiryDate: string;
+  manufacturingDate: string;
+  purchaseOrderItemId: string;
+  quantity: number;
+}
+
+export interface WarehouseGoodsReceiptRequest {
+  lines: WarehouseGoodsReceiptLineRequest[];
+  notes?: string;
+  purchaseOrderId: string;
+}
+
+export interface WarehouseGoodsReceipt {
+  publicId?: string;
+  grnNumber?: string;
+  purchaseOrderId?: string;
+  receivedAt?: string;
+  lines?: Array<{
+    batchId?: string;
+    batchNo?: string;
+    quantity?: number;
+    qcStatus?: string;
+  }>;
+}
+
+export interface WarehouseQcRequest {
+  notes: string;
+  result: 'PASSED' | 'FAILED';
+}
+
+export interface WarehouseWriteOffRequest {
+  quantity: number;
+  reason: string;
+  type: 'DAMAGE';
+}
+
+export interface WarehouseStockAdjustmentRequest {
+  batchId: string;
+  quantityDelta: number;
+  reason: string;
+}
+
+export interface WarehouseStockLookupQuery {
+  barcode?: string;
+  sku?: string;
+}
+
+export interface WarehouseStockBatch {
+  publicId?: string;
+  batchId?: string;
+  batchNo?: string;
+  productName?: string;
+  sku?: string;
+  variantName?: string;
+  manufacturingDate?: string;
+  expiryDate?: string;
+  daysToExpiry?: number;
+  qtyReceived?: number;
+  qtyAvailable?: number;
+  qtyFree?: number;
+  qtyReserved?: number;
+  qtyDamaged?: number;
+  qcStatus?: string;
+  sellable?: boolean | string | number;
+  sellableStatus?: string;
+  status?: string;
+  warehouseCode?: string;
+  unitCost?: number | string;
+}
+
+export interface WarehouseStockSummary {
+  variantId?: string;
+  barcode?: string;
+  productName?: string;
+  sku?: string;
+  variantName?: string;
+  onHand?: number;
+  totalOnHand?: number;
+  sellable?: number;
+  totalSellable?: number;
+  reserved?: number;
+  reservedStock?: number;
+  damaged?: number;
+  damagedStock?: number;
+  stockStatus?: string;
+  nextExpiry?: string;
+  lowStockThreshold?: number;
+  batches?: WarehouseStockBatch[];
+}
+
+export type WarehouseStockLookupResult =
+  | WarehouseStockSummary
+  | WarehouseStockSummary[]
+  | { content?: WarehouseStockSummary[] };
+
 export interface Fulfilment {
   boxName?: string | null;
   carrier?: string | null;
@@ -77,12 +185,15 @@ export interface Fulfilment {
   trackingNumber?: string | null;
   trackingUrl?: string | null;
   widthMm?: number | null;
+  shippingCost?: ShipmentCost | null;
 }
 
 export interface WarehouseOrder {
+  createdAt?: string | null;
   orderId: string;
   orderNumber: string;
   orderStatus: WarehouseOrderStatus | string;
+  paidAt?: string | null;
   serviceLevel?: ServiceLevel | string | null;
   shipment?: Fulfilment | null;
   shippingAddress?: WarehouseShippingAddress | null;
@@ -224,8 +335,10 @@ export interface WarehouseDashboardStats {
   inTransit: number;
   pendingOrders: number;
   pendingPicking: number;
+  pendingTrackingUpdates: number;
   pickingCompleted: number;
   pickingInProgress: number;
+  processingOrders: number;
   priorNoticeRequired: number;
   readyForPacking: number;
   readyForPicking: number;
@@ -234,6 +347,7 @@ export interface WarehouseDashboardStats {
   replacementShipments: number;
   shipped: number;
   shippedOrders: number;
+  totalShipments: number;
   totalAwaiting: number;
 }
 
@@ -252,8 +366,10 @@ export const EMPTY_WAREHOUSE_STATS: WarehouseDashboardStats = {
   inTransit: 0,
   pendingOrders: 0,
   pendingPicking: 0,
+  pendingTrackingUpdates: 0,
   pickingCompleted: 0,
   pickingInProgress: 0,
+  processingOrders: 0,
   priorNoticeRequired: 0,
   readyForPacking: 0,
   readyForPicking: 0,
@@ -262,5 +378,6 @@ export const EMPTY_WAREHOUSE_STATS: WarehouseDashboardStats = {
   replacementShipments: 0,
   shipped: 0,
   shippedOrders: 0,
+  totalShipments: 0,
   totalAwaiting: 0,
 };

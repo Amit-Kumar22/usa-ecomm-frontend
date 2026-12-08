@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, ScanLine } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import { errorMessage, pickLineRemaining, pickingProgress, warehouseErrorCode } from '../../../lib/warehouse';
 import { warehouseService } from '../../../services/warehouse.service';
 import type { WarehouseOrder } from '../../../types/warehouse.types';
@@ -13,6 +14,7 @@ interface WarehousePickingCardProps {
 }
 
 export default function WarehousePickingCard({ order, notify, onUpdated }: WarehousePickingCardProps) {
+  const { accessToken } = useAuth();
   const shipment = order.shipment;
   const progress = pickingProgress(shipment);
   const status = shipment?.status;
@@ -27,7 +29,14 @@ export default function WarehousePickingCard({ order, notify, onUpdated }: Wareh
     if (!order.orderId || busy) return;
     setBusy(true);
     try {
-      const updated = await warehouseService.startPicking(order.orderId);
+      await warehouseService.startPicking(order.orderId, accessToken);
+      let updated: WarehouseOrder;
+      try {
+        updated = await warehouseService.getOrder(order.orderId, accessToken);
+      } catch (cause) {
+        notify('error', `Picking started, but the updated pick list could not be loaded: ${errorMessage(cause, 'refresh failed')}`);
+        return;
+      }
       onUpdated(updated);
       notify('success', 'Pick list created using first-expiry-first-out batches.');
     } catch (cause) {
@@ -47,7 +56,7 @@ export default function WarehousePickingCard({ order, notify, onUpdated }: Wareh
         code: trimmed,
         ...(batchNo.trim() ? { batchNo: batchNo.trim() } : {}),
         quantity,
-      });
+      }, accessToken);
       onUpdated(updated);
       setCode('');
       setQuantity(1);

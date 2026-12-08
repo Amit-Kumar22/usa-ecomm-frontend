@@ -3,6 +3,7 @@
 import React from 'react';
 import { ExternalLink, MapPin, Package, Truck } from 'lucide-react';
 import OrderStatusBadge from '../../orders/OrderStatusBadge';
+import { formatDateTime } from '../../../lib/admin-orders';
 import { safeTrackingUrl } from '../../../lib/orders';
 import {
   formatAddress,
@@ -29,6 +30,7 @@ export default function WarehouseOrderOverview({ order }: { order: WarehouseOrde
             <span className="warehouse-eyebrow">Fulfillment order</span>
             <h1>{order.orderNumber || 'Order'}</h1>
             <span className="mono warehouse-order-id">{order.orderId}</span>
+            <small className="warehouse-order-id">Order date: {formatDateTime(order.createdAt || order.paidAt)}</small>
           </div>
           <div className="warehouse-overview-badges">
             <OrderStatusBadge value={order.orderStatus} kind="order" />
@@ -54,11 +56,13 @@ export default function WarehouseOrderOverview({ order }: { order: WarehouseOrde
             <span><Package size={13} /> Parcel</span>
             <strong>{fulfilmentStatusLabel(order.orderStatus, shipment)}</strong>
             <small>{shipment?.kind === 'RESHIP' ? 'Replacement parcel' : shipment ? 'Original parcel' : 'Not created yet'}</small>
+            {shipment?.shipmentId && <small className="mono">Shipment ID: {shipment.shipmentId}</small>}
             {progress.required > 0 && <small>{progress.picked}/{progress.required} units picked</small>}
           </div>
           <div className="warehouse-summary-item">
             <span><Truck size={13} /> Courier</span>
             <strong>{shipment?.carrier || shipment?.provider || 'Not booked'}</strong>
+            <small>Provider: {shipment?.provider || '—'}</small>
             <small>{shipment?.trackingNumber || 'No tracking number yet'}</small>
             {trackingUrl && (
               <a href={trackingUrl} target="_blank" rel="noopener noreferrer">

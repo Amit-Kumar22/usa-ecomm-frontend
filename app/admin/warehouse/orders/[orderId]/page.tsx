@@ -13,6 +13,7 @@ import WarehouseBookingCard from '../../../../../components/admin/warehouse/Ware
 import WarehouseDocumentsCard from '../../../../../components/admin/warehouse/WarehouseDocumentsCard';
 import WarehouseTrackingCard from '../../../../../components/admin/warehouse/WarehouseTrackingCard';
 import WarehouseShipCard from '../../../../../components/admin/warehouse/WarehouseShipCard';
+import WarehouseShippingCostCard from '../../../../../components/admin/warehouse/WarehouseShippingCostCard';
 import { useWarehouseOrderDetail, useWarehouseShipmentEvents } from '../../../../../hooks/use-warehouse';
 import type { WarehouseOrder } from '../../../../../types/warehouse.types';
 
@@ -131,6 +132,13 @@ function WarehouseOrderInner({ orderId }: { orderId: string }) {
                   canCreate={canCreateDocuments}
                   onRefresh={reload}
                   notify={notify}
+                />
+              )}
+              {shipment && (
+                <WarehouseShippingCostCard
+                  order={order}
+                  notify={notify}
+                  onUpdated={handleUpdated}
                 />
               )}
               {shipment && (

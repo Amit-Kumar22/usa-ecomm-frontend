@@ -271,6 +271,8 @@ export function useWarehouseDashboard(refreshKey = 0) {
       let readyForPacking = 0;
       let readyToShipCount = 0;
       let replacementShipments = 0;
+      let totalShipments = 0;
+      let pendingTrackingUpdates = 0;
       const documentCandidates: WarehouseOrder[] = [];
 
       for (const detail of details) {
@@ -278,6 +280,15 @@ export function useWarehouseDashboard(refreshKey = 0) {
         const progress = pickingProgress(shipment);
         const status = shipment?.status ?? '';
 
+        if (shipment) {
+          totalShipments += 1;
+          if (
+            shipment.provider === 'MANUAL'
+            && ['BOOKED', 'SHIPPED', 'IN_TRANSIT', 'CUSTOMS_CLEARANCE', 'OUT_FOR_DELIVERY'].includes(status)
+          ) {
+            pendingTrackingUpdates += 1;
+          }
+        }
         if (!shipment && detail.orderStatus === 'PAID') pendingOrders += 1;
         if (shipment?.status === 'READY' && progress.picked === 0) readyForPicking += 1;
         if ((status === 'READY' || status === 'PICKING') && progress.picked > 0 && !progress.complete) pickingInProgress += 1;
@@ -322,8 +333,10 @@ export function useWarehouseDashboard(refreshKey = 0) {
         inTransit: byStatus.get('IN_TRANSIT') ?? 0,
         pendingOrders,
         pendingPicking: byStatus.get('PAID') ?? 0,
+        pendingTrackingUpdates,
         pickingCompleted,
         pickingInProgress,
+        processingOrders: byStatus.get('PROCESSING') ?? 0,
         priorNoticeRequired,
         readyForPacking,
         readyForPicking,
@@ -332,6 +345,7 @@ export function useWarehouseDashboard(refreshKey = 0) {
         replacementShipments,
         shipped: byStatus.get('SHIPPED') ?? 0,
         shippedOrders: byStatus.get('SHIPPED') ?? 0,
+        totalShipments,
         totalAwaiting: byStatus.get('ALL') ?? 0,
       });
       setLimited(
@@ -386,8 +400,7 @@ export function useWarehouseShipmentEvents(
       .then((detail) => {
         if (!active) return;
         const shipments = detail.shipments ?? [];
-        const shipment = shipments.find((item) => item.shipmentId === shipmentId)
-          ?? shipments[shipments.length - 1];
+        const shipment = shipments.find((item) => item.shipmentId === shipmentId);
         setEvents((shipment?.events ?? []) as ShipmentEvent[]);
       })
       .catch(() => {
@@ -434,6 +447,8 @@ export function useWarehouseOrderDetail(orderId: string | null, refreshKey = 0) 
 
     const controller = new AbortController();
     let active = true;
+    setOrder(null);
+    setDocuments([]);
     setLoading(true);
     setError('');
     setDocumentsLoading(true);

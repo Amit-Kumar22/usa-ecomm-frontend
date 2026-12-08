@@ -68,6 +68,11 @@ function StockDashboardInner() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    window.addEventListener('warehouse:inventory-changed', load);
+    return () => window.removeEventListener('warehouse:inventory-changed', load);
+  }, [load]);
+
   const lowStockItems = stockItems.filter((i) => i.stockStatus === 'LOW_STOCK' || i.stockStatus === 'OUT_OF_STOCK').slice(0, 8);
 
   const kpis = [

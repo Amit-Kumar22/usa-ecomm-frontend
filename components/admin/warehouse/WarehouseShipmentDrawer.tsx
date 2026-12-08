@@ -25,7 +25,8 @@ import {
 } from '../../../hooks/use-warehouse';
 import WarehouseTrackingCard from './WarehouseTrackingCard';
 import WarehouseDocumentsCard from './WarehouseDocumentsCard';
-import type { Fulfilment, WarehouseOrder, WarehouseShipmentRow } from '../../../types/warehouse.types';
+import WarehouseShippingCostCard from './WarehouseShippingCostCard';
+import type { WarehouseOrder, WarehouseShipmentRow } from '../../../types/warehouse.types';
 
 interface WarehouseShipmentDrawerProps {
   row: WarehouseShipmentRow | null;
@@ -75,7 +76,10 @@ export default function WarehouseShipmentDrawer({ row, onClose, onChanged }: War
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const shipmentId = order?.shipment?.shipmentId ?? row?.shipment.shipmentId ?? null;
+  const currentOrder = order?.orderId === row?.orderId ? order : null;
+  const shipmentId = currentOrder
+    ? currentOrder.shipment?.shipmentId ?? null
+    : row?.shipment.shipmentId ?? null;
   const { events, loading: eventsLoading, unavailable: eventsUnavailable } = useWarehouseShipmentEvents(
     orderId,
     shipmentId,
@@ -109,18 +113,11 @@ export default function WarehouseShipmentDrawer({ row, onClose, onChanged }: War
 
   if (!row) return null;
 
-  const shipment: Fulfilment = order?.shipment ?? row.shipment;
-  const trackingUrl = safeTrackingUrl(shipment.trackingUrl);
-  const canCreateDocuments = DOCUMENT_STATUSES.includes(shipment.status ?? '');
-  const trackingOrder: WarehouseOrder = order ?? {
-    orderId: row.orderId,
-    orderNumber: row.orderNumber,
-    orderStatus: row.orderStatus,
-    serviceLevel: row.serviceLevel ?? null,
-    shipment,
-    shippingAddress: row.shippingAddress ?? null,
-  };
-
+  const shipment = currentOrder ? currentOrder.shipment : row.shipment;
+  const trackingUrl = safeTrackingUrl(shipment?.trackingUrl);
+  const canCreateDocuments = Boolean(
+    currentOrder && shipment && DOCUMENT_STATUSES.includes(shipment.status ?? ''),
+  );
   return (
     <div className="payment-drawer-backdrop" onClick={onClose}>
       <aside
@@ -132,11 +129,11 @@ export default function WarehouseShipmentDrawer({ row, onClose, onChanged }: War
       >
         <header className="payment-drawer-head">
           <div>
-            <span className="payment-drawer-eyebrow">Shipment {shipmentKindLabel(shipment.kind)}</span>
-            <h2>{shipment.shipmentId || row.orderNumber || 'Shipment'}</h2>
+            <span className="payment-drawer-eyebrow">Shipment {shipmentKindLabel(shipment?.kind)}</span>
+            <h2>{shipment?.shipmentId || row.orderNumber || 'Shipment'}</h2>
             <div className="payment-drawer-tags">
-              <span className={`badge ${shipmentStatusTone(shipment.status)}`}>
-                {shipmentStatusLabel(shipment.status)}
+              <span className={`badge ${shipmentStatusTone(shipment?.status)}`}>
+                {shipmentStatusLabel(shipment?.status)}
               </span>
               <span className="badge gray">{row.orderNumber || row.orderId}</span>
             </div>
@@ -147,65 +144,111 @@ export default function WarehouseShipmentDrawer({ row, onClose, onChanged }: War
         </header>
 
         <div className="payment-drawer-body">
-          {error && !order && (
+          {error && !currentOrder && (
             <div className="auth-error" style={{ marginBottom: 12 }} role="alert">
               <AlertCircle size={15} /> {error}
             </div>
           )}
 
-          <section className="payment-section">
-            <h4><Truck size={15} /> Shipment</h4>
-            <div className="payment-kv">
-              <Field label="Shipment ID" mono>{shipment.shipmentId}</Field>
-              <Field label="Order Number">{row.orderNumber}</Field>
-              <Field label="Shipment Type">{shipmentKindLabel(shipment.kind)}</Field>
-              <Field label="Carrier">{shipment.carrier}</Field>
-              <Field label="Shipping Provider">{shipment.provider}</Field>
-              <Field label="Tracking Number" mono>{shipment.trackingNumber}</Field>
-              <Field label="Tracking URL">
-                {trackingUrl ? (
-                  <a href={trackingUrl} target="_blank" rel="noopener noreferrer">
-                    Open tracking <ExternalLink size={11} />
-                  </a>
-                ) : shipment.trackingUrl || '—'}
-              </Field>
-              <Field label="Shipment Status">
-                <span className={`badge ${shipmentStatusTone(shipment.status)}`}>
-                  {shipmentStatusLabel(shipment.status)}
-                </span>
-              </Field>
-              <Field label="Shipped Date">{formatDateTime(shipment.shippedAt)}</Field>
-            </div>
-          </section>
-
-          <section className="payment-section">
-            <h4><Package size={15} /> Packing</h4>
-            <div className="payment-kv">
-              <Field label="Box">{shipment.boxName}</Field>
-              <Field label="Dimensions">{formatDimensions(shipment)}</Field>
-              <Field label="Gross Weight">{formatWeight(shipment.grossWeightG)}</Field>
-              <Field label="Net Weight">{formatWeight(shipment.netWeightG)}</Field>
-              <Field label="Prior Notice" mono>{shipment.priorNoticeNumber}</Field>
-              <Field label="Order Status">{row.orderStatus}</Field>
-            </div>
-          </section>
-
-          {loading && !order ? (
+          {loading && !currentOrder ? (
             <div className="shipping-drawer-loading">
               <span className="skeleton" style={{ width: 180, height: 16 }} />
               <span className="skeleton" style={{ width: '100%', height: 120 }} />
             </div>
+          ) : !shipment ? (
+            <div className="warehouse-callout warning">
+              This order no longer has an open shipment. Refresh the shipment list before taking action.
+            </div>
           ) : (
             <>
-              <WarehouseTrackingCard
-                order={trackingOrder}
-                events={events}
-                eventsLoading={eventsLoading}
-                eventsUnavailable={eventsUnavailable}
-                notify={notify}
-                onUpdated={handleUpdated}
-                onTrackingAdded={() => setEventsKey((key) => key + 1)}
-              />
+              <section className="payment-section">
+                <h4><Truck size={15} /> Shipment</h4>
+                <div className="payment-kv">
+                  <Field label="Shipment ID" mono>{shipment.shipmentId}</Field>
+                  <Field label="Order Number">{currentOrder?.orderNumber || row.orderNumber}</Field>
+                  <Field label="Order ID" mono>{currentOrder?.orderId || row.orderId}</Field>
+                  <Field label="Order Date">{formatDateTime(currentOrder?.createdAt || currentOrder?.paidAt || row.paidAt)}</Field>
+                  <Field label="Order Status">{currentOrder?.orderStatus || row.orderStatus}</Field>
+                  <Field label="Service Level">{currentOrder?.serviceLevel || row.serviceLevel}</Field>
+                  <Field label="Shipment Type">{shipmentKindLabel(shipment.kind)}</Field>
+                  <Field label="Carrier">{shipment.carrier}</Field>
+                  <Field label="Shipping Provider">{shipment.provider}</Field>
+                  <Field label="Tracking Number" mono>{shipment.trackingNumber}</Field>
+                  <Field label="Tracking URL">
+                    {trackingUrl ? (
+                      <a href={trackingUrl} target="_blank" rel="noopener noreferrer">
+                        Open tracking <ExternalLink size={11} />
+                      </a>
+                    ) : shipment.trackingUrl || '—'}
+                  </Field>
+                  <Field label="Shipment Status">
+                    <span className={`badge ${shipmentStatusTone(shipment.status)}`}>
+                      {shipmentStatusLabel(shipment.status)}
+                    </span>
+                  </Field>
+                  <Field label="Prior Notice Required">{shipment.priorNoticeRequired ? 'Yes' : 'No'}</Field>
+                  <Field label="Prior Notice Number" mono>{shipment.priorNoticeNumber}</Field>
+                  <Field label="Shipped At">{formatDateTime(shipment.shippedAt)}</Field>
+                </div>
+              </section>
+
+              <section className="payment-section">
+                <h4><Package size={15} /> Package</h4>
+                <div className="payment-kv">
+                  <Field label="Box">{shipment.boxName}</Field>
+                  <Field label="Length">{shipment.lengthMm == null ? '—' : `${shipment.lengthMm} mm`}</Field>
+                  <Field label="Width">{shipment.widthMm == null ? '—' : `${shipment.widthMm} mm`}</Field>
+                  <Field label="Height">{shipment.heightMm == null ? '—' : `${shipment.heightMm} mm`}</Field>
+                  <Field label="Dimensions">{formatDimensions(shipment)}</Field>
+                  <Field label="Gross Weight">{formatWeight(shipment.grossWeightG)}</Field>
+                  <Field label="Net Weight">{formatWeight(shipment.netWeightG)}</Field>
+                </div>
+              </section>
+
+              <section className="payment-section">
+                <h4><Package size={15} /> Shipping Address</h4>
+                <div className="payment-kv">
+                  <Field label="Full Name">{currentOrder?.shippingAddress?.fullName || row.shippingAddress?.fullName}</Field>
+                  <Field label="Address Line 1">{currentOrder?.shippingAddress?.line1 || row.shippingAddress?.line1}</Field>
+                  <Field label="Address Line 2">{currentOrder?.shippingAddress?.line2 || row.shippingAddress?.line2}</Field>
+                  <Field label="City">{currentOrder?.shippingAddress?.city || row.shippingAddress?.city}</Field>
+                  <Field label="State">{currentOrder?.shippingAddress?.state || row.shippingAddress?.state}</Field>
+                  <Field label="ZIP">{currentOrder?.shippingAddress?.zip || row.shippingAddress?.zip}</Field>
+                  <Field label="Country">{currentOrder?.shippingAddress?.country || row.shippingAddress?.country}</Field>
+                  <Field label="Phone">{currentOrder?.shippingAddress?.phone || row.shippingAddress?.phone}</Field>
+                </div>
+              </section>
+
+              <section className="payment-section">
+                <h4><Package size={15} /> Product Picking</h4>
+                <div className="table-wrap">
+                  <table className="data-table warehouse-pick-table">
+                    <thead><tr><th>Product</th><th>SKU</th><th>Variant</th><th>Barcode</th><th>Batch</th><th>Expiry</th><th>Required</th><th>Picked</th></tr></thead>
+                    <tbody>{shipment.picks?.length ? shipment.picks.map((line, index) => (
+                      <tr key={`${line.sku || line.barcode || 'pick'}-${line.batchNo || index}`}>
+                        <td>{line.productName || '—'}</td><td>{line.sku || '—'}</td><td>{line.variantName || '—'}</td>
+                        <td>{line.barcode || '—'}</td><td>{line.batchNo || '—'}</td><td>{line.expiryDate || '—'}</td>
+                        <td>{line.required}</td><td>{line.picked}</td>
+                      </tr>
+                    )) : <tr><td colSpan={8} className="muted">No pick details returned for this shipment.</td></tr>}</tbody>
+                  </table>
+                </div>
+              </section>
+
+              {currentOrder && (
+                <>
+                  <WarehouseShippingCostCard order={currentOrder} notify={notify} onUpdated={handleUpdated} />
+                  <WarehouseTrackingCard
+                    order={currentOrder}
+                    events={events}
+                    eventsLoading={eventsLoading}
+                    eventsUnavailable={eventsUnavailable}
+                    notify={notify}
+                    onUpdated={handleUpdated}
+                    onTrackingAdded={() => setEventsKey((key) => key + 1)}
+                  />
+                </>
+              )}
               <div style={{ marginTop: 14 }}>
                 <WarehouseDocumentsCard
                   orderId={row.orderId}

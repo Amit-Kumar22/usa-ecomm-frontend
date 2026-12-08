@@ -1,4 +1,11 @@
 import { apiFetch, apiFetchBlob } from '../lib/api';
+import { buildPurchaseOrderQuery, unwrapEntityPayload, unwrapPagePayload } from '../lib/procurement';
+import type { InventoryAdjustment } from '../types/inventory.types';
+import type {
+  PurchaseOrder,
+  PurchaseOrderListQuery,
+  PurchaseOrderPage,
+} from '../types/procurement.types';
 import type {
   BookShipmentRequest,
   OrderDocument,
@@ -9,9 +16,128 @@ import type {
   WarehouseOrder,
   WarehouseOrderSummary,
   WarehouseOrderSummaryPage,
+  WarehouseGoodsReceipt,
+  WarehouseGoodsReceiptRequest,
+  WarehouseStockAdjustmentRequest,
+  WarehouseStockLookupQuery,
+  WarehouseStockLookupResult,
+  WarehouseWriteOffRequest,
+  WarehouseQcRequest,
+  ShipmentCostRequest,
 } from '../types/warehouse.types';
 
 const BASE = '/api/v1/warehouse';
+
+export async function getWarehousePurchaseOrders(
+  params: PurchaseOrderListQuery = {},
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<PurchaseOrderPage> {
+  const raw = await apiFetch<unknown>(
+    `${BASE}/purchase-orders?${buildPurchaseOrderQuery(params)}`,
+    { cache: 'no-store', signal },
+    token,
+  );
+  return unwrapPagePayload<PurchaseOrder>(raw);
+}
+
+export async function getWarehousePurchaseOrderById(
+  purchaseOrderId: string,
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<PurchaseOrder> {
+  const raw = await apiFetch<unknown>(
+    `${BASE}/purchase-orders/${encodeURIComponent(purchaseOrderId)}`,
+    { cache: 'no-store', signal },
+    token,
+  );
+  return unwrapEntityPayload<PurchaseOrder>(raw);
+}
+
+export async function createWarehouseGoodsReceipt(
+  payload: WarehouseGoodsReceiptRequest,
+  token?: string | null,
+): Promise<WarehouseGoodsReceipt> {
+  const raw = await apiFetch<unknown>(
+    `${BASE}/goods-receipts`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    token,
+  );
+  return unwrapEntityPayload<WarehouseGoodsReceipt>(raw);
+}
+
+export async function submitBatchQC(
+  batchId: string,
+  payload: WarehouseQcRequest,
+  token?: string | null,
+): Promise<unknown> {
+  return apiFetch<unknown>(
+    `${BASE}/batches/${encodeURIComponent(batchId)}/qc`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export async function createBatchWriteOff(
+  batchId: string,
+  payload: WarehouseWriteOffRequest,
+  token?: string | null,
+): Promise<unknown> {
+  return apiFetch<unknown>(
+    `${BASE}/batches/${encodeURIComponent(batchId)}/write-offs`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export async function getWarehouseStock(
+  params: WarehouseStockLookupQuery = {},
+  token?: string | null,
+  signal?: AbortSignal,
+): Promise<WarehouseStockLookupResult> {
+  const query = new URLSearchParams();
+  if (params.sku?.trim()) query.set('sku', params.sku.trim());
+  if (params.barcode?.trim()) query.set('barcode', params.barcode.trim());
+  const suffix = query.toString();
+  const raw = await apiFetch<unknown>(
+    `${BASE}/stock${suffix ? `?${suffix}` : ''}`,
+    { cache: 'no-store', signal },
+    token,
+  );
+  return unwrapEntityPayload<WarehouseStockLookupResult>(raw);
+}
+
+export async function refreshWarehouseStockForSkus(
+  skus: string[],
+  token?: string | null,
+): Promise<void> {
+  const uniqueSkus = Array.from(new Set(skus.map((sku) => sku.trim()).filter(Boolean)));
+  await Promise.all(uniqueSkus.map((sku) => getWarehouseStock({ sku }, token)));
+}
+
+export async function updateWarehouseShipmentCost(
+  shipmentId: string,
+  payload: ShipmentCostRequest,
+  token?: string | null,
+): Promise<unknown> {
+  return apiFetch<unknown>(
+    `${BASE}/shipments/${encodeURIComponent(shipmentId)}/cost`,
+    { method: 'PUT', body: JSON.stringify(payload) },
+    token,
+  );
+}
+
+export async function createWarehouseStockAdjustment(
+  payload: WarehouseStockAdjustmentRequest,
+  token?: string | null,
+): Promise<InventoryAdjustment> {
+  const raw = await apiFetch<unknown>(
+    `${BASE}/stock-adjustments`,
+    { method: 'POST', body: JSON.stringify(payload) },
+    token,
+  );
+  return unwrapEntityPayload<InventoryAdjustment>(raw);
+}
 
 function isRecord(value: unknown): value is Record<string, any> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
@@ -30,6 +156,8 @@ function normalizeOrder(raw: unknown): WarehouseOrder {
     orderId: String(order?.orderId ?? ''),
     orderNumber: String(order?.orderNumber ?? ''),
     orderStatus: String(order?.orderStatus ?? ''),
+    createdAt: order?.createdAt ? String(order.createdAt) : null,
+    paidAt: order?.paidAt ? String(order.paidAt) : null,
     serviceLevel: order?.serviceLevel ?? null,
     shipment: order?.shipment ?? null,
     shippingAddress: order?.shippingAddress ?? null,
@@ -90,6 +218,15 @@ async function orderAction(
 }
 
 export const warehouseService = {
+  getWarehousePurchaseOrders,
+  getWarehousePurchaseOrderById,
+  createWarehouseGoodsReceipt,
+  submitBatchQC,
+  createBatchWriteOff,
+  getWarehouseStock,
+  createWarehouseStockAdjustment,
+  updateWarehouseShipmentCost,
+
   async listOrders(
     params: { page?: number; size?: number; status?: string },
     token?: string | null,

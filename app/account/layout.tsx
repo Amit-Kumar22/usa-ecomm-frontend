@@ -7,11 +7,13 @@ import ProtectedRoute from '../../components/auth/ProtectedRoute';
 import StoreHeader from '../../components/layout/StoreHeader';
 
 const links = [
-  { href: '/account', label: 'My Profile' },
+  { href: '/account', label: 'My Account' },
+  { href: '/account/profile', label: 'Personal Information' },
+  { href: '/account/privacy', label: 'Privacy & Security' },
+  { href: '/account/security', label: 'Security' },
   { href: '/account/addresses', label: 'Saved Addresses' },
   { href: '/account/orders', label: 'My Orders' },
   { href: '/account/wishlist', label: 'Wishlist' },
-  { href: '/account/security', label: 'Security' },
 ];
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {

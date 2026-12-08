@@ -16,7 +16,7 @@ interface StoreHeaderProps {
 }
 
 export default function StoreHeader({
-  showSubNav = false,
+  showSubNav = true,
   showLocation = false,
   initialQuery = '',
   onSearchSubmit,
@@ -57,6 +57,9 @@ export default function StoreHeader({
 
   return (
     <header className="site-header">
+      <div className="announcement-bar">
+        <div className="wrap">Authentic Bihari favorites, thoughtfully delivered across the USA</div>
+      </div>
       <div className="topbar wrap">
         {showSubNav && (
           <button
@@ -122,13 +125,21 @@ export default function StoreHeader({
         <nav className={`nav ${menu ? 'show' : ''}`}>
           <div className="wrap nav-inner">
             <div className="nav-links">
-              <Link href="/categories">Shop by Category</Link>
-              <Link href="/shop">All Products</Link>
+              <Link href="/">Home</Link>
+              <div className="nav-dropdown">
+                <Link href="/categories" aria-haspopup="true">Categories</Link>
+                <div className="nav-dropdown-menu">
+                  <Link href="/categories">Shop all categories</Link>
+                  <Link href="/shop">All products</Link>
+                  <Link href="/shop?sort=popular">Best sellers</Link>
+                </div>
+              </div>
+              <Link href="/shop">Shop all</Link>
               <Link href="/shop?sort=popular">Best Sellers</Link>
-              <Link href="/shop">Festival Specials</Link>
-              <Link href="/#story">About Us</Link>
+              <Link href="/#story">Our story</Link>
+              <a href="mailto:hello@biharbasket.com">Contact</a>
             </div>
-            <span className="promo">Authentic Bihari Flavours — Delivered Across USA</span>
+            <span className="promo">A little taste of home, wherever you are</span>
           </div>
         </nav>
       )}

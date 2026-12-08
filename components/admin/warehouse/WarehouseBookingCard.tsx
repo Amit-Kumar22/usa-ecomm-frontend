@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Loader2, Truck, XCircle } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import { errorMessage } from '../../../lib/warehouse';
 import { warehouseService } from '../../../services/warehouse.service';
 import type { WarehouseOrder } from '../../../types/warehouse.types';
@@ -16,6 +17,7 @@ const TRACKING_NUMBER_PATTERN = /^[A-Za-z0-9 -]{4,64}$/;
 const TRACKING_URL_PATTERN = /^https:\/\/[^\s"<>]{4,500}$/;
 
 export default function WarehouseBookingCard({ order, notify, onUpdated }: WarehouseBookingCardProps) {
+  const { accessToken } = useAuth();
   const shipment = order.shipment;
   const booked = shipment?.status === 'BOOKED';
   const [provider, setProvider] = useState(shipment?.provider || 'MANUAL');
@@ -46,7 +48,7 @@ export default function WarehouseBookingCard({ order, notify, onUpdated }: Wareh
         carrier: carrier.trim(),
         trackingNumber: trackingNumber.trim(),
         ...(trackingUrl.trim() ? { trackingUrl: trackingUrl.trim() } : {}),
-      });
+      }, accessToken);
       onUpdated(updated);
       notify('success', booked ? 'Courier booking corrected.' : 'Courier booking saved.');
     } catch (cause) {
@@ -60,7 +62,7 @@ export default function WarehouseBookingCard({ order, notify, onUpdated }: Wareh
     if (busy) return;
     setBusy('cancel');
     try {
-      const updated = await warehouseService.cancelBooking(order.orderId);
+      const updated = await warehouseService.cancelBooking(order.orderId, accessToken);
       onUpdated(updated);
       setConfirmCancel(false);
       notify('success', 'Courier booking cancelled. Cancel with the courier separately for manual bookings.');

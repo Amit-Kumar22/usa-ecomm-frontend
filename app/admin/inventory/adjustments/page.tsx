@@ -4,7 +4,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { adjustmentService } from '../../../../services/inventory/adjustment.service';
-import type { InventoryAdjustment } from '../../../../types/inventory.types';
+import { batchService } from '../../../../services/inventory/batch.service';
+import { createWarehouseStockAdjustment, refreshWarehouseStockForSkus } from '../../../../services/warehouse.service';
+import type { InventoryAdjustment, InventoryBatch } from '../../../../types/inventory.types';
 
 const TABS = [
   { key: '', label: 'All Adjustments' },
@@ -28,7 +30,7 @@ function formatDate(value?: string): string {
 }
 
 function AdjustmentApprovalsInner() {
-  const { accessToken, user, loading: authLoading } = useAuth();
+  const { accessToken, user, isAdmin, loading: authLoading } = useAuth();
   const [activeTab, setActiveTab] = useState('');
   const [rows, setRows] = useState<InventoryAdjustment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -47,6 +49,16 @@ function AdjustmentApprovalsInner() {
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
   const [decisionError, setDecisionError] = useState('');
+  const [batches, setBatches] = useState<InventoryBatch[]>([]);
+  const [batchesLoading, setBatchesLoading] = useState(false);
+  const [batchError, setBatchError] = useState('');
+  const [batchId, setBatchId] = useState('');
+  const [quantityDelta, setQuantityDelta] = useState('');
+  const [adjustmentReason, setAdjustmentReason] = useState('');
+  const [requestOpen, setRequestOpen] = useState(false);
+  const [requestConfirmOpen, setRequestConfirmOpen] = useState(false);
+  const [requesting, setRequesting] = useState(false);
+  const [requestError, setRequestError] = useState('');
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -98,6 +110,22 @@ function AdjustmentApprovalsInner() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (!accessToken) return;
+    let active = true;
+    setBatchesLoading(true);
+    setBatchError('');
+    batchService.list({ page: 0, size: 100, sort: 'expiryDate,ASC' }, accessToken)
+      .then((response) => {
+        if (active) setBatches(response.content ?? []);
+      })
+      .catch((cause: unknown) => {
+        if (active) setBatchError(cause instanceof Error ? cause.message : 'Failed to load batches.');
+      })
+      .finally(() => { if (active) setBatchesLoading(false); });
+    return () => { active = false; };
+  }, [accessToken]);
+
   const changeStatus = (status: string) => {
     setActiveTab(status);
     setPage(0);
@@ -148,6 +176,56 @@ function AdjustmentApprovalsInner() {
     }
   };
 
+  const selectedBatch = batches.find((batch) => batch.publicId === batchId) ?? null;
+
+  const submitAdjustment = async () => {
+    if (!accessToken || !selectedBatch) return;
+    const delta = Number(quantityDelta);
+    if (!Number.isInteger(delta) || delta === 0 || !adjustmentReason.trim()) {
+      setRequestError('Enter a non-zero whole number adjustment and a reason.');
+      setRequestConfirmOpen(false);
+      return;
+    }
+    if (delta < 0 && Math.abs(delta) > (selectedBatch.qtyFree ?? selectedBatch.qtyAvailable ?? 0)) {
+      setRequestError('A negative adjustment cannot exceed the batch free quantity.');
+      setRequestConfirmOpen(false);
+      return;
+    }
+    setRequesting(true);
+    setRequestError('');
+    try {
+      const result = await createWarehouseStockAdjustment({
+        batchId: selectedBatch.publicId,
+        quantityDelta: delta,
+        reason: adjustmentReason.trim(),
+      }, accessToken);
+      if (result.status === 'APPLIED') showToast('Adjustment applied.');
+      else if (result.status === 'PENDING_APPROVAL') showToast('Adjustment submitted for ADMIN approval.');
+      else showToast('Adjustment submitted; the backend did not return a status. Refresh to verify.');
+      setRequestOpen(false);
+      setRequestConfirmOpen(false);
+      setBatchId('');
+      setQuantityDelta('');
+      setAdjustmentReason('');
+      let stockRefreshError = '';
+      try {
+        await refreshWarehouseStockForSkus(selectedBatch.sku ? [selectedBatch.sku] : [], accessToken);
+      } catch (refreshError: unknown) {
+        stockRefreshError = refreshError instanceof Error ? refreshError.message : 'stock refresh failed';
+      }
+      await load();
+      window.dispatchEvent(new Event('warehouse:inventory-changed'));
+      if (stockRefreshError) {
+        setError(`Adjustment was submitted successfully, but stock could not be refreshed: ${stockRefreshError}`);
+      }
+    } catch (cause: unknown) {
+      setRequestConfirmOpen(false);
+      setRequestError(cause instanceof Error ? cause.message : 'Failed to submit stock adjustment.');
+    } finally {
+      setRequesting(false);
+    }
+  };
+
   const statusBadge = (status: string) => {
     const cls = status === 'APPLIED' ? 'green' : status === 'REJECTED' ? 'red' : 'saffron';
     return <span className={`badge ${cls}`}>{status}</span>;
@@ -156,12 +234,17 @@ function AdjustmentApprovalsInner() {
   return (
     <>
       <div style={{ marginBottom: 18 }}>
-        <h1 className="page-title">Adjustment Approvals</h1>
-        <p className="page-sub" style={{ marginBottom: 0 }}>Review and decide inventory adjustment requests.</p>
+        <h1 className="page-title">Stock Adjustments</h1>
+        <p className="page-sub" style={{ marginBottom: 0 }}>Request batch stock changes and review adjustment decisions.</p>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
       {toast && <div className="auth-success" style={{ marginBottom: 16 }}>{toast}</div>}
+      {requestError && !requestOpen && <div className="auth-error" role="alert" style={{ marginBottom: 16 }}>{requestError}</div>}
+
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12 }}>
+        <button type="button" className="btn primary" onClick={() => { setRequestOpen(true); setRequestError(''); }}>Request stock adjustment</button>
+      </div>
 
       <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }} role="tablist" aria-label="Adjustment status">
         {TABS.map((t) => (
@@ -238,7 +321,7 @@ function AdjustmentApprovalsInner() {
                       <td>
                         <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                           <button type="button" className="icon-btn" onClick={() => setViewTarget(a)}>View</button>
-                          {a.status === 'PENDING_APPROVAL' && (
+                          {isAdmin && a.status === 'PENDING_APPROVAL' && (
                             <>
                               <button
                                 type="button"
@@ -331,6 +414,61 @@ function AdjustmentApprovalsInner() {
                 You cannot {decisionType} your own adjustment request.
               </div>
             )}
+
+            {requestOpen && (
+              <div className="modal-backdrop" onClick={() => !requesting && setRequestOpen(false)}>
+                <form className="modal" onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); setRequestError(''); setRequestConfirmOpen(true); }} style={{ maxWidth: 520 }}>
+                  <h3>Request Stock Adjustment</h3>
+                  {requestError && <div className="auth-error" role="alert" style={{ marginBottom: 12 }}>{requestError}</div>}
+                  {batchError && <div className="auth-error" role="alert" style={{ marginBottom: 12 }}>{batchError}</div>}
+                  <label className="field">Batch *
+                    <select required value={batchId} onChange={(event) => setBatchId(event.target.value)} disabled={batchesLoading || requesting}>
+                      <option value="">{batchesLoading ? 'Loading batches…' : 'Select a batch'}</option>
+                      {batches.map((batch) => <option key={batch.publicId} value={batch.publicId}>
+                        {batch.batchNo} · {batch.productName || batch.sku || 'Product'} · free {batch.qtyFree ?? batch.qtyAvailable ?? '—'} · QC {batch.qcStatus || '—'}
+                      </option>)}
+                    </select>
+                  </label>
+                  {selectedBatch && (
+                    <div className="warehouse-receipt-order-summary">
+                      <span>Product: {selectedBatch.productName || '—'}</span>
+                      <span>SKU: {selectedBatch.sku || '—'}</span>
+                      <span>Available: {selectedBatch.qtyAvailable ?? '—'}</span>
+                      <span>Free: {selectedBatch.qtyFree ?? '—'}</span>
+                      <span>Unit cost: {selectedBatch.unitCost ?? '—'}</span>
+                    </div>
+                  )}
+                  <label className="field">Quantity change *
+                    <input type="number" step="1" value={quantityDelta} onChange={(event) => setQuantityDelta(event.target.value)} required disabled={requesting} placeholder="Positive to add, negative to remove" />
+                  </label>
+                  <label className="field">Reason *
+                    <textarea rows={3} value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} required maxLength={1000} disabled={requesting} />
+                  </label>
+                  <p className="warehouse-note">Some adjustments are applied immediately; others require ADMIN approval. The backend response determines the status.</p>
+                  <div className="modal-actions">
+                    <button type="button" className="btn ghost" onClick={() => setRequestOpen(false)} disabled={requesting}>Cancel</button>
+                    <button type="submit" className="btn primary" disabled={!selectedBatch || !quantityDelta || !adjustmentReason.trim() || requesting}>Review adjustment</button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {requestConfirmOpen && selectedBatch && (
+              <div className="modal-backdrop" onClick={() => !requesting && setRequestConfirmOpen(false)} style={{ zIndex: 130 }}>
+                <section className="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-adjustment-title" onClick={(event) => event.stopPropagation()} style={{ maxWidth: 440 }}>
+                  <h3 id="confirm-adjustment-title">Confirm stock adjustment</h3>
+                  <p>Apply a quantity change of <strong>{quantityDelta}</strong> to batch <strong>{selectedBatch.batchNo}</strong>?</p>
+                  <p className="muted">{adjustmentReason}</p>
+                  {requestError && <div className="auth-error" role="alert">{requestError}</div>}
+                  <div className="modal-actions">
+                    <button type="button" className="btn ghost" onClick={() => setRequestConfirmOpen(false)} disabled={requesting}>Back</button>
+                    <button type="button" className="btn primary" onClick={() => void submitAdjustment()} disabled={requesting}>
+                      {requesting ? 'Submitting…' : 'Confirm adjustment'}
+                    </button>
+                  </div>
+                </section>
+              </div>
+            )}
             <label className="field">
               Decision Note *
               <textarea
@@ -360,7 +498,7 @@ function AdjustmentApprovalsInner() {
 
 export default function AdminAdjustmentApprovalsPage() {
   return (
-    <AdminLayout>
+    <AdminLayout requireWarehouse>
       <AdjustmentApprovalsInner />
     </AdminLayout>
   );

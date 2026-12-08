@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Box, Loader2 } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import { errorMessage, pickingProgress } from '../../../lib/warehouse';
 import { warehouseService } from '../../../services/warehouse.service';
 import type { WarehouseOrder } from '../../../types/warehouse.types';
@@ -13,6 +14,7 @@ interface WarehousePackingCardProps {
 }
 
 export default function WarehousePackingCard({ order, notify, onUpdated }: WarehousePackingCardProps) {
+  const { accessToken } = useAuth();
   const shipment = order.shipment;
   const progress = pickingProgress(shipment);
   const status = shipment?.status ?? '';
@@ -59,7 +61,7 @@ export default function WarehousePackingCard({ order, notify, onUpdated }: Wareh
         heightMm: height,
         lengthMm: length,
         widthMm: width,
-      });
+      }, accessToken);
       onUpdated(updated);
       notify('success', 'Packing details saved. The order is ready for booking.');
     } catch (cause) {

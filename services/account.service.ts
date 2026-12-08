@@ -1,4 +1,5 @@
 import { apiFetch } from '../lib/api';
+import type { CustomerProfile, AccountDeletionRequest, MarketingConsentRequest, UpdateProfileRequest } from '../types/customer-profile.types';
 
 export const accountService = {
   profile: (token?: string | null) => apiFetch('/api/v1/account/profile', {}, token ?? undefined),
@@ -7,4 +8,12 @@ export const accountService = {
   createAddress: (data: unknown, token?: string | null) => apiFetch('/api/v1/account/addresses', { method: 'POST', body: JSON.stringify(data) }, token ?? undefined),
   updateAddress: (id: string | number, data: unknown, token?: string | null) => apiFetch(`/api/v1/account/addresses/${id}`, { method: 'PUT', body: JSON.stringify(data) }, token ?? undefined),
   deleteAddress: (id: string | number, token?: string | null) => apiFetch(`/api/v1/account/addresses/${id}`, { method: 'DELETE' }, token ?? undefined),
+
+  me: (token?: string | null) => apiFetch<CustomerProfile>('/api/v1/me', {}, token ?? undefined),
+  updateMe: (data: UpdateProfileRequest, token?: string | null) =>
+    apiFetch<CustomerProfile>('/api/v1/me', { method: 'PUT', body: JSON.stringify(data) }, token ?? undefined),
+  accountDeletion: (data: AccountDeletionRequest, token?: string | null) =>
+    apiFetch<{ message?: string }>('/api/v1/me/account-deletion', { method: 'POST', body: JSON.stringify(data) }, token ?? undefined),
+  marketingConsent: (data: MarketingConsentRequest, token?: string | null) =>
+    apiFetch<{ marketingConsent?: boolean; optIn?: boolean; message?: string }>('/api/v1/me/marketing-consent', { method: 'PUT', body: JSON.stringify(data) }, token ?? undefined),
 };

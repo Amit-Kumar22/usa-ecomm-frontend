@@ -8,10 +8,10 @@ import { useAuth } from '../../context/AuthContext';
 /**
  * Navbar authentication control:
  * - "Sign In" button when logged out (opens auth modal)
- * - Account trigger + dropdown menu (profile, orders, addresses, wishlist, logout) when logged in
+ * - Account trigger + dropdown menu (account, profile, orders, addresses, wishlist, logout) when logged in
  */
 export function AuthNavbarLink() {
-  const { user, isAuthenticated, isAdmin, openAuthModal, logout } = useAuth();
+  const { user, profile, isAuthenticated, isAdmin, openAuthModal, logout } = useAuth();
   const [showDropdown, setShowDropdown] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -35,23 +35,27 @@ export function AuthNavbarLink() {
 
   if (!isAuthenticated) {
     return (
-      <button
-        type="button"
-        className="account-link"
-        onClick={(e) => {
-          e.stopPropagation();
-          setShowDropdown(false);
-          openAuthModal();
-        }}
-        aria-label="Sign in"
-      >
-        <User size={18} />
-        <span>Sign In</span>
-      </button>
+      <div className="navbar-auth-actions">
+        <button
+          type="button"
+          className="account-link"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowDropdown(false);
+            openAuthModal();
+          }}
+          aria-label="Sign in"
+        >
+          <User size={18} />
+          <span>Sign In</span>
+        </button>
+        <Link href="/register" className="create-account-link">Create account</Link>
+      </div>
     );
   }
 
-  const displayName = user?.fullName || user?.name || user?.email?.split('@')[0] || 'Account';
+  const displayName = profile?.fullName || user?.fullName || user?.name || user?.email?.split('@')[0] || 'Account';
+  const displayEmail = profile?.email || user?.email || '';
   const initial = displayName.trim().charAt(0).toUpperCase() || 'A';
 
   const handleLogout = () => {
@@ -78,11 +82,20 @@ export function AuthNavbarLink() {
         <div className="profile-dropdown-menu" role="menu">
           <div className="profile-dropdown-header">
             <b>{displayName}</b>
-            {user?.email && <small>{user.email}</small>}
+            {displayEmail && <small>{displayEmail}</small>}
           </div>
 
           <Link
             href="/account"
+            className="profile-dropdown-item"
+            role="menuitem"
+            onClick={() => setShowDropdown(false)}
+          >
+            <User size={15} />
+            <span>My Account</span>
+          </Link>
+          <Link
+            href="/account/profile"
             className="profile-dropdown-item"
             role="menuitem"
             onClick={() => setShowDropdown(false)}

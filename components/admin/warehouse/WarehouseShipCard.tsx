@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { AlertTriangle, Loader2, Send } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import {
   errorMessage,
   hasWarehouseErrorCode,
@@ -22,7 +23,9 @@ export default function WarehouseShipCard({
   notify,
   onUpdated,
 }: WarehouseShipCardProps) {
+  const { accessToken } = useAuth();
   const shipment = order.shipment;
+  const shipmentId = shipment?.shipmentId;
   const booked = shipment?.status === 'BOOKED';
   const priorNoticeMissing = Boolean(shipment?.priorNoticeRequired && !shipment.priorNoticeNumber);
   const documentsMissing = documentsCount === 0;
@@ -34,10 +37,23 @@ export default function WarehouseShipCard({
     if (!canShip || busy) return;
     setBusy(true);
     try {
-      const updated = await warehouseService.ship(order.orderId);
-      onUpdated(updated);
+      const currentOrder = await warehouseService.getOrder(order.orderId, accessToken);
+      if (!shipmentId || currentOrder.shipment?.shipmentId !== shipmentId) {
+        onUpdated(currentOrder);
+        setConfirming(false);
+        notify('error', 'The current open shipment changed. Details were refreshed; review the new shipment before dispatching.');
+        return;
+      }
+
+      const updated = await warehouseService.ship(order.orderId, accessToken);
       setConfirming(false);
-      notify('success', 'Order handed over to the courier and marked as shipped.');
+      try {
+        onUpdated(await warehouseService.getOrder(order.orderId, accessToken));
+        notify('success', 'Order handed over to the courier and marked as shipped.');
+      } catch {
+        onUpdated(updated);
+        notify('success', 'Order shipped, but shipment details could not be refreshed. Use Refresh to reload them.');
+      }
     } catch (cause) {
       if (hasWarehouseErrorCode(cause, 'PRIOR_NOTICE_REQUIRED')) {
         notify('error', 'Save the FDA Prior Notice confirmation number before shipping.');
