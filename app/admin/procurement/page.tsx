@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { Plus, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
@@ -23,10 +24,13 @@ function maskBankDetails(supplier: Supplier) {
 
 function ProcurementInner() {
   const { accessToken } = useAuth();
+  const searchParams = useSearchParams();
   const suppliers = useAdminSuppliers(100);
   const purchaseOrders = useAdminPurchaseOrders(100);
   const { options: supplierOptions, loading: supplierOptionsLoading } = useSupplierOptions();
-  const [tab, setTab] = useState<'suppliers' | 'orders'>('suppliers');
+  const [tab, setTab] = useState<'suppliers' | 'orders'>(
+    searchParams.get('tab') === 'orders' ? 'orders' : 'suppliers',
+  );
   const [supplierFormOpen, setSupplierFormOpen] = useState(false);
   const [supplierFormMode, setSupplierFormMode] = useState<'create' | 'edit'>('create');
   const [supplierId, setSupplierId] = useState<string | null>(null);

@@ -53,6 +53,9 @@ async function proxyApiRequest(request: NextRequest): Promise<Response> {
   ['connection', 'content-length', 'cookie', 'host', 'accept-encoding'].forEach((header) => {
     headers.delete(header);
   });
+  if (request.nextUrl.pathname.startsWith('/api/v1/auth/')) {
+    headers.delete('origin');
+  }
 
   const body = request.method === 'GET' || request.method === 'HEAD'
     ? undefined

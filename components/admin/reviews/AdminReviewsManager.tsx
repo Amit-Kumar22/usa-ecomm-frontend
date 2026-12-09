@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import { AlertCircle, ArrowLeft, CheckCircle2, MessageSquareText, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, MessageSquareText, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { errorMessage, errorStatus } from '../../../lib/issues';
 import { adminReviewService } from '../../../services/admin/admin-review.service';
@@ -155,28 +154,14 @@ export default function AdminReviewsManager() {
     <>
       <div className="issues-page-head admin-reviews-page-head">
         <div>
-          <span className="issues-eyebrow">Catalog Moderation</span>
-          <h1 className="page-title">Product Reviews</h1>
-          <p className="page-sub">Review customer feedback and moderate what appears publicly on product pages.</p>
+          <h1 className="page-title">Reviews</h1>
         </div>
         <div className="issues-page-actions">
-          <Link href="/admin/orders" className="btn ghost small">
-            <ArrowLeft size={14} /> Back to Orders
-          </Link>
-          <button type="button" className="btn ghost small" onClick={refresh} disabled={loading}>
-            <RefreshCw size={14} className={loading ? 'spin' : undefined} /> Refresh
-          </button>
+          <span className="admin-reviews-pending-count">
+            {(reviewPage?.content ?? []).filter((review) => review.status === 'PENDING').length} waiting for approval
+          </span>
         </div>
       </div>
-
-      <AdminReviewFilters
-        values={draftFilters}
-        onChange={setDraftFilters}
-        onSubmit={applyFilters}
-        onClear={clearFilters}
-        loading={loading}
-        hasActiveFilters={hasActiveFilters}
-      />
 
       {error && (
         <div className="auth-error admin-reviews-error" role="alert">
@@ -194,17 +179,7 @@ export default function AdminReviewsManager() {
         </div>
       )}
 
-      <div className="panel admin-reviews-panel">
-        <div className="panel-head admin-reviews-panel-head">
-          <h3><MessageSquareText size={16} /> Customer Reviews</h3>
-          <span className="muted">
-            {filters.status === 'PENDING'
-              ? 'Pending reviews: oldest first'
-              : filters.status === 'APPROVED' || filters.status === 'REJECTED'
-                ? `${filters.status.charAt(0)}${filters.status.slice(1).toLowerCase()} reviews: newest first`
-                : 'Backend order preserved: pending oldest first; moderated reviews newest first'}
-          </span>
-        </div>
+      <div className="admin-reviews-panel">
         <AdminReviewsTable
           reviews={filteredReviews}
           loading={loading}

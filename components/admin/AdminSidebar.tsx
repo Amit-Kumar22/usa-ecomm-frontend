@@ -25,10 +25,6 @@ const adminSections: SidebarSection[] = [
       { href: '/admin/orders', label: 'Orders' },
       { href: '/admin/payments', label: 'Payments' },
       { href: '/admin/issues', label: 'Problem reports', exact: true },
-      { href: '/admin/issues/open', label: 'Open reports', exact: true },
-      { href: '/admin/issues/refund-approved', label: 'Refund approved', exact: true },
-      { href: '/admin/issues/reship-approved', label: 'Reship approved', exact: true },
-      { href: '/admin/issues/rejected', label: 'Rejected reports', exact: true },
     ],
   },
   {
@@ -44,7 +40,6 @@ const adminSections: SidebarSection[] = [
       { href: '/admin/media', label: 'Media' },
       { href: '/admin/inventory', label: 'Inventory' },
       { href: '/admin/procurement', label: 'Suppliers & POs', exact: true },
-      { href: '/admin/procurement/purchase-orders', label: 'Purchase orders' },
     ],
   },
   {
@@ -65,10 +60,6 @@ const adminSections: SidebarSection[] = [
 
 const issueItems: SidebarItem[] = [
   { href: '/admin/issues', label: 'Problem reports', exact: true },
-  { href: '/admin/issues/open', label: 'Open reports', exact: true },
-  { href: '/admin/issues/refund-approved', label: 'Refund approved', exact: true },
-  { href: '/admin/issues/reship-approved', label: 'Reship approved', exact: true },
-  { href: '/admin/issues/rejected', label: 'Rejected reports', exact: true },
 ];
 
 const warehouseItems: SidebarItem[] = [

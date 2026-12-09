@@ -55,111 +55,76 @@ export default function AdminReviewsTable({
 }: AdminReviewsTableProps) {
   return (
     <>
-      <div className="table-wrap admin-reviews-table-wrap">
-        <table className="data-table admin-reviews-table">
-          <thead>
-            <tr>
-              <th>Review ID</th>
-              <th>Customer</th>
-              <th>Product</th>
-              <th>Order</th>
-              <th>Rating</th>
-              <th>Review title</th>
-              <th>Review date</th>
-              <th>Status</th>
-              <th>Moderated by</th>
-              <th className="text-right">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              Array.from({ length: 5 }).map((_, row) => (
-                <tr key={`review-skeleton-${row}`}>
-                  {Array.from({ length: COLUMN_COUNT }).map((__, column) => (
-                    <td key={column}>
-                      <span className="skeleton" style={{ width: column === 2 || column === 5 ? 116 : 62, height: 10 }} />
-                    </td>
-                  ))}
-                </tr>
-              ))
-            ) : reviews.length === 0 ? (
-              <tr>
-                <td colSpan={COLUMN_COUNT}>
-                  <div className="payment-empty admin-review-empty">
-                    <span className="payment-empty-icon"><MessageSquareText size={20} /></span>
-                    <b>{searching ? 'No reviews match this page search' : 'No product reviews found'}</b>
-                    <span>{searching ? 'Try another search or clear the current-page search.' : 'Change filters or refresh to check again.'}</span>
+      {loading ? (
+        <div className="admin-review-card-list">
+          {Array.from({ length: 5 }).map((_, row) => (
+            <div className="admin-review-card admin-review-card-loading" key={`review-skeleton-${row}`}>
+              <span className="skeleton" style={{ width: 54, height: 54, borderRadius: 8 }} />
+              <div>
+                <span className="skeleton" style={{ width: 180, height: 12, display: 'block', marginBottom: 8 }} />
+                <span className="skeleton" style={{ width: 260, height: 11, display: 'block' }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : reviews.length === 0 ? (
+        <div className="payment-empty admin-review-empty">
+          <span className="payment-empty-icon"><MessageSquareText size={20} /></span>
+          <b>{searching ? 'No reviews match this page search' : 'No product reviews found'}</b>
+          <span>{searching ? 'Try another search or clear the current-page search.' : 'Change filters or refresh to check again.'}</span>
+        </div>
+      ) : (
+        <div className="admin-review-card-list">
+          {reviews.map((review) => {
+            const canApprove = !review.deleted && review.status === 'PENDING';
+            const canReject = !review.deleted && (review.status === 'PENDING' || review.status === 'APPROVED');
+            return (
+              <article className="admin-review-card" key={review.reviewId}>
+                <button
+                  type="button"
+                  className="admin-review-photo"
+                  onClick={() => onView(review)}
+                  title="View review details"
+                  aria-label={`View review ${review.reviewId}`}
+                >
+                  {review.photoIds?.length ? <span>{review.photoIds.length}</span> : null}
+                </button>
+                <button type="button" className="admin-review-content" onClick={() => onView(review)}>
+                  <div className="admin-review-stars" aria-label={`${review.rating} out of 5 stars`}>
+                    {'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)}
                   </div>
-                </td>
-              </tr>
-            ) : reviews.map((review) => {
-              const canApprove = !review.deleted && review.status === 'PENDING';
-              const canReject = !review.deleted && (review.status === 'PENDING' || review.status === 'APPROVED');
-              return (
-                <tr key={review.reviewId}>
-                  <td><span className="mono" title={review.reviewId}>{shortId(review.reviewId, 12)}</span></td>
-                  <td>
-                    <div className="admin-review-customer-cell">
-                      <b>{review.authorName || 'Customer unavailable'}</b>
-                      <small className="mono" title={review.userId}>{shortId(review.userId, 10)}</small>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="admin-review-product-cell">
-                      <b>{review.productName || 'Product unavailable'}</b>
-                      <small className="mono" title={review.productId}>{shortId(review.productId, 11)}</small>
-                    </div>
-                  </td>
-                  <td><span className="mono" title={review.orderNumber}>{review.orderNumber || '—'}</span></td>
-                  <td><span className="admin-review-rating">{review.rating}<b>★</b></span></td>
-                  <td><span className="admin-review-title-cell" title={review.title}>{review.title || 'Untitled review'}</span></td>
-                  <td>{formatDateShort(review.submittedAt)}</td>
-                  <td>
-                    <span className={`badge admin-review-status is-${statusTone(review.status)}`}>{review.status}</span>
-                    {review.deleted && <span className="badge admin-review-status is-deleted">Deleted</span>}
-                  </td>
-                  <td>{review.moderatedBy || '—'}</td>
-                  <td>
-                    <div className="row-actions admin-review-row-actions">
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        title="View review details"
-                        aria-label={`View review ${review.reviewId}`}
-                        onClick={() => onView(review)}
-                      >
-                        <Eye size={14} />
-                      </button>
-                      {canApprove && (
-                        <button
-                          type="button"
-                          className="icon-btn admin-review-approve-action"
-                          title="Approve review"
-                          aria-label={`Approve review ${review.reviewId}`}
-                          onClick={() => onApprove(review)}
-                        >
-                          <Check size={14} />
-                        </button>
-                      )}
-                      {canReject && (
-                        <button
-                          type="button"
-                          className="icon-btn danger"
-                          title={review.status === 'APPROVED' ? 'Reject / hide approved review' : 'Reject review'}
-                          aria-label={`Reject or hide review ${review.reviewId}`}
-                          onClick={() => onReject(review)}
-                        >
-                          {review.status === 'APPROVED' ? <EyeOff size={14} /> : <XCircle size={14} />}
-                        </button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+                  <div className="admin-review-meta">
+                    <b>{review.title || 'Untitled review'}</b>
+                    <span>by {review.authorName || 'Customer'} · {formatDateShort(review.submittedAt)}</span>
+                  </div>
+                  {review.body && <p>{review.body}</p>}
+                  <small>
+                    {review.productName || 'Product unavailable'}
+                    {review.orderNumber ? ` · ${review.orderNumber}` : ''}
+                  </small>
+                </button>
+                <div className="admin-review-card-actions">
+                  {canApprove && (
+                    <button type="button" className="btn primary small" onClick={() => onApprove(review)}>
+                      Approve
+                    </button>
+                  )}
+                  {canReject && (
+                    <button type="button" className="btn ghost small admin-review-reject" onClick={() => onReject(review)}>
+                      Reject
+                    </button>
+                  )}
+                  {!canApprove && !canReject && (
+                    <button type="button" className="btn ghost small" onClick={() => onView(review)}>
+                      <Eye size={13} /> View
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
 
       <div className="payment-pagination admin-review-pagination">
         <div>
