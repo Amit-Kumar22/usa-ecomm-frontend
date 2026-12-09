@@ -36,6 +36,7 @@ interface OrderDetailsProps {
   permissions: OrderPermissions;
   onClose: () => void;
   onChanged: (message: string, ok: boolean) => void;
+  asPage?: boolean;
 }
 
 function Field({ label, children, mono }: { label: string; children?: React.ReactNode; mono?: boolean }) {
@@ -132,7 +133,7 @@ function ShipmentCard({ shipment }: { shipment: OrderShipment }) {
   );
 }
 
-export default function OrderDetails({ orderId, token, permissions, onClose, onChanged }: OrderDetailsProps) {
+export default function OrderDetails({ orderId, token, permissions, onClose, onChanged, asPage = false }: OrderDetailsProps) {
   const { order, loading, error, reload, setOrder } = useAdminOrderDetail(orderId);
 
   useEffect(() => {
@@ -158,31 +159,44 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
   const shipments = Array.isArray(order?.shipments) ? order?.shipments ?? [] : [];
 
   return (
-    <div className="payment-drawer-backdrop" onClick={onClose}>
+    <div
+      className={`payment-drawer-backdrop order-details-backdrop ${asPage ? 'order-details-page-backdrop' : ''}`}
+      onClick={asPage ? undefined : onClose}
+    >
       <aside
-        className="payment-drawer"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
+        className={`payment-drawer order-details-drawer ${asPage ? 'order-details-page' : ''}`}
+        onClick={asPage ? undefined : (event) => event.stopPropagation()}
+        role={asPage ? undefined : 'dialog'}
+        aria-modal={asPage ? undefined : true}
         aria-label="Order details"
       >
-        <header className="payment-drawer-head">
+        <header className="payment-drawer-head order-details-head">
           <div>
-            <span className="payment-drawer-eyebrow">Order Details</span>
+            <button type="button" className="order-details-back" onClick={onClose}>← Orders</button>
             <h2>{o?.orderNumber || order?.order?.publicId || 'Order'}</h2>
             <div className="payment-drawer-tags">
               <OrderStatusBadge value={o?.status} kind="order" />
               <OrderStatusBadge value={o?.paymentStatus} kind="payment" />
               {order?.reviewReason && <span className="badge red">Flagged</span>}
-              <span className="payment-drawer-amount">{formatMoney(o?.pricing?.total ?? o?.payment?.amount)}</span>
             </div>
           </div>
-          <button type="button" className="payment-drawer-close" onClick={onClose} aria-label="Close details">
-            <X size={18} />
-          </button>
+          {order && o && (
+            <div className="order-details-header-actions">
+              <OrderActions
+                orderId={orderId}
+                order={order}
+                token={token}
+                permissions={permissions}
+                onUpdated={handleUpdated}
+              />
+              <button type="button" className="payment-drawer-close" onClick={onClose} aria-label="Close details">
+                <X size={18} />
+              </button>
+            </div>
+          )}
         </header>
 
-        <div className="payment-drawer-body">
+        <div className="payment-drawer-body order-details-body">
           {loading && !order && <p className="muted">Loading order details…</p>}
 
           {error && (

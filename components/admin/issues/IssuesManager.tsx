@@ -2,10 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, ArrowLeft, CheckCircle2, LifeBuoy, RefreshCw } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react';
 import IssueFilters from './IssueFilters';
 import IssueStatusTabs from './IssueStatusTabs';
-import IssuesTable from './IssuesTable';
 import IssueDetailsDrawer from './IssueDetailsDrawer';
 import IssueRefundModal from './IssueRefundModal';
 import IssueReshipModal from './IssueReshipModal';
@@ -16,7 +15,6 @@ import {
   useIssues,
   useIssueSummary,
 } from '../../../hooks/use-issues';
-import { issueSortNote } from '../../../lib/issues';
 import type { AdminIssue, IssueAction, IssueFilterValues, IssueStatus } from '../../../types/issue.types';
 
 const EMPTY_FILTERS: IssueFilterValues = { from: '', search: '', to: '', type: '' };
@@ -84,6 +82,15 @@ export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
     if (page >= data.totalPages) setPage(data.totalPages - 1);
   }, [loading, data.totalPages, page]);
 
+  useEffect(() => {
+    if (loading) return;
+    if (!selectedId && data.content.length > 0) {
+      setSelectedId(data.content[0].issue.publicId);
+    } else if (selectedId && data.content.length > 0 && !data.content.some((entry) => entry.issue.publicId === selectedId)) {
+      setSelectedId(data.content[0].issue.publicId);
+    }
+  }, [loading, data.content, selectedId]);
+
   const refresh = () => setRefreshKey((key) => key + 1);
 
   const handleResolved = useCallback((_updated: AdminIssue, message: string) => {
@@ -96,39 +103,6 @@ export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
     if (!canDecide || issue.issue.status !== 'OPEN') return;
     setActionTarget({ issue, action });
   };
-
-  const summaryCards = useMemo(() => [
-    {
-      label: 'Total Issues',
-      value: summaryError ? '—' : summary.total,
-      color: 'var(--green-dark)',
-    },
-    {
-      label: 'Open Issues',
-      value: summaryError ? '—' : summary.open,
-      color: 'var(--saffron)',
-    },
-    {
-      label: 'Pending Decisions',
-      value: summaryError ? '—' : summary.pending,
-      color: '#a15c00',
-    },
-    {
-      label: 'Approved',
-      value: summaryError ? '—' : summary.approved,
-      color: 'var(--green)',
-    },
-    {
-      label: 'Rejected',
-      value: summaryError ? '—' : summary.rejected,
-      color: '#b42318',
-    },
-    {
-      label: 'Resolved',
-      value: summaryError ? '—' : summary.resolved,
-      color: '#1d4ed8',
-    },
-  ], [summary, summaryError]);
 
   const applyFilters = () => {
     setPage(0);
@@ -159,24 +133,6 @@ export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
             <RefreshCw size={14} className={loading ? 'spin' : undefined} /> Refresh
           </button>
         </div>
-      </div>
-
-      <div className="kpi-grid issues-kpis">
-        {summaryCards.map((card) => (
-          <div className="kpi-card" key={card.label}>
-            <div className="kpi-label">{card.label}</div>
-            <div className="kpi-value" style={{ color: card.color }}>
-              {summaryLoading && !summaryError
-                ? <span className="skeleton" style={{ width: 42, height: 23, verticalAlign: 'middle' }} />
-                : card.value}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="issues-summary-note">
-        <span>Global counts across all issue reports, independent of the current page or filters.</span>
-        {summaryError && <b>{summaryError}</b>}
       </div>
 
       <IssueStatusTabs
@@ -212,41 +168,15 @@ export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
         </div>
       )}
 
-      <div className="panel issues-panel">
-        <div className="panel-head">
-          <h3>
-            <LifeBuoy size={17} style={{ verticalAlign: '-3px', marginRight: 6 }} />
-            Issue Reports
-          </h3>
-          <span className="muted issues-sort-note">
-            {filtersActive ? 'Filtered results, backend order preserved' : issueSortNote(initialStatus)}
-          </span>
-        </div>
-
-        <IssuesTable
-          issues={data.content}
-          loading={loading}
-          canDecide={canDecide}
-          page={data.page}
-          size={size}
-          totalElements={data.totalElements}
-          totalPages={data.totalPages}
-          onPageChange={setPage}
-          onSizeChange={(newSize) => {
-            setSize(newSize);
-            setPage(0);
-          }}
-          onView={(issue) => setSelectedId(issue.issue.publicId)}
-          onAction={openAction}
-        />
-      </div>
-
       <IssueDetailsDrawer
         issueId={selectedId}
         issue={detail.issue}
         loading={detail.loading}
         error={detail.error}
         canDecide={canDecide}
+        issues={data.content}
+        issuesLoading={loading}
+        onSelect={(issue) => setSelectedId(issue.issue.publicId)}
         escapeDisabled={actionTarget !== null}
         onClose={() => setSelectedId(null)}
         onReload={detail.reload}

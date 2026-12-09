@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Download, Loader2, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
@@ -8,7 +9,6 @@ import { useAdminOrders } from '../../../hooks/use-admin-orders';
 import { adminOrdersService } from '../../../services/admin/admin-orders.service';
 import OrdersFilters from '../../../components/orders/OrdersFilters';
 import OrdersTable from '../../../components/orders/OrdersTable';
-import OrderDetails from '../../../components/orders/OrderDetails';
 import {
   buildOrderQueryRecord,
   downloadBlob,
@@ -23,11 +23,11 @@ interface ToastState {
 }
 
 function OrdersInner() {
+  const router = useRouter();
   const { accessToken, user } = useAuth();
   const permissions = useMemo(() => getOrderPermissions(user?.role), [user?.role]);
   const list = useAdminOrders(20);
 
-  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [exporting, setExporting] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -47,16 +47,6 @@ function OrdersInner() {
   const refreshEverything = useCallback(() => {
     list.refresh();
   }, [list]);
-
-  const handleOrderChanged = useCallback(
-    (message: string, ok: boolean) => {
-      showToast(ok ? 'success' : 'error', message);
-      if (ok) {
-        list.refresh();
-      }
-    },
-    [list, showToast],
-  );
 
   const handleExport = useCallback(async () => {
     if (!permissions.canExport || exporting) return;
@@ -143,18 +133,10 @@ function OrdersInner() {
           onSort={list.toggleSort}
           onPageChange={list.setPage}
           onSizeChange={list.setSize}
-          onView={(order) => setSelectedId(order.publicId)}
+          onView={(order) => router.push(`/admin/orders/${encodeURIComponent(order.publicId)}`)}
           canView={permissions.canView}
         />
       </div>
-
-      <OrderDetails
-        orderId={selectedId}
-        token={accessToken}
-        permissions={permissions}
-        onClose={() => setSelectedId(null)}
-        onChanged={handleOrderChanged}
-      />
 
       {toast && (
         <div className={`toast ${toast.type}`} role="status">

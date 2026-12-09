@@ -37,6 +37,9 @@ interface IssueDetailsDrawerProps {
   error: string;
   canDecide: boolean;
   escapeDisabled?: boolean;
+  issues?: AdminIssue[];
+  issuesLoading?: boolean;
+  onSelect?: (issue: AdminIssue) => void;
   onClose: () => void;
   onReload: () => void;
   onAction: (issue: AdminIssue, action: IssueAction) => void;
@@ -59,6 +62,9 @@ export default function IssueDetailsDrawer({
   error,
   canDecide,
   escapeDisabled = false,
+  issues = [],
+  issuesLoading = false,
+  onSelect,
   onClose,
   onReload,
   onAction,
@@ -110,7 +116,37 @@ export default function IssueDetailsDrawer({
           </button>
         </header>
 
-        <div className="payment-drawer-body">
+        <div className="issue-master-layout">
+          <aside className="issue-report-list" aria-label="Problem reports">
+            <div className="issue-report-list-head">
+              <span>Problem reports</span>
+              <b>{issues.length}</b>
+            </div>
+            {issuesLoading ? (
+              <div className="issue-report-list-empty">Loading reports...</div>
+            ) : issues.length === 0 ? (
+              <div className="issue-report-list-empty">No reports found.</div>
+            ) : issues.map((entry) => {
+              const report = entry.issue;
+              const active = report.publicId === issueId;
+              return (
+                <button
+                  type="button"
+                  key={report.publicId}
+                  className={`issue-report-card ${active ? 'is-active' : ''}`}
+                  onClick={() => onSelect?.(entry)}
+                >
+                  <span className="issue-report-card-name">{entry.customerName || 'Customer'}</span>
+                  <b>{entry.orderNumber || '—'}</b>
+                  <span className="issue-report-card-meta">
+                    {issueStatusLabel(report.status)} · {issueTypeLabel(report.type)}
+                  </span>
+                </button>
+              );
+            })}
+          </aside>
+
+          <div className="payment-drawer-body issue-detail-body">
           {loading && !issue ? (
             <div className="issue-drawer-loading">
               <span className="skeleton" style={{ width: 200, height: 16 }} />
@@ -315,6 +351,7 @@ export default function IssueDetailsDrawer({
               </section>
             </>
           )}
+        </div>
         </div>
 
         <footer className="payment-drawer-foot">
