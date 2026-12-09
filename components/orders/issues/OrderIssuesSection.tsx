@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -8,11 +8,9 @@ import {
   LifeBuoy,
   MessageSquareText,
   Package,
-  Plus,
   RefreshCw,
 } from 'lucide-react';
 import OrderIssuePhotoGallery from './OrderIssuePhotoGallery';
-import ReportIssueModal from './ReportIssueModal';
 import { useOrderIssues } from '../../../hooks/use-order-issues';
 import {
   formatDateTime,
@@ -23,34 +21,13 @@ import {
   issueUnitCount,
 } from '../../../lib/issues';
 import type { Issue } from '../../../types/issue.types';
-import type { OrderItem } from '../../../types/order.types';
 
 interface OrderIssuesSectionProps {
-  items: OrderItem[];
   orderId: string;
-  reportIssuesUntil?: string | null;
-}
-
-function reportingDeadline(value?: string | null): { canReport: boolean; label: string } {
-  if (!value) return { canReport: false, label: 'Issue reporting is not available for this order.' };
-  const deadline = new Date(value);
-  if (Number.isNaN(deadline.getTime())) {
-    return { canReport: false, label: 'The issue reporting deadline is unavailable.' };
-  }
-  if (deadline.getTime() <= Date.now()) {
-    return {
-      canReport: false,
-      label: `The reporting window closed on ${formatDateTime(value)}.`,
-    };
-  }
-  return {
-    canReport: true,
-    label: `You can report an issue until ${formatDateTime(value)}.`,
-  };
 }
 
 function IssueTimeline({ issue }: { issue: Issue }) {
-  const decided = Boolean(issue.decidedAt) || issue.status !== 'OPEN';
+  const decided = Boolean(issue.decidedAt);
   return (
     <ol className="order-issue-timeline">
       <li className="is-complete">
@@ -65,8 +42,12 @@ function IssueTimeline({ issue }: { issue: Issue }) {
           {decided ? <CheckCircle2 size={13} /> : <Clock3 size={13} />}
         </span>
         <div>
-          <strong>{decided ? issueStatusLabel(issue.status) : 'Awaiting review'}</strong>
-          <time>{decided && issue.decidedAt ? formatDateTime(issue.decidedAt) : 'Our support team will update this report.'}</time>
+          <strong>{issue.status === 'OPEN' ? 'Awaiting review' : issueStatusLabel(issue.status)}</strong>
+          <time>
+            {issue.decidedAt
+              ? `Decision date: ${formatDateTime(issue.decidedAt)}`
+              : issue.status === 'OPEN' ? 'Decision pending' : 'Decision date not provided'}
+          </time>
         </div>
       </li>
     </ol>
@@ -135,22 +116,8 @@ function IssueCard({ issue, orderId }: { issue: Issue; orderId: string }) {
   );
 }
 
-export default function OrderIssuesSection({
-  items,
-  orderId,
-  reportIssuesUntil,
-}: OrderIssuesSectionProps) {
+export default function OrderIssuesSection({ orderId }: OrderIssuesSectionProps) {
   const { issues, loading, error, reload } = useOrderIssues(orderId);
-  const [reportOpen, setReportOpen] = useState(false);
-  const [notice, setNotice] = useState('');
-  const deadline = reportingDeadline(reportIssuesUntil);
-  const reportButtonDisabled = loading || Boolean(error) || !deadline.canReport;
-
-  function handleCreated(issue: Issue) {
-    setReportOpen(false);
-    setNotice(`Your ${issueTypeLabel(issue.type).toLowerCase()} report was submitted. Our support team will review it and update the status here.`);
-    reload();
-  }
 
   return (
     <section className="account-card orders-section order-issues-section">
@@ -168,28 +135,8 @@ export default function OrderIssuesSection({
           <button className="btn outline" type="button" onClick={reload} disabled={loading}>
             <RefreshCw size={15} className={loading ? 'orders-spinning' : ''} /> Refresh
           </button>
-          <button
-            className="btn primary"
-            type="button"
-            onClick={() => { setNotice(''); setReportOpen(true); }}
-            disabled={reportButtonDisabled}
-            title={!deadline.canReport ? deadline.label : undefined}
-          >
-            <Plus size={16} /> Report an issue
-          </button>
         </div>
       </div>
-
-      <div className={`order-issue-deadline ${deadline.canReport ? 'is-open' : 'is-closed'}`}>
-        {deadline.canReport ? <Clock3 size={15} /> : <AlertCircle size={15} />}
-        <span>{deadline.label}</span>
-      </div>
-
-      {notice && (
-        <div className="orders-success-note" role="status">
-          <CheckCircle2 size={17} /> {notice}
-        </div>
-      )}
 
       {loading && issues.length === 0 ? (
         <div className="order-issue-skeletons" aria-live="polite">
@@ -215,16 +162,6 @@ export default function OrderIssuesSection({
             <IssueCard issue={issue} orderId={orderId} key={issue.publicId} />
           ))}
         </div>
-      )}
-
-      {reportOpen && deadline.canReport && (
-        <ReportIssueModal
-          issues={issues}
-          items={items}
-          orderId={orderId}
-          onClose={() => setReportOpen(false)}
-          onCreated={handleCreated}
-        />
       )}
     </section>
   );

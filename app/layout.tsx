@@ -1,12 +1,37 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import Providers from '../components/Providers';
+import {
+  getPublicPages,
+  getPublicStoreInfo,
+} from '../services/public/public-store.service';
+import type { PublicPageSummary, PublicStoreInfo } from '../types/store.types';
 
 export const metadata: Metadata = {
   title: 'Bihar Basket | Authentic Flavours of Bihar',
   description: 'Premium Bihari foods delivered across the USA.',
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <html lang="en"><body><Providers>{children}</Providers></body></html>;
+export default async function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  const [pagesResult, storeResult] = await Promise.allSettled([
+    getPublicPages(),
+    getPublicStoreInfo(),
+  ]);
+
+  const initialPages: PublicPageSummary[] | undefined =
+    pagesResult.status === 'fulfilled' ? pagesResult.value : undefined;
+  const initialStore: PublicStoreInfo | undefined =
+    storeResult.status === 'fulfilled' ? storeResult.value : undefined;
+
+  return (
+    <html lang="en">
+      <body>
+        <Providers initialPages={initialPages} initialStore={initialStore}>
+          {children}
+        </Providers>
+      </body>
+    </html>
+  );
 }

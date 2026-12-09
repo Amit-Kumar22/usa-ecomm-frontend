@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, Download, Loader2, Package, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Download, Loader2, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminOrders } from '../../../hooks/use-admin-orders';
@@ -79,13 +79,8 @@ function OrdersInner() {
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
-        <div>
-          <h1 className="page-title">Order Management</h1>
-          <p className="page-sub" style={{ marginBottom: 0 }}>
-            Search, review and manage customer orders across fulfilment, payments and shipping.
-          </p>
-        </div>
+      <div className="orders-page-head">
+        <h1 className="page-title">Orders</h1>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <button type="button" className="btn ghost small" onClick={refreshEverything} disabled={list.loading}>
             <RefreshCw size={14} className={list.loading ? 'spin' : undefined} /> Refresh
@@ -99,18 +94,34 @@ function OrdersInner() {
         </div>
       </div>
 
+      <nav className="orders-status-tabs" aria-label="Order status">
+        {[
+          { label: 'All', value: '' },
+          { label: 'Awaiting payment', value: 'PENDING_PAYMENT' },
+          { label: 'To ship', value: 'PAID' },
+          { label: 'On hold', value: 'ON_HOLD' },
+          { label: 'Shipped', value: 'SHIPPED' },
+          { label: 'Delivered', value: 'DELIVERED' },
+          { label: 'Cancelled', value: 'CANCELLED' },
+        ].map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            className={`orders-status-tab ${list.applied.status === item.value ? 'active' : ''}`}
+            onClick={() => list.setStatus(item.value)}
+          >
+            {item.label}
+          </button>
+        ))}
+      </nav>
+
       {list.error && (
         <div className="auth-error" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }} role="alert">
           <AlertCircle size={16} /> {list.error}
         </div>
       )}
 
-      <div className="panel">
-        <div className="panel-head">
-          <h3><Package size={17} style={{ verticalAlign: '-3px', marginRight: 6 }} /> Order Records</h3>
-          <span className="muted" style={{ fontSize: 13 }}>{list.meta.totalElements} total</span>
-        </div>
-
+      <div className="panel orders-page-panel">
         <OrdersFilters
           values={list.draft}
           onChange={list.setDraft}

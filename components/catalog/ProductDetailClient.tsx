@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, UtensilsCrossed } from 'lucide-react';
 import ProductGrid from './ProductGrid';
+import ProductReviewsSection from '../reviews/ProductReviewsSection';
 import CartQuantityControl from '../cart/CartQuantityControl';
 import StoreHeader from '../layout/StoreHeader';
 import { useCart } from '../../context/CartContext';
@@ -86,6 +87,24 @@ export default function ProductDetailClient({
 
   const variants = useMemo(() => product.variants || [], [product.variants]);
   const images = useMemo(() => (product.images || []).filter((img) => img && img.url), [product.images]);
+  const shortDescription = product.shortDescription?.trim();
+  const productDescription = product.description?.trim();
+  const visibleDescription = shortDescription || productDescription;
+  const expandedDescription =
+    productDescription && shortDescription && productDescription !== shortDescription ? productDescription : null;
+  const hasProductDetails = Boolean(
+    expandedDescription ||
+      product.tags?.length ||
+      product.ingredients ||
+      product.allergens?.length ||
+      product.countryOfOrigin ||
+      product.originPlace ||
+      product.originStory ||
+      product.storageInstructions ||
+      product.shelfLifeDays ||
+      product.fragile ||
+      product.nutrition,
+  );
 
   const initialVariant = useMemo(
     () => variants.find((v) => v.stockStatus !== 'OUT_OF_STOCK') || variants[0] || null,
@@ -186,7 +205,7 @@ export default function ProductDetailClient({
         <div className="detail-copy">
           <p className="eyebrow">{product.brand || 'AUTHENTICALLY BIHARI'}</p>
           <h1>{product.name}</h1>
-          {product.shortDescription && <p className="detail-sub">{product.shortDescription}</p>}
+          {visibleDescription && <p className="detail-sub">{visibleDescription}</p>}
 
           <div className="detail-meta">
             {product.category && (
@@ -277,47 +296,53 @@ export default function ProductDetailClient({
             </button>
           </div>
 
-          {product.description && <p className="detail-description">{product.description}</p>}
+          {hasProductDetails && (
+            <details className="product-detail-disclosure">
+              <summary>Product details</summary>
+              {expandedDescription && <p className="detail-description">{expandedDescription}</p>}
+              {Array.isArray(product.tags) && product.tags.length > 0 && (
+                <div className="product-tags detail-tags">
+                  {product.tags.map((t) => <span key={t} className="badge">{t}</span>)}
+                </div>
+              )}
 
-          {Array.isArray(product.tags) && product.tags.length > 0 && (
-            <div className="product-tags detail-tags">
-              {product.tags.map((t) => <span key={t} className="badge">{t}</span>)}
-            </div>
-          )}
-
-          <div className="product-specs">
-            {product.ingredients && (
-              <div className="spec-row"><b>Ingredients</b><span>{product.ingredients}</span></div>
-            )}
-            {product.allergens && product.allergens.length > 0 && (
-              <div className="spec-row">
-                <b>Allergens</b>
-                <span>{product.allergens.map((a) => humanizeEnum(String(a))).join(', ')}</span>
+              <div className="product-specs">
+                {product.ingredients && (
+                  <div className="spec-row"><b>Ingredients</b><span>{product.ingredients}</span></div>
+                )}
+                {product.allergens && product.allergens.length > 0 && (
+                  <div className="spec-row">
+                    <b>Allergens</b>
+                    <span>{product.allergens.map((a) => humanizeEnum(String(a))).join(', ')}</span>
+                  </div>
+                )}
+                {product.countryOfOrigin && (
+                  <div className="spec-row"><b>Country of origin</b><span>{product.countryOfOrigin}</span></div>
+                )}
+                {product.originPlace && (
+                  <div className="spec-row"><b>Origin place</b><span>{product.originPlace}</span></div>
+                )}
+                {product.originStory && (
+                  <div className="spec-row"><b>Origin story</b><span>{product.originStory}</span></div>
+                )}
+                {product.storageInstructions && (
+                  <div className="spec-row"><b>Storage</b><span>{product.storageInstructions}</span></div>
+                )}
+                {product.shelfLifeDays ? (
+                  <div className="spec-row"><b>Shelf life</b><span>{product.shelfLifeDays} days</span></div>
+                ) : null}
+                {product.fragile && (
+                  <div className="spec-row"><b>Handling</b><span>Fragile — handle with care</span></div>
+                )}
               </div>
-            )}
-            {product.countryOfOrigin && (
-              <div className="spec-row"><b>Country of origin</b><span>{product.countryOfOrigin}</span></div>
-            )}
-            {product.originPlace && (
-              <div className="spec-row"><b>Origin place</b><span>{product.originPlace}</span></div>
-            )}
-            {product.originStory && (
-              <div className="spec-row"><b>Origin story</b><span>{product.originStory}</span></div>
-            )}
-            {product.storageInstructions && (
-              <div className="spec-row"><b>Storage</b><span>{product.storageInstructions}</span></div>
-            )}
-            {product.shelfLifeDays ? (
-              <div className="spec-row"><b>Shelf life</b><span>{product.shelfLifeDays} days</span></div>
-            ) : null}
-            {product.fragile && (
-              <div className="spec-row"><b>Handling</b><span>Fragile — handle with care</span></div>
-            )}
-          </div>
 
-          {product.nutrition && <NutritionSection nutrition={product.nutrition} />}
+              {product.nutrition && <NutritionSection nutrition={product.nutrition} />}
+            </details>
+          )}
         </div>
       </section>
+
+      <ProductReviewsSection product={product} />
 
       {related && related.length > 0 && (
         <section className="section wrap related-section">

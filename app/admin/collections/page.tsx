@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Plus, RefreshCw } from 'lucide-react';
+import Link from 'next/link';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminCollectionService } from '../../../services/admin/admin-collection.service';
@@ -144,6 +145,9 @@ function CollectionsInner() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/admin/products" className="btn ghost">
+            <ArrowLeft size={16} /> Back to Products
+          </Link>
           <button type="button" className="btn ghost" onClick={loadCollections} disabled={loading}>
             <RefreshCw size={16} className={loading ? 'spin' : undefined} /> Refresh
           </button>

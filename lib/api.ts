@@ -2,12 +2,41 @@ import { tokenStorage } from './tokenStorage';
 import { normalizeAuthResponse } from './authHelpers';
 
 export function getApiBase() {
-  return (process.env.NEXT_PUBLIC_API_BASE_URL || 'http://76.13.245.49:8090').replace(/\/$/, '');
+  const configuredBase = process.env.API_BASE_URL?.trim();
+  if (!configuredBase) {
+    throw new Error('API_BASE_URL must be configured in the server environment.');
+  }
+
+  let base: URL;
+  try {
+    base = new URL(configuredBase);
+  } catch {
+    throw new Error('API_BASE_URL must be a valid origin URL.');
+  }
+
+  if (
+    !['http:', 'https:'].includes(base.protocol)
+    || base.username
+    || base.password
+    || base.pathname !== '/'
+    || base.search
+    || base.hash
+  ) {
+    throw new Error('API_BASE_URL must contain only an HTTP(S) origin.');
+  }
+  if (process.env.NODE_ENV === 'production' && base.protocol !== 'https:') {
+    throw new Error('API_BASE_URL must use HTTPS in production.');
+  }
+
+  return base.origin;
 }
 
 export function buildUrl(path: string) {
-  const base = getApiBase();
-  return path.startsWith('http') ? path : `${base}${path.startsWith('/') ? '' : '/'}${path}`;
+  if (path.startsWith('http')) return path;
+  const normalizedPath = `${path.startsWith('/') ? '' : '/'}${path}`;
+  return typeof window === 'undefined'
+    ? `${getApiBase()}${normalizedPath}`
+    : normalizedPath;
 }
 
 export type ApiError = Error & { status?: number; data?: unknown; details?: string[] };
@@ -226,4 +255,67 @@ export async function apiUpload<T = unknown>(path: string, formData: FormData, t
     throw buildApiError(res.status, data);
   }
   return data as T;
+}
+
+export async function apiUploadWithProgress<T = unknown>(
+  path: string,
+  formData: FormData,
+  token: string | null | undefined,
+  onProgress: (loaded: number, total: number) => void,
+  signal?: AbortSignal,
+): Promise<T> {
+  const url = buildUrl(path);
+
+  const send = (accessToken?: string | null): Promise<T> => new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    if (signal?.aborted) {
+      reject(new DOMException('The upload was cancelled.', 'AbortError'));
+      return;
+    }
+    request.open('POST', url);
+    request.responseType = 'text';
+    if (accessToken) request.setRequestHeader('Authorization', `Bearer ${accessToken}`);
+    const abortRequest = () => request.abort();
+    const cleanup = () => signal?.removeEventListener('abort', abortRequest);
+    signal?.addEventListener('abort', abortRequest, { once: true });
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress(event.loaded, event.total);
+    };
+    request.onerror = () => {
+      cleanup();
+      reject(new Error('The upload could not reach the server.'));
+    };
+    request.onabort = () => {
+      cleanup();
+      reject(new DOMException('The upload was cancelled.', 'AbortError'));
+    };
+    request.onload = async () => {
+      cleanup();
+      let data: unknown = null;
+      if (request.responseText) {
+        try {
+          data = JSON.parse(request.responseText);
+        } catch {
+          data = request.responseText;
+        }
+      }
+
+      if (request.status === 401 && accessToken && !path.includes('/auth/refresh')) {
+        const newToken = await tryRefreshAccessToken();
+        if (newToken) {
+          send(newToken).then(resolve, reject);
+          return;
+        }
+      }
+
+      if (request.status < 200 || request.status >= 300) {
+        reject(buildApiError(request.status, data));
+        return;
+      }
+      resolve(data as T);
+    };
+    request.send(formData);
+  });
+
+  return send(token);
 }

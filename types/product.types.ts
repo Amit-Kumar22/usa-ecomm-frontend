@@ -4,6 +4,7 @@ export * from './variant.types';
 
 import type { CategoryNode, CategoryRef, Money } from './category.types';
 import type { AdminVariant, ProductVariant, StockStatus } from './variant.types';
+import type { ProductRating } from './review.types';
 
 export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
 
@@ -171,6 +172,7 @@ export interface ProductDetail {
   publicId: string;
   slug: string;
   name: string;
+  rating?: ProductRating | null;
   brand?: string | null;
   category?: CategoryRef | null;
   breadcrumbs?: CategoryRef[];

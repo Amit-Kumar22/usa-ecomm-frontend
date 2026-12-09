@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { batchService } from '../../../../services/inventory/batch.service';
@@ -168,9 +170,14 @@ function BatchesInner() {
           <h1 className="page-title">Batches</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>Inventory batches, QC status, and expiry tracking.</p>
         </div>
-        <button type="button" className="btn ghost small" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>
-          Refresh
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/admin/inventory" className="btn ghost small">
+            <ArrowLeft size={14} /> Back to Inventory
+          </Link>
+          <button type="button" className="btn ghost small" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}

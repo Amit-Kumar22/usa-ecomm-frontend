@@ -20,7 +20,13 @@ export const orderIssueService = {
       { cache: 'no-store', signal },
       token,
     );
-    return normalizeIssueList(raw);
+    return normalizeIssueList(raw).sort((left, right) => {
+      const leftTime = Date.parse(left.createdAt);
+      const rightTime = Date.parse(right.createdAt);
+      if (Number.isNaN(leftTime)) return Number.isNaN(rightTime) ? 0 : 1;
+      if (Number.isNaN(rightTime)) return -1;
+      return rightTime - leftTime;
+    });
   },
 
   async createIssue(

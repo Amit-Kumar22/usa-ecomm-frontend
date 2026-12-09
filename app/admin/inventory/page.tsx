@@ -97,117 +97,83 @@ function StockDashboardInner() {
 
   return (
     <>
-      <div style={{ marginBottom: 18 }}>
-        <h1 className="page-title">Stock Dashboard</h1>
-        <p className="page-sub" style={{ marginBottom: 0 }}>Inventory overview and quick actions.</p>
+      <div className="inventory-page-head">
+        <h1 className="page-title">Inventory</h1>
+        <Link href="/admin/inventory/adjustments" className="btn primary small">
+          Adjust stock
+        </Link>
       </div>
 
-      {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
+      {error && <div className="auth-error" style={{ marginBottom: 14 }}>{error}</div>}
 
-      <div className="kpi-grid">
-        {kpis.map((k) => (
-          <div className="kpi-card" key={k.label}>
-            <div className="kpi-label">{k.label}</div>
-            <div className="kpi-value">{loading ? '…' : k.value}</div>
-          </div>
-        ))}
-      </div>
+      <nav className="inventory-tabs" aria-label="Inventory sections">
+        <Link href="/admin/inventory" className="inventory-tab active">Stock by variant</Link>
+        <Link href="/admin/inventory/batches" className="inventory-tab">Batches &amp; expiry</Link>
+        <Link href="/admin/inventory/adjustments" className="inventory-tab">
+          Approvals <span>{pendingCount}</span>
+        </Link>
+        <Link href="/admin/inventory/movements" className="inventory-tab">Movements</Link>
+      </nav>
 
-      <div className="inventory-split">
-        <div className="panel">
-          <div className="panel-head"><h3>Low Stock Items</h3><Link href="/admin/inventory/stock" className="btn ghost small">View all</Link></div>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead><tr><th>Product</th><th>SKU</th><th>Sellable</th><th>Status</th></tr></thead>
-              <tbody>
-                {loading ? <tr><td colSpan={4} className="muted">Loading...</td></tr> :
-                  lowStockItems.length === 0 ? <tr><td colSpan={4} className="muted">No low stock items.</td></tr> :
-                  lowStockItems.map((i) => (
-                    <tr key={i.variantId}>
-                      <td style={{ fontWeight: 600 }}>{i.productName}</td>
-                      <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{i.sku}</td>
-                      <td>{i.sellable}</td>
-                      <td><span className={`badge ${i.stockStatus === 'OUT_OF_STOCK' ? 'red' : 'saffron'}`}>{i.stockStatus}</span></td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="panel">
-          <div className="panel-head"><h3>Near-Expiry Batches</h3><Link href="/admin/inventory/near-expiry" className="btn ghost small">View all</Link></div>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead><tr><th>Product</th><th>Batch</th><th>Expiry</th><th>Days</th></tr></thead>
-              <tbody>
-                {loading ? <tr><td colSpan={4} className="muted">Loading...</td></tr> :
-                  nearExpiry.length === 0 ? <tr><td colSpan={4} className="muted">No near-expiry batches.</td></tr> :
-                  nearExpiry.slice(0, 8).map((b) => (
-                    <tr key={b.publicId}>
-                      <td style={{ fontWeight: 600 }}>{b.productName || '—'}</td>
-                      <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{b.batchNo}</td>
-                      <td>{b.expiryDate ? new Date(b.expiryDate).toLocaleDateString() : '—'}</td>
-                      <td><span className={`badge ${ (b.daysToExpiry ?? 99) <= 7 ? 'red' : 'saffron'}`}>{b.daysToExpiry ?? '—'}</span></td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-
-      <div className="inventory-split">
-        <div className="panel">
-          <div className="panel-head"><h3>Pending Approvals</h3><Link href="/admin/inventory/adjustments" className="btn ghost small">View all</Link></div>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead><tr><th>SKU</th><th>Delta</th><th>Requester</th><th>Status</th></tr></thead>
-              <tbody>
-                {loading ? <tr><td colSpan={4} className="muted">Loading...</td></tr> :
-                  pendingApprovals.length === 0 ? <tr><td colSpan={4} className="muted">No pending approvals.</td></tr> :
-                  pendingApprovals.map((a) => (
-                    <tr key={a.publicId}>
-                      <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{a.sku || '—'}</td>
-                      <td>{a.quantityDelta ?? '—'}</td>
-                      <td>{a.requestedBy || '—'}</td>
-                      <td><span className="badge saffron">{a.status}</span></td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="panel">
-          <div className="panel-head"><h3>Recent Inventory Activity</h3><Link href="/admin/inventory/movements" className="btn ghost small">View all</Link></div>
-          <div className="table-wrap">
-            <table className="data-table">
-              <thead><tr><th>Time</th><th>Type</th><th>SKU</th><th>Qty</th></tr></thead>
-              <tbody>
-                {loading ? <tr><td colSpan={4} className="muted">Loading...</td></tr> :
-                  recentMovements.length === 0 ? <tr><td colSpan={4} className="muted">No recent activity.</td></tr> :
-                  recentMovements.map((m) => (
-                    <tr key={m.publicId}>
-                      <td style={{ fontSize: 12 }}>{m.occurredAt ? new Date(m.occurredAt).toLocaleString() : '—'}</td>
-                      <td><span className="badge">{m.type}</span></td>
-                      <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{m.sku || '—'}</td>
-                      <td>{m.quantity ?? '—'}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
+      <div className="inventory-stock-panel">
+        <div className="table-wrap">
+          <table className="inventory-stock-table">
+            <thead>
+              <tr>
+                <th>SKU</th>
+                <th>Product</th>
+                <th>On hand</th>
+                <th>Reserved</th>
+                <th>Sellable</th>
+                <th>Totals</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={6} className="inventory-empty">Loading inventory...</td></tr>
+              ) : stockItems.length === 0 ? (
+                <tr><td colSpan={6} className="inventory-empty">No inventory records.</td></tr>
+              ) : stockItems.map((item) => {
+                const statusClass =
+                  item.stockStatus === 'OUT_OF_STOCK'
+                    ? 'inventory-status inventory-status-pink'
+                    : item.stockStatus === 'LOW_STOCK'
+                      ? 'inventory-status inventory-status-yellow'
+                      : 'inventory-status';
+                return (
+                  <tr key={item.variantId}>
+                    <td className="inventory-sku">{item.sku}</td>
+                    <td>
+                      <div className="inventory-product-name">{item.variantName || item.productName}</div>
+                      {item.variantName && item.productName !== item.variantName && (
+                        <div className="inventory-product-sub">{item.productName}</div>
+                      )}
+                    </td>
+                    <td>{item.onHand}</td>
+                    <td>{item.reserved}</td>
+                    <td>{item.sellable}</td>
+                    <td>
+                      <span className={statusClass}>
+                        {item.stockStatus === 'OUT_OF_STOCK'
+                          ? 'PO sold out'
+                          : item.stockStatus === 'LOW_STOCK'
+                            ? `Low stock (${item.sellable})`
+                            : 'Available'}
+                      </span>
+                      {item.stockStatus === 'LOW_STOCK' && item.sellable <= 3 && (
+                        <div className="inventory-status-sub">Near expiry in 14d</div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
 
-      <div className="panel">
-        <div className="panel-head"><h3>Quick Navigation</h3></div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          {quickLinks.map((l) => (
-            <Link key={l.href} href={l.href} className="btn ghost small">{l.label}</Link>
-          ))}
-        </div>
+      <div className="inventory-footnote">
+        Sellable = on hand (QC passed, not expired) - reserved - damaged
       </div>
     </>
   );

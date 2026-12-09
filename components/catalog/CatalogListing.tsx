@@ -277,7 +277,7 @@ export default function CatalogListing({
 
   const filterValues: CatalogFilterValues = {
     q,
-    category: queryCategory,
+    category,
     collection: queryCollection,
     minPrice,
     maxPrice,
@@ -375,8 +375,8 @@ export default function CatalogListing({
             id="catalog-filter-drawer"
             className={`category-sidebar catalog-filters${filtersOpen ? ' is-open' : ''}`}
             aria-label="Product filters"
-            role="dialog"
-            aria-modal={filtersOpen}
+            role={filtersOpen ? 'dialog' : undefined}
+            aria-modal={filtersOpen ? true : undefined}
           >
             <div className="catalog-filters-head">
               <span>
@@ -407,7 +407,13 @@ export default function CatalogListing({
               values={filterValues}
               hasFilters={hasFilters}
               onSearch={(next) => updateParams({ q: next || null })}
-              onCategoryChange={(slug) => updateParams({ category: slug || null })}
+              onCategoryChange={(slug) => {
+                if (mode === 'category') {
+                  router.push(slug ? categoryHref(slug) : '/shop');
+                } else {
+                  updateParams({ category: slug || null });
+                }
+              }}
               onCollectionChange={(slug) => updateParams({ collection: slug || null })}
               onPriceApply={(min, max) => updateParams({ minPrice: min || null, maxPrice: max || null })}
               onVegChange={(value) => updateParams({ veg: value || null })}

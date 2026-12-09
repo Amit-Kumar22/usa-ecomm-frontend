@@ -442,12 +442,13 @@ export default function ProductForm({
   return (
     <div className="modal-backdrop" onClick={() => !saving && !publishing && onClose()}>
       <div
-        className="modal"
+        className="modal product-edit-modal"
         style={{ maxWidth: 880, width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
+          className="product-edit-header"
           style={{
             padding: '18px 24px',
             borderBottom: '1px solid var(--line)',
@@ -459,6 +460,9 @@ export default function ProductForm({
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            {mode !== 'create' && (
+              <span className="product-edit-breadcrumb">Catalog / Products /</span>
+            )}
             <h3 style={{ margin: 0 }}>
               {mode === 'create'
                 ? 'Add New Product'
@@ -469,6 +473,16 @@ export default function ProductForm({
             {product?.status && <ProductStatusBadge status={product.status} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            {!isReadOnly && tab !== 'variants' && tab !== 'images' && (
+              <button
+                type="submit"
+                form="product-crud-form"
+                className="btn primary small"
+                disabled={saving || loading}
+              >
+                {saving ? 'Saving...' : 'Save changes'}
+              </button>
+            )}
             {mode === 'view' && product && (
               <button type="button" className="btn ghost small" onClick={() => setMode('edit')}>
                 <Edit3 size={14} /> Edit
@@ -573,96 +587,182 @@ export default function ProductForm({
 
               <form id="product-crud-form" onSubmit={handleSave}>
                 {tab === 'basic' && (
-                  <div className="modal-grid">
-                    <label className="field">
-                      Product Name *
-                      <input
-                        value={form.name}
-                        disabled={isReadOnly}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setForm((prev) => ({
-                            ...prev,
-                            name: val,
-                            slug: !slugTouched && mode === 'create' ? slugify(val) : prev.slug,
-                          }));
-                        }}
-                        placeholder="e.g. Gaya Thekua"
-                        required
-                      />
-                    </label>
+                  <div className="product-edit-layout">
+                    <div className="product-edit-main">
+                      <section className="product-edit-card">
+                        <h4>Basic details</h4>
+                        <div className="modal-grid product-basic-grid">
+                          <label className="field">
+                            Name *
+                            <input
+                              value={form.name}
+                              disabled={isReadOnly}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => ({
+                                  ...prev,
+                                  name: val,
+                                  slug: !slugTouched && mode === 'create' ? slugify(val) : prev.slug,
+                                }));
+                              }}
+                              required
+                            />
+                          </label>
+                          <label className="field">
+                            URL slug
+                            <input
+                              value={form.slug}
+                              disabled={isReadOnly}
+                              onChange={(e) => {
+                                setSlugTouched(true);
+                                setForm({ ...form, slug: e.target.value });
+                              }}
+                            />
+                          </label>
+                          <label className="field">
+                            Brand
+                            <input
+                              value={form.brand}
+                              disabled={isReadOnly}
+                              onChange={(e) => setForm({ ...form, brand: e.target.value })}
+                            />
+                          </label>
+                          <label className="field">
+                            Category *
+                            <select
+                              value={form.categoryId}
+                              disabled={isReadOnly}
+                              onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
+                              required
+                            >
+                              <option value="">Select category...</option>
+                              {categories.map((c) => (
+                                <option key={c.publicId} value={c.publicId}>
+                                  {c.name} {c.active === false ? '(Inactive)' : ''}
+                                </option>
+                              ))}
+                            </select>
+                          </label>
+                          <label className="field" style={{ gridColumn: '1 / -1' }}>
+                            Short description
+                            <input
+                              value={form.shortDescription}
+                              disabled={isReadOnly}
+                              onChange={(e) => setForm({ ...form, shortDescription: e.target.value })}
+                              maxLength={500}
+                            />
+                          </label>
+                          <label className="field" style={{ gridColumn: '1 / -1' }}>
+                            Description
+                            <textarea
+                              rows={3}
+                              value={form.description}
+                              disabled={isReadOnly}
+                              onChange={(e) => setForm({ ...form, description: e.target.value })}
+                            />
+                          </label>
+                        </div>
+                      </section>
 
-                    <label className="field">
-                      Slug
-                      <input
-                        value={form.slug}
-                        disabled={isReadOnly}
-                        onChange={(e) => {
-                          setSlugTouched(true);
-                          setForm({ ...form, slug: e.target.value });
-                        }}
-                        placeholder="gaya-thekua"
-                      />
-                    </label>
+                      {product?.publicId && (
+                        <section className="product-edit-card product-edit-variants">
+                          <div className="panel-head">
+                            <h4>Variants</h4>
+                            <button type="button" className="btn ghost small" onClick={() => setTab('variants')}>
+                              + Add variant
+                            </button>
+                          </div>
+                          <div className="table-wrap">
+                            <table className="data-table">
+                              <thead>
+                                <tr>
+                                  <th>SKU</th>
+                                  <th>Size</th>
+                                  <th>Price (USD)</th>
+                                  <th>Weight g</th>
+                                  <th>Gross/H/L/H</th>
+                                  <th>Low stock at</th>
+                                  <th>Actions</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {(product.variants || []).map((variant) => (
+                                  <tr key={variant.publicId}>
+                                    <td>{variant.sku}</td>
+                                    <td>{variant.name}</td>
+                                    <td>${Number(variant.price?.amount ?? 0).toFixed(2)}</td>
+                                    <td>{variant.netWeightG}</td>
+                                    <td>{variant.shippingWeightG || '—'}</td>
+                                    <td>{variant.maxQtyPerOrder ?? '—'}</td>
+                                    <td><button type="button" className="icon-btn" onClick={() => setTab('variants')}>Manage</button></td>
+                                  </tr>
+                                ))}
+                                {(product.variants || []).length === 0 && (
+                                  <tr><td colSpan={7} className="muted" style={{ textAlign: 'center' }}>No variants added yet.</td></tr>
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                        </section>
+                      )}
+                    </div>
 
-                    <label className="field">
-                      Brand
-                      <input
-                        value={form.brand}
-                        disabled={isReadOnly}
-                        onChange={(e) => setForm({ ...form, brand: e.target.value })}
-                        placeholder="e.g. Didi Kitchen"
-                      />
-                    </label>
-
-                    <label className="field">
-                      Category *
-                      <select
-                        value={form.categoryId}
-                        disabled={isReadOnly}
-                        onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-                        required
-                      >
-                        <option value="">Select category...</option>
-                        {categories.map((c) => (
-                          <option key={c.publicId} value={c.publicId}>
-                            {c.name} {c.active === false ? '(Inactive)' : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-
-                    <label className="field" style={{ gridColumn: '1 / -1' }}>
-                      Short Description
-                      <input
-                        value={form.shortDescription}
-                        disabled={isReadOnly}
-                        onChange={(e) => setForm({ ...form, shortDescription: e.target.value })}
-                        placeholder="Traditional crunchy Thekua"
-                        maxLength={500}
-                      />
-                    </label>
-
-                    <label className="field" style={{ gridColumn: '1 / -1' }}>
-                      Full Description
-                      <textarea
-                        rows={4}
-                        value={form.description}
-                        disabled={isReadOnly}
-                        onChange={(e) => setForm({ ...form, description: e.target.value })}
-                        placeholder="Detailed description of the product..."
-                      />
-                    </label>
-
-                    <label className="field" style={{ gridColumn: '1 / -1' }}>
-                      Product Tags (comma-separated)
-                      <input
-                        value={form.tagsText}
-                        disabled={isReadOnly}
-                        onChange={(e) => setForm({ ...form, tagsText: e.target.value })}
-                        placeholder="thekua, chhath, traditional"
-                      />
-                    </label>
+                    <aside className="product-edit-side">
+                      {product?.publicId && (
+                        <section className="product-edit-card">
+                          <h4>Photos</h4>
+                          <div className="product-photo-grid">
+                            {(product.images || []).slice(0, 3).map((image) => (
+                              <button
+                                key={image.publicId}
+                                type="button"
+                                className="product-photo-thumb"
+                                onClick={() => setTab('images')}
+                                title="Manage photos"
+                              >
+                                <img src={image.url} alt={image.altText || product.name} />
+                              </button>
+                            ))}
+                            {Array.from({ length: Math.max(0, 3 - (product.images?.length || 0)) }).map((_, index) => (
+                              <button
+                                key={`empty-${index}`}
+                                type="button"
+                                className="product-photo-thumb product-photo-empty"
+                                onClick={() => setTab('images')}
+                                title="Add photo"
+                              >
+                                +
+                              </button>
+                            ))}
+                          </div>
+                          <small className="muted">Drag images or click to upload JPG, PNG, WebP</small>
+                        </section>
+                      )}
+                      <section className="product-edit-card product-stock-card">
+                        <h4>Stock (read only)</h4>
+                        <div className="stock-read-row"><span>Shelf life</span><strong>{form.shelfLifeDays ? `${form.shelfLifeDays} days` : '—'}</strong></div>
+                        <div className="stock-read-row"><span>HS code</span><strong>{form.hsCode || '—'}</strong></div>
+                        <div className="stock-read-row"><span>Dietary type</span><strong>{form.veg ? 'Vegetarian' : 'Non-vegetarian'}</strong></div>
+                        <label className="field">
+                          Shelf life (days)
+                          <input
+                            type="number"
+                            min="1"
+                            value={form.shelfLifeDays}
+                            disabled={isReadOnly}
+                            onChange={(e) => setForm({ ...form, shelfLifeDays: e.target.value })}
+                          />
+                        </label>
+                        <label className="field">
+                          HS code
+                          <input
+                            value={form.hsCode}
+                            disabled={isReadOnly}
+                            onChange={(e) => setForm({ ...form, hsCode: e.target.value })}
+                          />
+                        </label>
+                      </section>
+                    </aside>
                   </div>
                 )}
 

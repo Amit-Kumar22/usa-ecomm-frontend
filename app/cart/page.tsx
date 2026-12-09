@@ -61,9 +61,7 @@ export default function CartPage() {
       <div className="cart-main">
         <header className="cart-page-head">
           <div>
-            <p className="eyebrow">YOUR BIHAR BASKET</p>
-            <h1>Your basket <span>{count} {count === 1 ? 'item' : 'items'}</span></h1>
-            <p className="cart-page-sub">A little taste of Bihar is almost yours.</p>
+            <h1>Your cart</h1>
           </div>
           <Link className="cart-continue-link" href="/shop">Continue shopping</Link>
         </header>
@@ -146,10 +144,9 @@ export default function CartPage() {
           </div>
           <span className="summary-item-count">{count} {count === 1 ? 'item' : 'items'}</span>
         </div>
-        <div className="summary-line"><span>Items</span><span>{count}</span></div>
-        <div className="summary-line"><span>Subtotal</span><span>{formatMoney(subtotal)}</span></div>
-        <div className="summary-line total"><span>Total</span><span>{formatMoney(subtotal)}</span></div>
-        <p className="cart-summary-note">Shipping and applicable taxes are calculated at checkout.</p>
+        <div className="summary-line"><span>Subtotal ({count} items)</span><b>{formatMoney(subtotal)}</b></div>
+        <div className="summary-line"><span>Shipping, duty and tax</span><span>At checkout</span></div>
+        <p className="cart-summary-note">Add more for free shipping</p>
 
         {hasPriceChanges && (
           <div style={{ marginTop: 12 }}>

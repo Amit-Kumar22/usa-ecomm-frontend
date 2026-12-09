@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
+import Link from 'next/link';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminBannerService } from '../../../services/admin/admin-banner.service';
@@ -153,9 +154,14 @@ function BannersInner() {
           <h1 className="page-title">Banner Management</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>Manage promotional banners, placements, links and schedules.</p>
         </div>
-        <button type="button" className="btn primary" onClick={() => openModal('create', null)}>
-          <Plus size={16} /> Add Banner
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/admin/products" className="btn ghost">
+            <ArrowLeft size={16} /> Back to Products
+          </Link>
+          <button type="button" className="btn primary" onClick={() => openModal('create', null)}>
+            <Plus size={16} /> Add Banner
+          </button>
+        </div>
       </div>
 
       <div className="kpi-grid">

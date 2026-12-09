@@ -1,18 +1,27 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, ImagePlus, Loader2, Trash2, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ImagePlus, Loader2, X } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { errorMessage, errorStatus, ISSUE_TYPE_LABELS } from '../../../lib/issues';
+import { errorMessage, errorStatus, ISSUE_TYPE_LABELS, issueReportingWindow } from '../../../lib/issues';
 import { orderIssueService } from '../../../services/order-issue.service';
 import type { CreateIssueRequest, Issue, IssueItemRequest, IssueType } from '../../../types/issue.types';
 import type { OrderItem } from '../../../types/order.types';
 
-const MAX_PHOTOS = 10;
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_DESCRIPTION = 2000;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const ISSUE_TYPES: IssueType[] = ['DAMAGED', 'WRONG_ITEM', 'MISSING_ITEM'];
+const ISSUE_TYPE_HELP: Record<IssueType, string> = {
+  DAMAGED: 'Broken or crushed item',
+  WRONG_ITEM: 'Not what I ordered',
+  MISSING_ITEM: 'Not in the box',
+};
+const ISSUE_TYPE_FORM_LABELS: Record<IssueType, string> = {
+  DAMAGED: 'Damaged',
+  WRONG_ITEM: 'Wrong item',
+  MISSING_ITEM: 'Missing item',
+};
 
 interface ProductOption {
   available: number;
@@ -38,6 +47,8 @@ interface ReportIssueModalProps {
   onClose: () => void;
   onCreated: (issue: Issue) => void;
   orderId: string;
+  presentation?: 'modal' | 'page';
+  reportIssuesUntil?: string | null;
 }
 
 function buildProductOptions(items: OrderItem[], issues: Issue[]): ProductOption[] {
@@ -77,7 +88,9 @@ function buildProductOptions(items: OrderItem[], issues: Issue[]): ProductOption
 }
 
 function photoTypeError(file: File): string | null {
-  if (!ACCEPTED_TYPES.includes(file.type.toLowerCase())) {
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  const acceptedExtensions = ['jpg', 'jpeg', 'png', 'webp'];
+  if (!ACCEPTED_TYPES.includes(file.type.toLowerCase()) && !acceptedExtensions.includes(extension || '')) {
     return `${file.name}: only JPEG, PNG, and WebP images are supported.`;
   }
   if (file.size > MAX_PHOTO_BYTES) {
@@ -95,6 +108,8 @@ export default function ReportIssueModal({
   onClose,
   onCreated,
   orderId,
+  presentation = 'modal',
+  reportIssuesUntil,
 }: ReportIssueModalProps) {
   const { accessToken, logout } = useAuth();
   const [type, setType] = useState<IssueType>('DAMAGED');
@@ -120,7 +135,9 @@ export default function ReportIssueModal({
     (total, option) => total + (quantities[option.variantId] || 0),
     0,
   );
-  const photoRequired = type === 'DAMAGED' || type === 'WRONG_ITEM';
+  const isPage = presentation === 'page';
+  const readyPhotos = photos.filter((photo) => photo.photoId).length;
+  const uploadingPhotos = photos.filter((photo) => photo.status === 'uploading').length;
 
   useEffect(() => {
     return () => {
@@ -158,12 +175,8 @@ export default function ReportIssueModal({
     if (!fileList) return;
     setError('');
     const incoming = Array.from(fileList);
-    const remaining = MAX_PHOTOS - photos.length;
-    if (incoming.length > remaining) {
-      setError(`You can attach up to ${MAX_PHOTOS} photos.`);
-    }
     const next: SelectedPhoto[] = [];
-    for (const file of incoming.slice(0, Math.max(0, remaining))) {
+    for (const file of incoming) {
       const typeError = photoTypeError(file);
       if (typeError) {
         setError(typeError);
@@ -221,6 +234,12 @@ export default function ReportIssueModal({
     if (submittingRef.current) return;
     setError('');
 
+    const deadline = issueReportingWindow(reportIssuesUntil);
+    if (!deadline.canReport) {
+      setError(deadline.label);
+      return;
+    }
+
     const trimmedDescription = description.trim();
     if (!trimmedDescription) {
       setError('Please describe what went wrong with this order.');
@@ -241,11 +260,6 @@ export default function ReportIssueModal({
       setError('Select at least one product and quantity affected by the issue.');
       return;
     }
-    if (photoRequired && photos.length === 0) {
-      setError(`At least one photo is required for ${ISSUE_TYPE_LABELS[type].toLowerCase()} reports.`);
-      return;
-    }
-
     submittingRef.current = true;
     setSubmitting(true);
     try {
@@ -255,6 +269,10 @@ export default function ReportIssueModal({
         .filter((id): id is string => Boolean(id))));
       if (photoIds.length !== uploaded.length) {
         throw new Error('Some photos were not uploaded. Please retry the missing uploads.');
+      }
+      const currentDeadline = issueReportingWindow(reportIssuesUntil);
+      if (!currentDeadline.canReport) {
+        throw new Error(currentDeadline.label);
       }
 
       const payload: CreateIssueRequest = {
@@ -279,33 +297,36 @@ export default function ReportIssueModal({
 
   return (
     <div
-      className="modal-backdrop"
+      className={isPage ? 'order-issue-report-form' : 'modal-backdrop'}
       role="presentation"
       onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !submitting) onClose();
+        if (!isPage && event.target === event.currentTarget && !submitting) onClose();
       }}
     >
       <section
-        className="modal order-issue-modal"
-        role="dialog"
-        aria-modal="true"
+        className={isPage ? 'order-issue-page-form' : 'modal order-issue-modal'}
+        role={isPage ? undefined : 'dialog'}
+        aria-modal={isPage ? undefined : 'true'}
         aria-labelledby="report-issue-title"
       >
-        <button
-          className="orders-modal-close"
-          type="button"
-          aria-label="Close report issue dialog"
-          onClick={onClose}
-          disabled={submitting}
-        >
-          <X size={18} />
-        </button>
-
-        <p className="orders-eyebrow">Order support</p>
-        <h2 id="report-issue-title">Report an issue</h2>
-        <p className="muted order-issue-modal-intro">
-          Tell us which products were affected and attach clear photos where relevant. Reports are reviewed by our support team.
-        </p>
+        {!isPage && (
+          <>
+            <button
+              className="orders-modal-close"
+              type="button"
+              aria-label="Close report issue dialog"
+              onClick={onClose}
+              disabled={submitting}
+            >
+              <X size={18} />
+            </button>
+            <p className="orders-eyebrow">Order support</p>
+            <h2 id="report-issue-title">Report an issue</h2>
+            <p className="muted order-issue-modal-intro">
+              Tell us which products were affected and attach clear photos where relevant. Reports are reviewed by our support team.
+            </p>
+          </>
+        )}
 
         <form onSubmit={submit}>
           <div className="order-issue-form-grid">
@@ -322,7 +343,10 @@ export default function ReportIssueModal({
                       onChange={() => setType(option)}
                       disabled={submitting}
                     />
-                    <span>{ISSUE_TYPE_LABELS[option]}</span>
+                    <span>
+                      <strong>{isPage ? ISSUE_TYPE_FORM_LABELS[option] : ISSUE_TYPE_LABELS[option]}</strong>
+                      {isPage && <small>{ISSUE_TYPE_HELP[option]}</small>}
+                    </span>
                   </label>
                 ))}
               </div>
@@ -330,12 +354,12 @@ export default function ReportIssueModal({
 
             <div className="order-issue-fieldset">
               <div className="order-issue-label-row">
-                <span className="order-issue-label">Affected products</span>
-                <span className="order-issue-muted">{selectedUnits} unit{selectedUnits === 1 ? '' : 's'} selected</span>
+                <span className="order-issue-label">{isPage ? 'Which items?' : 'Affected products'}</span>
+                {!isPage && <span className="order-issue-muted">{selectedUnits} unit{selectedUnits === 1 ? '' : 's'} selected</span>}
               </div>
               {existingUnits > 0 && (
                 <p className="order-issue-muted order-issue-units-note">
-                  Units already included in active reports are excluded from the available quantity.
+                  Units in reports that have not been rejected are excluded from the available quantity.
                 </p>
               )}
               {reportableOptions.length ? (
@@ -344,23 +368,36 @@ export default function ReportIssueModal({
                     const selected = quantities[option.variantId] || 0;
                     return (
                       <div className="order-issue-product" key={option.variantId}>
+                        <input
+                          className="order-issue-product-check"
+                          type="checkbox"
+                          checked={selected > 0}
+                          onChange={(event) => setQuantity(option.variantId, event.target.checked ? 1 : 0, option.available)}
+                          disabled={submitting}
+                          aria-label={`Select ${option.productName} as an affected product`}
+                        />
+                        <span className="order-issue-product-thumb" aria-hidden="true" />
                         <div className="order-issue-product-copy">
                           <strong>{option.productName}</strong>
                           <span>{[option.variantName, option.sku].filter(Boolean).join(' · ') || 'Variant details unavailable'}</span>
-                          <small>{option.available} of {option.purchased} unit{option.purchased === 1 ? '' : 's'} available</small>
+                          <small>
+                            {isPage
+                              ? `${option.available} available`
+                              : `${option.available} of ${option.purchased} unit${option.purchased === 1 ? '' : 's'} available`}
+                          </small>
                         </div>
                         <label className="order-issue-quantity">
-                          <span>Quantity</span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={option.available}
-                            step={1}
-                            value={selected}
+                          <span>{isPage ? 'Qty' : 'Quantity'}</span>
+                          <select
+                            value={selected || 1}
                             onChange={(event) => setQuantity(option.variantId, Number(event.target.value), option.available)}
                             disabled={submitting}
                             aria-label={`Quantity of ${option.productName}`}
-                          />
+                          >
+                            {Array.from({ length: option.available }, (_, index) => index + 1).map((quantity) => (
+                              <option key={quantity} value={quantity}>{quantity}</option>
+                            ))}
+                          </select>
                         </label>
                       </div>
                     );
@@ -379,27 +416,31 @@ export default function ReportIssueModal({
             </div>
 
             <div className="order-issue-fieldset">
-              <label className="order-issue-label" htmlFor="issue-description">Describe the issue</label>
+              <label className="order-issue-label" htmlFor="issue-description">{isPage ? 'Tell us more' : 'Describe the issue'}</label>
               <textarea
                 id="issue-description"
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={MAX_DESCRIPTION}
-                rows={5}
+                rows={isPage ? 4 : 5}
                 placeholder="Include what you received, how it was damaged, or what is missing."
                 disabled={submitting}
                 required
               />
-              <div className="order-issue-meta">
-                <span>{photoRequired ? 'Photos are required for this report type.' : 'Photos are optional for this report type.'}</span>
+              <div className={`order-issue-meta ${isPage ? 'is-page-hidden' : ''}`}>
+                <span>Share any details that will help us investigate.</span>
                 <span>{description.length}/{MAX_DESCRIPTION}</span>
               </div>
             </div>
 
             <div className="order-issue-fieldset">
               <div className="order-issue-label-row">
-                <span className="order-issue-label">Photos</span>
-                <span className="order-issue-muted">{photos.length}/{MAX_PHOTOS}</span>
+                <span className="order-issue-label">{isPage ? 'Photos (JPEG, PNG or WebP)' : 'Photos'}</span>
+                <span className="order-issue-muted">
+                  {uploadingPhotos > 0
+                    ? `Uploading ${readyPhotos + uploadingPhotos} of ${photos.length}…`
+                    : photos.length > 0 ? `${readyPhotos} of ${photos.length} uploaded` : isPage ? 'Up to 5 MB each' : ' '}
+                </span>
               </div>
               <div className="order-issue-photo-upload">
                 <input
@@ -408,16 +449,18 @@ export default function ReportIssueModal({
                   accept="image/jpeg,image/png,image/webp"
                   multiple
                   onChange={(event) => addFiles(event.target.files)}
-                  disabled={submitting || photos.length >= MAX_PHOTOS}
+                  disabled={submitting}
                   id="issue-photos"
                 />
-                <label htmlFor="issue-photos" className={`order-issue-photo-add ${submitting || photos.length >= MAX_PHOTOS ? 'is-disabled' : ''}`}>
-                  <ImagePlus size={19} />
-                  <span>Add photos</span>
-                  <small>JPEG, PNG or WebP · up to 5 MB each</small>
-                </label>
+                {!isPage && (
+                  <label htmlFor="issue-photos" className={`order-issue-photo-add ${submitting ? 'is-disabled' : ''}`}>
+                    <ImagePlus size={19} />
+                    <span>Add photos</span>
+                    <small>JPEG, PNG or WebP · up to 5 MB each</small>
+                  </label>
+                )}
               </div>
-              {photos.length > 0 && (
+              {(photos.length > 0 || isPage) && (
                 <div className="order-issue-photo-previews">
                   {photos.map((photo, index) => (
                     <div className={`order-issue-photo-preview ${photo.status}`} key={`${photo.file.name}-${index}`}>
@@ -435,11 +478,17 @@ export default function ReportIssueModal({
                         aria-label={`Remove photo ${index + 1}`}
                         disabled={submitting}
                       >
-                        <Trash2 size={14} />
+                        <X size={14} />
                       </button>
                       {photo.status === 'error' && <span className="order-issue-photo-error">{photo.error}</span>}
                     </div>
                   ))}
+                  {isPage && (
+                    <label htmlFor="issue-photos" className={`order-issue-photo-add ${submitting ? 'is-disabled' : ''}`}>
+                      <ImagePlus size={17} />
+                      <span>Add photo</span>
+                    </label>
+                  )}
                 </div>
               )}
             </div>
@@ -447,14 +496,16 @@ export default function ReportIssueModal({
 
           {error && <div className="auth-error order-issue-form-error" role="alert">{error}</div>}
 
-          <div className="modal-actions order-issue-modal-actions">
-            <button className="btn outline" type="button" onClick={onClose} disabled={submitting}>
-              Cancel
-            </button>
+          <div className={`modal-actions order-issue-modal-actions ${isPage ? 'order-issue-page-actions' : ''}`}>
+            {!isPage && (
+              <button className="btn outline" type="button" onClick={onClose} disabled={submitting}>
+                Cancel
+              </button>
+            )}
             <button
               className="btn primary"
               type="submit"
-              disabled={submitting || reportableOptions.length === 0 || !description.trim()}
+              disabled={submitting || reportableOptions.length === 0 || !description.trim() || selectedUnits === 0}
             >
               {submitting ? <><Loader2 size={15} className="orders-spinning" /> Submitting…</> : 'Submit report'}
             </button>

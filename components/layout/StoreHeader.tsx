@@ -2,11 +2,15 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { ChevronDown, Heart, MapPin, Menu, Search, ShoppingBag, X } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
+import { ChevronDown, Heart, MapPin, Search, ShoppingBag } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { AuthNavbarLink } from '../auth/AuthNavbarLink';
+import NotificationBell from '../notifications/NotificationBell';
+import { publicCategoryService } from '../../services/public/public-category.service';
+import { categoryHref, flattenCategories } from '../../lib/catalog';
+import type { CategoryNode } from '../../types/category.types';
 
 interface StoreHeaderProps {
   showSubNav?: boolean;
@@ -24,13 +28,31 @@ export default function StoreHeader({
   const { count: cartCount } = useCart();
   const { requireAuth } = useAuth();
   const router = useRouter();
-  const [menu, setMenu] = useState(false);
+  const pathname = usePathname();
   const [query, setQuery] = useState(initialQuery);
+  const [categories, setCategories] = useState<CategoryNode[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setQuery(initialQuery);
   }, [initialQuery]);
+
+  useEffect(() => {
+    if (!showSubNav) return;
+    let active = true;
+    publicCategoryService.tree().then((tree) => {
+      if (active) setCategories(Array.isArray(tree) ? tree : []);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [showSubNav]);
+
+  const categoryLink = (name: string) => {
+    const match = flattenCategories(categories).find((category) =>
+      category.name.trim().toLowerCase() === name.toLowerCase()
+      || category.slug.trim().toLowerCase() === name.toLowerCase(),
+    );
+    return match ? categoryHref(match.slug) : `/shop?category=${encodeURIComponent(name.toLowerCase())}`;
+  };
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -56,29 +78,29 @@ export default function StoreHeader({
   };
 
   return (
-    <header className="site-header">
+    <header className={`site-header${pathname === '/account/notifications' ? ' notifications-route' : ''}`}>
       <div className="announcement-bar">
-        <div className="wrap">Authentic Bihari favorites, thoughtfully delivered across the USA</div>
+        <div className="announcement-inner">Handmade in Bihar, shipped to your door in the USA · Free shipping available</div>
       </div>
       <div className="topbar wrap">
-        {showSubNav && (
-          <button
-            type="button"
-            className="mobile-menu"
-            onClick={() => setMenu((m) => !m)}
-            aria-label="Open menu"
-          >
-            {menu ? <X /> : <Menu />}
-          </button>
-        )}
-
         <Link href="/" className="brand" aria-label="Bihar Basket Home">
           <span className="brand-mark">BB</span>
-          <div>
-            <strong>BIHAR</strong>
-            <small>BASKET</small>
-          </div>
+          <strong>Bihari Bazaar</strong>
         </Link>
+
+        {showSubNav && (
+          <nav className="nav" aria-label="Main navigation">
+            <div className="nav-inner">
+              <div className="nav-links">
+                <Link href="/shop">Shop all</Link>
+                <Link href={categoryLink('Snacks')}>Snacks</Link>
+                <Link href={categoryLink('Sweets')}>Sweets</Link>
+                <Link href={categoryLink('Pickles')}>Pickles</Link>
+                <Link href="/#story">Our story</Link>
+              </div>
+            </div>
+          </nav>
+        )}
 
         {showLocation && (
           <button type="button" className="location">
@@ -97,7 +119,7 @@ export default function StoreHeader({
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search authentic Bihari foods..."
+            placeholder="Search litti, thekua, khaja..."
             aria-label="Search authentic Bihari foods"
           />
           <kbd>⌘ K</kbd>
@@ -112,6 +134,7 @@ export default function StoreHeader({
             <Heart size={20} />
             <span>Wishlist</span>
           </button>
+          <NotificationBell />
           <AuthNavbarLink />
           <Link className="bag" href="/cart" aria-label="Shopping cart">
             <ShoppingBag size={21} />
@@ -121,28 +144,6 @@ export default function StoreHeader({
         </div>
       </div>
 
-      {showSubNav && (
-        <nav className={`nav ${menu ? 'show' : ''}`}>
-          <div className="wrap nav-inner">
-            <div className="nav-links">
-              <Link href="/">Home</Link>
-              <div className="nav-dropdown">
-                <Link href="/categories" aria-haspopup="true">Categories</Link>
-                <div className="nav-dropdown-menu">
-                  <Link href="/categories">Shop all categories</Link>
-                  <Link href="/shop">All products</Link>
-                  <Link href="/shop?sort=popular">Best sellers</Link>
-                </div>
-              </div>
-              <Link href="/shop">Shop all</Link>
-              <Link href="/shop?sort=popular">Best Sellers</Link>
-              <Link href="/#story">Our story</Link>
-              <a href="mailto:hello@biharbasket.com">Contact</a>
-            </div>
-            <span className="promo">A little taste of home, wherever you are</span>
-          </div>
-        </nav>
-      )}
     </header>
   );
 }

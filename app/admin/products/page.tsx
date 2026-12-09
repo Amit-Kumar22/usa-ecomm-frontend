@@ -2,10 +2,13 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Loader2, Plus, Upload } from 'lucide-react';
+import Link from 'next/link';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminProductService } from '../../../services/admin/admin-product.service';
 import { adminCategoryService } from '../../../services/admin/admin-category.service';
+import { adminCollectionService } from '../../../services/admin/admin-collection.service';
+import { adminBannerService } from '../../../services/admin/admin-banner.service';
 import type { AdminCategory } from '../../../types/category.types';
 import type { AdminProductSummary, ProductStatus } from '../../../types/product.types';
 import type { CsvImportReport } from '../../../types/product-csv.types';
@@ -25,6 +28,11 @@ function ProductsInner() {
   const { accessToken } = useAuth();
   const [rows, setRows] = useState<AdminProductSummary[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [catalogCounts, setCatalogCounts] = useState({
+    categories: 0,
+    collections: 0,
+    banners: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -39,14 +47,6 @@ function ProductsInner() {
   const [size, setSize] = useState(10);
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
-
-  // KPI counts
-  const [kpiCounts, setKpiCounts] = useState({
-    total: 0,
-    active: 0,
-    draft: 0,
-    archived: 0,
-  });
 
   // Modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -84,30 +84,24 @@ function ProductsInner() {
     if (!accessToken) return;
     adminCategoryService
       .list(accessToken)
-      .then((list) => setCategories(Array.isArray(list) ? list : []))
+      .then((list) => {
+        const categoryList = Array.isArray(list) ? list : [];
+        setCategories(categoryList);
+        setCatalogCounts((current) => ({ ...current, categories: categoryList.length }));
+      })
       .catch(() => {
         /* ignore category fetch error here; product table still works */
       });
-  }, [accessToken]);
-
-  const loadKpis = useCallback(async () => {
-    if (!accessToken) return;
-    try {
-      const [allRes, activeRes, draftRes, archivedRes] = await Promise.all([
-        adminProductService.list({ page: 0, size: 1 }, accessToken),
-        adminProductService.list({ status: 'ACTIVE', page: 0, size: 1 }, accessToken),
-        adminProductService.list({ status: 'DRAFT', page: 0, size: 1 }, accessToken),
-        adminProductService.list({ status: 'ARCHIVED', page: 0, size: 1 }, accessToken),
-      ]);
-      setKpiCounts({
-        total: allRes?.totalElements ?? 0,
-        active: activeRes?.totalElements ?? 0,
-        draft: draftRes?.totalElements ?? 0,
-        archived: archivedRes?.totalElements ?? 0,
-      });
-    } catch {
-      /* ignore */
-    }
+    Promise.all([
+      adminCollectionService.list(accessToken).catch(() => []),
+      adminBannerService.list(accessToken).catch(() => []),
+    ]).then(([collections, banners]) => {
+      setCatalogCounts((current) => ({
+        ...current,
+        collections: Array.isArray(collections) ? collections.length : 0,
+        banners: Array.isArray(banners) ? banners.length : 0,
+      }));
+    });
   }, [accessToken]);
 
   const loadProducts = useCallback(async () => {
@@ -140,13 +134,8 @@ function ProductsInner() {
     loadProducts();
   }, [loadProducts]);
 
-  useEffect(() => {
-    loadKpis();
-  }, [loadKpis]);
-
   const refreshAll = () => {
     loadProducts();
-    loadKpis();
   };
 
   const openModal = (
@@ -231,13 +220,8 @@ function ProductsInner() {
 
   return (
     <>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
-        <div>
-          <h1 className="page-title">Product Management</h1>
-          <p className="page-sub" style={{ marginBottom: 0 }}>
-            Manage catalog products, pack-size variants, images, nutrition facts, and publishing.
-          </p>
-        </div>
+      <div className="catalog-page-head">
+        <h1 className="page-title">Products</h1>
         <div className="panel-actions csv-page-actions">
           <button
             type="button"
@@ -254,37 +238,29 @@ function ProductsInner() {
             disabled={exporting}
           >
             {exporting ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
-            {exporting ? 'Exporting...' : 'Export CSV'}
+            {exporting ? 'Exporting...' : 'Export'}
           </button>
           <button
             type="button"
             className="btn primary"
             onClick={() => openModal('create', null, 'basic')}
           >
-            <Plus size={16} /> Add Product
+            <Plus size={16} /> New product
           </button>
         </div>
       </div>
 
-      {/* KPI Summary Cards */}
-      <div className="kpi-grid">
-        <div className="kpi-card">
-          <div className="kpi-label">Total Products</div>
-          <div className="kpi-value">{kpiCounts.total}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Active Products</div>
-          <div className="kpi-value green">{kpiCounts.active}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Draft Products</div>
-          <div className="kpi-value saffron">{kpiCounts.draft}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Archived Products</div>
-          <div className="kpi-value" style={{ color: 'var(--muted)' }}>{kpiCounts.archived}</div>
-        </div>
-      </div>
+      <nav className="catalog-tabs" aria-label="Catalog sections">
+        <Link href="/admin/categories" className="catalog-tab">
+          Categories <span>({catalogCounts.categories})</span>
+        </Link>
+        <Link href="/admin/collections" className="catalog-tab">
+          Collections <span>({catalogCounts.collections})</span>
+        </Link>
+        <Link href="/admin/banners" className="catalog-tab">
+          Home banners <span>({catalogCounts.banners})</span>
+        </Link>
+      </nav>
 
       {error && (
         <div className="auth-error" style={{ marginBottom: 16 }}>
@@ -298,9 +274,8 @@ function ProductsInner() {
         </div>
       )}
 
-      <div className="panel">
-        <div className="panel-head">
-          <h3>Catalog Products ({totalElements})</h3>
+      <div className="panel catalog-products-panel">
+        <div className="panel-head catalog-products-filters">
           <ProductFilters
             query={query}
             onQueryChange={setQuery}

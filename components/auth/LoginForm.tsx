@@ -44,8 +44,8 @@ export default function LoginForm({ onSuccess }: { onSuccess?: (session?: AuthSe
         </div>
       </label>
       {error && <div className="auth-error">{error}</div>}
-      <button className="btn primary" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</button>
       <a className="auth-link" href="/forgot-password">Forgot password?</a>
+      <button className="btn primary" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</button>
     </form>
   );
 }

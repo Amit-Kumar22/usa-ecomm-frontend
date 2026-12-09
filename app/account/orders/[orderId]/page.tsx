@@ -2,7 +2,7 @@
 
 import React, { type FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -17,8 +17,10 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
 import OrderIssuesSection from '../../../../components/orders/issues/OrderIssuesSection';
+import { issueReportingWindow } from '../../../../lib/issues';
 import { formatOrderDate, formatOrderMoney, humanizeOrderStatus, orderStatusTone, paymentStatusTone, safeTrackingUrl } from '../../../../lib/orders';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../../services/order.service';
+import { publicProductService } from '../../../../services/public/public-product.service';
 import type { Money } from '../../../../types/category.types';
 import type { OrderDetailsResponse, OrderItem, OrderPricingBreakdown, OrderShipment } from '../../../../types/order.types';
 
@@ -73,25 +75,37 @@ function PricingBreakdown({
   );
 }
 
-function OrderItemCard({ item }: { item: OrderItem }) {
+function OrderItemCard({ item, imageUrl }: { item: OrderItem; imageUrl?: string }) {
   return (
     <article className="orders-item">
-      <div className="orders-item-title">
-        <div>
-          <h3>{item.productName || 'Product name unavailable'}</h3>
-          {item.variantName && <span>{item.variantName}</span>}
-        </div>
-        <strong>{formatOrderMoney(item.netAmount)}</strong>
+      <div className="orders-item-image">
+        <Package size={24} aria-hidden="true" />
+        {imageUrl && (
+          <img
+            src={imageUrl}
+            alt={item.productName || 'Product'}
+            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+          />
+        )}
       </div>
-      <div className="orders-item-facts">
-        <span><small>SKU</small>{item.sku || '—'}</span>
-        <span><small>Quantity</small>{item.quantity ?? '—'}</span>
-        <span><small>Unit price</small>{formatOrderMoney(item.unitPrice)}</span>
-        <span><small>Regular unit price</small>{formatOrderMoney(item.regularUnitPrice)}</span>
-        <span><small>Coupon discount</small>{formatOrderMoney(item.couponDiscount)}</span>
-        <span><small>Import duty</small>{formatOrderMoney(item.importDuty)}</span>
-        <span><small>Duty rate</small>{item.dutyRatePercent == null ? '—' : `${item.dutyRatePercent}%`}</span>
-        <span><small>HS code</small>{item.hsCode || '—'}</span>
+      <div className="orders-item-content">
+        <div className="orders-item-title">
+          <div>
+            <h3>{item.productName || 'Product name unavailable'}</h3>
+            {item.variantName && <span>{item.variantName}</span>}
+          </div>
+          <strong>{formatOrderMoney(item.netAmount)}</strong>
+        </div>
+        <div className="orders-item-facts">
+          <span><small>SKU</small>{item.sku || '—'}</span>
+          <span><small>Quantity</small>{item.quantity ?? '—'}</span>
+          <span><small>Unit price</small>{formatOrderMoney(item.unitPrice)}</span>
+          <span><small>Regular unit price</small>{formatOrderMoney(item.regularUnitPrice)}</span>
+          <span><small>Coupon discount</small>{formatOrderMoney(item.couponDiscount)}</span>
+          <span><small>Import duty</small>{formatOrderMoney(item.importDuty)}</span>
+          <span><small>Duty rate</small>{item.dutyRatePercent == null ? '—' : `${item.dutyRatePercent}%`}</span>
+          <span><small>HS code</small>{item.hsCode || '—'}</span>
+        </div>
       </div>
     </article>
   );
@@ -99,7 +113,13 @@ function OrderItemCard({ item }: { item: OrderItem }) {
 
 function ShipmentCard({ shipment }: { shipment: OrderShipment }) {
   const trackingUrl = safeTrackingUrl(shipment.trackingUrl);
-  const events = shipment.events ?? [];
+  const events = [...(shipment.events ?? [])].sort((left, right) => {
+    const leftTime = Date.parse(left.occurredAt || '');
+    const rightTime = Date.parse(right.occurredAt || '');
+    if (Number.isNaN(leftTime)) return Number.isNaN(rightTime) ? 0 : 1;
+    if (Number.isNaN(rightTime)) return -1;
+    return leftTime - rightTime;
+  });
 
   return (
     <article className="orders-shipment">
@@ -155,7 +175,9 @@ function Fact({ label, value }: { label: string; value?: string | number | null 
 
 export default function OrderDetailsPage() {
   const params = useParams<{ orderId: string }>();
+  const searchParams = useSearchParams();
   const orderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
+  const issueSubmitted = searchParams.get('issueSubmitted') === 'true';
   const { accessToken, logout } = useAuth();
   const [detail, setDetail] = useState<OrderDetailsResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -169,6 +191,7 @@ export default function OrderDetailsPage() {
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   const [invoiceMessage, setInvoiceMessage] = useState('');
   const [invoiceError, setInvoiceError] = useState('');
+  const [productImages, setProductImages] = useState<Record<string, string>>({});
   const detailRequestId = useRef(0);
   const detailRequestInFlight = useRef(false);
   const cancellationInFlight = useRef(false);
@@ -225,7 +248,34 @@ export default function OrderDetailsPage() {
   }, [loadDetails]);
 
   const order = detail?.order;
-  const items = order?.items ?? [];
+  const items = useMemo(() => order?.items ?? [], [order?.items]);
+
+  useEffect(() => {
+    const productIds = Array.from(new Set(items.map((item) => item.productId).filter((id): id is string => Boolean(id))));
+    if (!detail || productIds.length === 0) {
+      setProductImages({});
+      return;
+    }
+
+    let active = true;
+    publicProductService.list({ page: 0, size: 100 }).then(({ content }) => {
+      if (!active) return;
+      const images: Record<string, string> = {};
+      content.forEach((product) => {
+        if (productIds.includes(product.publicId) && product.imageUrl) {
+          images[product.publicId] = product.imageUrl;
+        }
+      });
+      setProductImages(images);
+    }).catch((imageError: unknown) => {
+      if (!active) return;
+      console.error('Unable to load product images for this order.', imageError);
+      setProductImages({});
+    });
+
+    return () => { active = false; };
+  }, [detail, items]);
+
   const timeline = useMemo(
     () => [...(detail?.timeline ?? [])].sort((left, right) => {
       const leftTime = left.at ? new Date(left.at).getTime() : 0;
@@ -235,6 +285,23 @@ export default function OrderDetailsPage() {
     [detail?.timeline],
   );
   const itemCount = items.reduce((total, item) => total + (item.quantity ?? 0), 0);
+  const progressStages = [
+    { label: 'Paid', statuses: ['PAID'] },
+    { label: 'Packed', statuses: ['PACKED', 'PROCESSING'] },
+    { label: 'Shipped', statuses: ['SHIPPED', 'IN_TRANSIT'] },
+    { label: 'In customs', statuses: ['CUSTOMS_CLEARANCE'] },
+    { label: 'Out for delivery', statuses: ['OUT_FOR_DELIVERY'] },
+    { label: 'Delivered', statuses: ['DELIVERED'] },
+  ];
+  const currentStatus = (order?.status || '').toUpperCase();
+  const activeStage = progressStages.findIndex((stage) => stage.statuses.includes(currentStatus));
+  const trackingShipment = detail?.shipments?.find((shipment) => shipment.trackingNumber || shipment.trackingUrl);
+  const paymentStatus = (order?.paymentStatus || '').toUpperCase();
+  const invoiceUnavailableMessage = detail?.invoiceAvailable === false
+    ? ['UNPAID', 'PENDING', 'PENDING_PAYMENT', 'PAYMENT_PENDING_REVIEW'].includes(paymentStatus)
+      ? 'Your invoice will be available once payment is complete.'
+      : 'An invoice is not available for this order.'
+    : '';
 
   async function submitCancellation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -298,19 +365,30 @@ export default function OrderDetailsPage() {
       const safeOrderNumber = orderNumber.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '-');
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `Invoice-${safeOrderNumber}.pdf`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setInvoiceMessage('Invoice downloaded.');
+      try {
+        anchor.href = url;
+        anchor.download = `Invoice-${safeOrderNumber}.pdf`;
+        document.body.appendChild(anchor);
+        anchor.click();
+        setInvoiceMessage('Invoice downloaded.');
+      } finally {
+        anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
     } catch (requestError) {
-      if (errorStatus(requestError) === 401) {
+      const status = errorStatus(requestError);
+      const message = errorMessage(requestError);
+      if (status === 401) {
         logout();
         return;
       }
-      setInvoiceError(errorMessage(requestError));
+      if (status === 404 && message === 'Requested resource was not found (404)') {
+        setInvoiceError('The invoice for this order could not be found.');
+      } else if (status === 422 && message === 'Request failed (422)') {
+        setInvoiceError('The invoice is not available for download yet. Please try again later.');
+      } else {
+        setInvoiceError(message);
+      }
     } finally {
       invoiceInFlight.current = false;
       setInvoiceLoading(false);
@@ -324,7 +402,7 @@ export default function OrderDetailsPage() {
   if (!detail || !order) {
     return (
       <section className="account-card orders-detail-error">
-        <Link className="orders-back-link" href="/account/orders"><ArrowLeft size={16} /> Back to orders</Link>
+        <Link className="orders-back-link" href="/account/orders"><ArrowLeft size={16} /> My orders</Link>
         <h1>Order details unavailable</h1>
         <p role="alert">{error || 'The order details could not be loaded.'}</p>
         <button className="btn primary" type="button" onClick={() => void loadDetails()} disabled={refreshing}>
@@ -336,6 +414,8 @@ export default function OrderDetailsPage() {
 
   const address = order.shippingAddress;
   const parcel = order.parcel;
+  const reportingWindow = issueReportingWindow(detail.reportIssuesUntil);
+  const issueReportHref = `/account/orders/${encodeURIComponent(orderId)}/issues/new`;
 
   return (
     <div className="orders-detail-page">
@@ -343,17 +423,35 @@ export default function OrderDetailsPage() {
       <section className="account-card orders-detail-hero">
         <div className="orders-detail-heading">
           <div>
-            <p className="orders-eyebrow">Order details</p>
-            <h1>{order.orderNumber || 'Order'}</h1>
-            <p className="muted"><CalendarDays size={15} /> Placed {formatOrderDate(order.createdAt)}</p>
+            <p className="orders-eyebrow">My orders</p>
+            <h1>Order {order.orderNumber || ''}</h1>
+            <p className="muted">
+              <CalendarDays size={15} />
+              Placed {formatOrderDate(order.createdAt)}
+              <span className="orders-detail-inline-status"> · Order: {humanizeOrderStatus(order.status)}</span>
+              <span> · Payment: {humanizeOrderStatus(order.paymentStatus)}</span>
+              {order.deliveryEstimate?.label && <span> · {order.deliveryEstimate.label}</span>}
+            </p>
+            <p className="orders-detail-secondary">
+              Service level: {order.serviceLevel ? humanizeOrderStatus(order.serviceLevel) : '—'}
+              <span aria-hidden="true"> · </span>
+              Incoterm: {order.incoterm || '—'}
+            </p>
           </div>
           <div className="orders-detail-actions">
-            <button className="btn outline" type="button" onClick={() => void loadDetails()} disabled={refreshing}>
-              <RefreshCw size={15} className={refreshing ? 'orders-spinning' : ''} /> Refresh
+            <button className="btn outline orders-detail-refresh" type="button" onClick={() => void loadDetails()} disabled={refreshing} aria-label="Refresh order">
+              <RefreshCw size={15} className={refreshing ? 'orders-spinning' : ''} />
             </button>
             {detail.invoiceAvailable === true && (
-              <button className="btn outline" type="button" onClick={() => void downloadInvoice()} disabled={invoiceLoading}>
-                <FileDown size={16} /> {invoiceLoading ? 'Downloading…' : 'Download invoice'}
+              <button className="btn outline" type="button" onClick={() => void downloadInvoice()} disabled={invoiceLoading} aria-label="Download Invoice PDF">
+                <FileDown size={16} /> {invoiceLoading ? 'Downloading…' : 'Invoice (PDF)'}
+              </button>
+            )}
+            {reportingWindow.canReport ? (
+              <Link className="btn orders-report-issue-button" href={issueReportHref}>Report a problem</Link>
+            ) : (
+              <button className="btn orders-report-issue-button" type="button" disabled title={reportingWindow.label}>
+                Report a problem
               </button>
             )}
             {detail.cancellable === true && !cancelNotice && (
@@ -367,46 +465,73 @@ export default function OrderDetailsPage() {
         {cancelNotice && <div className="orders-success-note" role="status"><CheckCircle2 size={17} /> {cancelNotice}</div>}
         {invoiceError && <div className="auth-error orders-inline-error" role="alert">{invoiceError}</div>}
         {invoiceMessage && <div className="orders-success-note" role="status"><CheckCircle2 size={17} /> {invoiceMessage}</div>}
-        <div className="orders-summary-grid">
-          <div className="orders-summary-total">
-            <small>Total payable</small>
-            <strong>{formatOrderMoney(order.pricing?.total ?? order.payment?.amount)}</strong>
-          </div>
-          <div><small>Order status</small><OrderStatusBadge value={order.status} /></div>
-          <div><small>Payment status</small><OrderStatusBadge value={order.paymentStatus} payment /></div>
-          <div><small>Items</small><strong>{itemCount}</strong></div>
-          <div><small>Delivery estimate</small><strong>{order.deliveryEstimate?.label || '—'}</strong></div>
-          <div><small>Service level</small><strong>{order.serviceLevel ? humanizeOrderStatus(order.serviceLevel) : '—'}</strong></div>
-          <div><small>Incoterm</small><strong>{order.incoterm || '—'}</strong></div>
+        {invoiceUnavailableMessage && <p className="orders-muted-note orders-invoice-note" role="status">{invoiceUnavailableMessage}</p>}
+      </section>
+      {issueSubmitted && (
+        <div className="orders-success-note" role="status">
+          <CheckCircle2 size={17} /> Your issue report was submitted. You can follow its status below.
         </div>
+      )}
+
+      <section className="orders-progress" aria-label="Order progress">
+        <ol className="orders-progress-list">
+          {progressStages.map((stage, index) => {
+            const event = timeline.find((entry) => stage.statuses.includes((entry.status || '').toUpperCase()));
+            return (
+              <li className={activeStage >= index ? 'is-complete' : ''} key={stage.label}>
+                <span className="orders-progress-bar" />
+                <strong>{stage.label}</strong>
+                <span>{event?.at ? formatOrderDate(event.at) : ''}</span>
+              </li>
+            );
+          })}
+        </ol>
+        {trackingShipment && (
+          <div className="orders-progress-tracking">
+            Tracking: <strong>{trackingShipment.trackingNumber || 'Tracking available'}</strong>
+            {safeTrackingUrl(trackingShipment.trackingUrl) && (
+              <> · <a href={safeTrackingUrl(trackingShipment.trackingUrl) || undefined} target="_blank" rel="noopener noreferrer">Track with courier</a></>
+            )}
+          </div>
+        )}
       </section>
 
       <div className="orders-detail-grid">
         <section className="account-card orders-section orders-items-section">
-          <div className="orders-section-heading"><Package size={18} /><h2>Order items</h2><span>{items.length}</span></div>
+          <div className="orders-section-heading"><Package size={18} /><h2>Items</h2><span>{items.length}</span></div>
           {items.length > 0 ? (
-            <div className="orders-items-list">{items.map((item, index) => <OrderItemCard key={`${item.productId || item.sku || 'item'}-${index}`} item={item} />)}</div>
+            <div className="orders-items-list">{items.map((item, index) => (
+              <OrderItemCard
+                key={`${item.productId || item.sku || 'item'}-${index}`}
+                item={item}
+                imageUrl={item.productId ? productImages[item.productId] : undefined}
+              />
+            ))}</div>
           ) : <p className="orders-muted-note">No item information is available for this order.</p>}
         </section>
 
-        <section className="account-card orders-section">
-          <div className="orders-section-heading"><h2>Pricing breakdown</h2></div>
-          <PricingBreakdown pricing={order.pricing} total={order.payment?.amount} />
-        </section>
+        <aside className="orders-detail-sidebar">
+          <section className="account-card orders-section orders-payment-section">
+            <div className="orders-section-heading"><h2>Payment</h2></div>
+            <PricingBreakdown pricing={order.pricing} total={order.payment?.amount} />
+            <OrderStatusBadge value={order.paymentStatus} payment />
+          </section>
 
-        <section className="account-card orders-section">
-          <div className="orders-section-heading"><MapPin size={18} /><h2>Shipping address</h2></div>
-          <div className="orders-address">
-            <strong>{address?.fullName || '—'}</strong>
-            <Fact label="Phone" value={address?.phone} />
-            <Fact label="Address line 1" value={address?.line1} />
-            <Fact label="Address line 2" value={address?.line2} />
-            <Fact label="City" value={address?.city} />
-            <Fact label="State" value={address?.state} />
-            <Fact label="ZIP code" value={address?.zip} />
-            <Fact label="Country" value={address?.country} />
-          </div>
-        </section>
+          <section className="account-card orders-section orders-address-section">
+            <div className="orders-section-heading"><MapPin size={18} /><h2>Delivered to</h2></div>
+            <div className="orders-address">
+              <strong>{address?.fullName || '—'}</strong>
+              <Fact label="Phone" value={address?.phone} />
+              <Fact label="Address line 1" value={address?.line1} />
+              <Fact label="Address line 2" value={address?.line2} />
+              <Fact label="City" value={address?.city} />
+              <Fact label="State" value={address?.state} />
+              <Fact label="ZIP code" value={address?.zip} />
+              <Fact label="Country" value={address?.country} />
+            </div>
+          </section>
+          <p className="orders-detail-help">Orders can be cancelled while they are awaiting payment or being prepared. You can report an issue within the eligible period after delivery.</p>
+        </aside>
 
         <section className="account-card orders-section">
           <div className="orders-section-heading"><h2>Parcel information</h2></div>
@@ -446,9 +571,7 @@ export default function OrderDetailsPage() {
         </section>
 
         <OrderIssuesSection
-          items={items}
-          orderId={order.publicId || orderId}
-          reportIssuesUntil={detail.reportIssuesUntil}
+          orderId={orderId}
         />
       </div>
 

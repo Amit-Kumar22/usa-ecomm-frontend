@@ -1,14 +1,20 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Package, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { formatOrderDate, formatOrderMoney, humanizeOrderStatus, orderStatusTone, paymentStatusTone } from '../../../lib/orders';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../services/order.service';
+import { publicProductService } from '../../../services/public/public-product.service';
 import type { OrderListResponse } from '../../../types/order.types';
 
 const DEFAULT_PAGE_SIZE = 20;
+
+interface OrderPreview {
+  name: string;
+  imageUrl?: string | null;
+}
 
 function isUnauthorized(error: unknown): boolean {
   return Boolean(
@@ -26,6 +32,7 @@ export default function OrdersPage() {
   const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [previews, setPreviews] = useState<Record<string, OrderPreview>>({});
   const requestId = useRef(0);
   const requestInFlight = useRef(false);
 
@@ -46,6 +53,29 @@ export default function OrdersPage() {
       if (currentRequest !== requestId.current) return;
       setResponse(result);
       if (result.page !== page) setPage(result.page);
+      void Promise.allSettled([
+        publicProductService.list({ page: 0, size: 100 }),
+        ...result.content.map((order) => orderService.getOrderDetails(order.publicId, accessToken)),
+      ]).then((settled) => {
+        if (currentRequest !== requestId.current) return;
+        const catalogResult = settled[0];
+        const catalog = catalogResult.status === 'fulfilled' ? catalogResult.value.content : [];
+        const nextPreviews: Record<string, OrderPreview> = {};
+
+        settled.slice(1).forEach((detailResult, index) => {
+          if (detailResult.status !== 'fulfilled') return;
+          if (!('order' in detailResult.value)) return;
+          const order = result.content[index];
+          const firstItem = detailResult.value.order.items?.[0];
+          if (!order || !firstItem) return;
+          const product = catalog.find((item) => item.publicId === firstItem.productId);
+          nextPreviews[order.publicId] = {
+            name: firstItem.productName || product?.name || 'Product',
+            imageUrl: product?.imageUrl || null,
+          };
+        });
+        setPreviews(nextPreviews);
+      });
     } catch (requestError) {
       if (currentRequest !== requestId.current) return;
       if (isUnauthorized(requestError)) {
@@ -75,7 +105,16 @@ export default function OrdersPage() {
     return () => window.removeEventListener(ORDER_LIST_REFRESH_EVENT, refresh);
   }, [loadOrders]);
 
-  const orders = response?.content ?? [];
+  const orders = useMemo(
+    () => [...(response?.content ?? [])].sort((left, right) => {
+      const leftTime = Date.parse(left.createdAt);
+      const rightTime = Date.parse(right.createdAt);
+      if (Number.isNaN(leftTime)) return Number.isNaN(rightTime) ? 0 : 1;
+      if (Number.isNaN(rightTime)) return -1;
+      return rightTime - leftTime;
+    }),
+    [response?.content],
+  );
   const totalPages = response?.totalPages ?? 0;
 
   return (
@@ -117,18 +156,25 @@ export default function OrdersPage() {
           <div className={`orders-list ${loading ? 'orders-list-loading' : ''}`}>
             {orders.map((order) => (
               <article className="orders-list-card" key={order.publicId}>
+                <div className="orders-list-image" aria-hidden={!previews[order.publicId]?.imageUrl}>
+                  {previews[order.publicId]?.imageUrl ? (
+                    // The API provides the public product catalog image URL.
+                    <img src={previews[order.publicId].imageUrl || ''} alt="" />
+                  ) : (
+                    <span><Package size={18} /></span>
+                  )}
+                </div>
                 <div className="orders-list-main">
+                  {previews[order.publicId]?.name && (
+                    <p className="orders-list-product">{previews[order.publicId].name}</p>
+                  )}
                   <div className="orders-list-title">
-                    <div>
-                      <span className="orders-eyebrow">Order number</span>
-                      <h2>{order.orderNumber}</h2>
-                    </div>
+                    <h2>{order.orderNumber}</h2>
                     <span className={`badge ${orderStatusTone(order.status)}`}>{humanizeOrderStatus(order.status)}</span>
+                    <span className={`badge ${paymentStatusTone(order.paymentStatus)}`}>{humanizeOrderStatus(order.paymentStatus)}</span>
                   </div>
                   <div className="orders-list-meta">
-                    <span><small>Placed</small>{formatOrderDate(order.createdAt)}</span>
-                    <span><small>Items</small>{order.itemCount}</span>
-                    <span><small>Payment</small><span className={`badge ${paymentStatusTone(order.paymentStatus)}`}>{humanizeOrderStatus(order.paymentStatus)}</span></span>
+                    <span>{formatOrderDate(order.createdAt)} · {order.itemCount} item{order.itemCount === 1 ? '' : 's'}</span>
                   </div>
                 </div>
                 <div className="orders-list-side">

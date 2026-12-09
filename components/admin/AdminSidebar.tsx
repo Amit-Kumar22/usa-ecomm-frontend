@@ -2,96 +2,94 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, LifeBuoy, Package, Warehouse, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { ChevronDown, X } from 'lucide-react';
+import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { isWarehouseRole, normalizeRole } from '../../lib/authHelpers';
+import styles from './AdminSidebar.module.css';
 
 type SidebarItem = { href: string; label: string; exact?: boolean };
-type SidebarGroup = { key: string; label: string; icon?: ReactNode; items: SidebarItem[] };
+type SidebarSection = { label: string; items: SidebarItem[] };
 
-const catalogItems: SidebarItem[] = [
-  { href: '/admin/products', label: 'Products' },
-  { href: '/admin/categories', label: 'Categories' },
-  { href: '/admin/collections', label: 'Collections' },
-  { href: '/admin/media', label: 'Media' },
+const adminSections: SidebarSection[] = [
+  {
+    label: 'Overview',
+    items: [
+      { href: '/admin/dashboard', label: 'Dashboard' },
+      { href: '/admin/reports', label: 'Reports' },
+    ],
+  },
+  {
+    label: 'Sales',
+    items: [
+      { href: '/admin/orders', label: 'Orders' },
+      { href: '/admin/payments', label: 'Payments' },
+      { href: '/admin/issues', label: 'Problem reports', exact: true },
+      { href: '/admin/issues/open', label: 'Open reports', exact: true },
+      { href: '/admin/issues/refund-approved', label: 'Refund approved', exact: true },
+      { href: '/admin/issues/reship-approved', label: 'Reship approved', exact: true },
+      { href: '/admin/issues/rejected', label: 'Rejected reports', exact: true },
+    ],
+  },
+  {
+    label: 'Reviews',
+    items: [
+      { href: '/admin/reviews', label: 'Reviews' },
+    ],
+  },
+  {
+    label: 'Catalog & stock',
+    items: [
+      { href: '/admin/products', label: 'Products' },
+      { href: '/admin/media', label: 'Media' },
+      { href: '/admin/inventory', label: 'Inventory' },
+      { href: '/admin/procurement', label: 'Suppliers & POs', exact: true },
+      { href: '/admin/procurement/purchase-orders', label: 'Purchase orders' },
+    ],
+  },
+  {
+    label: 'Setup',
+    items: [
+      { href: '/admin/shipping/zones', label: 'Shipping zones' },
+      { href: '/admin/shipping/rates', label: 'Shipping rates' },
+      { href: '/admin/duties', label: 'Duties & tax' },
+      { href: '/admin/coupons', label: 'Coupons' },
+      { href: '/admin/pages', label: 'Content pages' },
+      { href: '/admin/settings', label: 'Settings' },
+      { href: '/admin/users', label: 'Users & audit' },
+      { href: '/admin/customers', label: 'Customers' },
+      { href: '/admin/warehouse', label: 'Warehouse app' },
+    ],
+  },
 ];
 
-const inventoryItems: SidebarItem[] = [
-  { href: '/admin/inventory', label: 'Stock Dashboard' },
-  { href: '/admin/inventory/stock', label: 'Stock Overview' },
-  { href: '/admin/inventory/batches', label: 'Batches' },
-  { href: '/admin/inventory/movements', label: 'Inventory Ledger' },
-  { href: '/admin/inventory/adjustments', label: 'Adjustment Approvals' },
-  { href: '/admin/inventory/near-expiry', label: 'Near Expiry' },
-  { href: '/admin/inventory/warehouses', label: 'Warehouses' },
-];
-
-const purchaseItems: SidebarItem[] = [
-  { href: '/admin/procurement/purchase-orders', label: 'Purchase Orders' },
-  { href: '/admin/procurement/suppliers', label: 'Suppliers' },
-];
-
-const shippingItems: SidebarItem[] = [
-  { href: '/admin/shipping/zones', label: 'Shipping Zones' },
-  { href: '/admin/shipping/rates', label: 'Shipping Rates' },
-];
-
-const marketingItems: SidebarItem[] = [
-  { href: '/admin/coupons', label: 'Coupons' },
-];
-
-const supportItems: SidebarItem[] = [
-  { href: '/admin/issues', label: 'All Issues', exact: true },
-  { href: '/admin/issues/open', label: 'Open Issues', exact: true },
-  { href: '/admin/issues/refund-approved', label: 'Refund Approved', exact: true },
-  { href: '/admin/issues/reship-approved', label: 'Reship Approved', exact: true },
-  { href: '/admin/issues/rejected', label: 'Rejected', exact: true },
+const issueItems: SidebarItem[] = [
+  { href: '/admin/issues', label: 'Problem reports', exact: true },
+  { href: '/admin/issues/open', label: 'Open reports', exact: true },
+  { href: '/admin/issues/refund-approved', label: 'Refund approved', exact: true },
+  { href: '/admin/issues/reship-approved', label: 'Reship approved', exact: true },
+  { href: '/admin/issues/rejected', label: 'Rejected reports', exact: true },
 ];
 
 const warehouseItems: SidebarItem[] = [
-  { href: '/admin/warehouse', label: 'Fulfillment Dashboard', exact: true },
-  { href: '/admin/warehouse/orders', label: 'Fulfillment Queue' },
+  { href: '/admin/warehouse', label: 'Warehouse app', exact: true },
+  { href: '/admin/warehouse/orders', label: 'Fulfillment queue' },
   { href: '/admin/warehouse/shipments', label: 'Shipments' },
-  { href: '/admin/warehouse/purchase-orders', label: 'Purchase Orders' },
-  { href: '/admin/warehouse/goods-receipts', label: 'Goods Receipts' },
-  { href: '/admin/warehouse/stock', label: 'Stock Lookup' },
-  { href: '/admin/inventory/batches', label: 'Batch Management' },
-  { href: '/admin/inventory/adjustments', label: 'Stock Adjustments' },
+  { href: '/admin/warehouse/purchase-orders', label: 'Purchase orders' },
+  { href: '/admin/warehouse/goods-receipts', label: 'Goods receipts' },
+  { href: '/admin/warehouse/stock', label: 'Stock lookup' },
+  { href: '/admin/inventory/batches', label: 'Batch management' },
+  { href: '/admin/inventory/adjustments', label: 'Stock adjustments' },
 ];
 
-const salesItems: SidebarItem[] = [
-  { href: '/admin/orders', label: 'Orders' },
-  { href: '/admin/payments', label: 'Payments' },
-];
-
-const financeItems: SidebarItem[] = [
-  { href: '/admin/duties', label: 'Duties & Sales Tax' },
-];
-
-const customersItems: SidebarItem[] = [
-  { href: '/admin/users', label: 'Users' },
-  { href: '/admin/customers', label: 'Customers' },
-];
-
-function getActiveGroup(pathname: string): string | null {
-  if (!pathname) return null;
-  if (
-    pathname.startsWith('/admin/products') ||
-    pathname.startsWith('/admin/categories') ||
-    pathname.startsWith('/admin/collections') ||
-    pathname.startsWith('/admin/media')
-  ) return 'catalog';
-  if (pathname.startsWith('/admin/inventory')) return 'inventory';
-  if (pathname.startsWith('/admin/procurement')) return 'purchase';
-  if (pathname.startsWith('/admin/shipping')) return 'shipping';
-  if (pathname.startsWith('/admin/coupons')) return 'marketing';
-  if (pathname.startsWith('/admin/warehouse')) return 'warehouse';
-  if (pathname.startsWith('/admin/issues')) return 'support';
-  if (pathname.startsWith('/admin/orders') || pathname.startsWith('/admin/payments')) return 'sales';
-  if (pathname.startsWith('/admin/duties')) return 'finance';
-  if (pathname.startsWith('/admin/users') || pathname.startsWith('/admin/customers')) return 'customers';
-  return null;
+function displayRole(role: unknown): string {
+  const normalized = normalizeRole(role);
+  if (!normalized) return 'Admin';
+  return normalized
+    .toLowerCase()
+    .split('_')
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ');
 }
 
 export default function AdminSidebar({
@@ -102,187 +100,131 @@ export default function AdminSidebar({
   onClose?: () => void;
 }) {
   const pathname = usePathname();
+  const [overviewOpen, setOverviewOpen] = useState(true);
   const { isAdmin, isStaff, user } = useAuth();
   const limited = isStaff && !isAdmin;
   const canWarehouse = isAdmin || isWarehouseRole(user?.role);
   const warehouseOnly = !isAdmin && normalizeRole(user?.role) === 'WAREHOUSE_STAFF';
-  const [openGroup, setOpenGroup] = useState<string | null>(() => getActiveGroup(pathname));
-  const navRef = useRef<HTMLElement | null>(null);
-  const isLinkActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
-  const activeGroup = getActiveGroup(pathname);
 
-  useEffect(() => {
-    setOpenGroup(getActiveGroup(pathname));
-  }, [pathname]);
+  const sections: SidebarSection[] = limited
+    ? [
+      ...(canWarehouse ? [{ label: 'Warehouse', items: warehouseItems }] : []),
+      ...(!warehouseOnly ? [
+        {
+          label: 'Sales',
+          items: [{ href: '/admin/orders', label: 'Orders' }],
+        },
+        { label: 'Customer support', items: issueItems },
+        {
+          label: 'Users',
+          items: [{ href: '/admin/users', label: 'Users & audit' }],
+        },
+      ] : []),
+    ]
+    : adminSections;
 
-  useEffect(() => {
-    const nav = navRef.current;
-    if (!nav) return;
-
-    const timeout = window.setTimeout(() => {
-      const navBounds = nav.getBoundingClientRect();
-      const padding = 12;
-
-      const activeLink =
-        nav.querySelector<HTMLElement>('.admin-nav-dropdown.is-open .admin-nav-sublink.active') ||
-        nav.querySelector<HTMLElement>(':scope > a.active');
-
-      if (activeLink) {
-        const activeBounds = activeLink.getBoundingClientRect();
-        if (activeBounds.top < navBounds.top + padding) {
-          nav.scrollTop -= navBounds.top + padding - activeBounds.top;
-        } else if (activeBounds.bottom > navBounds.bottom - padding) {
-          nav.scrollTop += activeBounds.bottom - (navBounds.bottom - padding);
-        }
-      }
-
-      const openMenu = nav.querySelector<HTMLElement>('.admin-nav-dropdown.is-open .admin-nav-dropdown-menu');
-      if (openMenu) {
-        const bounds = openMenu.getBoundingClientRect();
-        const overflowBottom = bounds.bottom - (navBounds.bottom - padding);
-        if (overflowBottom > 0) nav.scrollTop += overflowBottom;
-      }
-    }, 260);
-
-    return () => window.clearTimeout(timeout);
-  }, [open, openGroup]);
-
-  const renderGroup = (group: SidebarGroup) => {
-    const isOpen = openGroup === group.key;
-    return (
-      <div
-        key={group.key}
-        className={`admin-nav-group admin-nav-dropdown ${isOpen ? 'is-open' : ''}`}
-      >
-        <button
-          type="button"
-          className={`admin-nav-trigger ${isOpen && activeGroup === group.key ? 'active' : ''}`}
-          aria-expanded={isOpen}
-          aria-controls={`admin-nav-${group.key}`}
-          onClick={() => setOpenGroup((current) => (current === group.key ? null : group.key))}
-        >
-          <span>
-            {group.icon}
-            {group.label}
-          </span>
-          <ChevronDown size={16} className="admin-nav-chevron" />
-        </button>
-        <div className="admin-nav-dropdown-menu" id={`admin-nav-${group.key}`}>
-          <div className="admin-nav-dropdown-inner">
-            {group.items.map((it) => (
-              <Link
-                key={it.href}
-                href={it.href}
-                className={`admin-nav-sublink ${(
-                  it.exact ? pathname === it.href : isLinkActive(it.href)
-                ) ? 'active' : ''}`}
-              >
-                {it.label}
-              </Link>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const warehouseGroup: SidebarGroup = {
-    key: 'warehouse',
-    label: 'Warehouse',
-    icon: <Warehouse size={16} />,
-    items: warehouseItems,
-  };
-
-  const supportGroup: SidebarGroup = {
-    key: 'support',
-    label: 'Customer Support',
-    icon: <LifeBuoy size={16} />,
-    items: supportItems,
-  };
-
-  const adminGroups: SidebarGroup[] = [
-    { key: 'catalog', label: 'Catalog', items: catalogItems },
-    { key: 'inventory', label: 'Inventory', icon: <Package size={16} />, items: inventoryItems },
-    { key: 'purchase', label: 'Purchase', items: purchaseItems },
-    { key: 'shipping', label: 'Shipping', items: shippingItems },
-    { key: 'marketing', label: 'Marketing', items: marketingItems },
-    warehouseGroup,
-    supportGroup,
-    { key: 'sales', label: 'Sales', items: salesItems },
-    { key: 'finance', label: 'Finance', items: financeItems },
-    { key: 'customers', label: 'Users & Customers', items: customersItems },
-  ];
+  const isLinkActive = (item: SidebarItem) => (
+    item.exact
+      ? pathname === item.href
+      : pathname === item.href || pathname.startsWith(`${item.href}/`)
+  );
 
   return (
-    <aside className={`admin-sidebar ${open ? 'is-open' : ''}`}>
-      <div className="admin-sidebar-head">
-        <div className="admin-brand"><span className="brand-mark small">BB</span><b>Admin</b></div>
-        <button type="button" className="admin-sidebar-close" onClick={onClose} aria-label="Close navigation">
+    <aside className={`admin-sidebar ${styles.sidebar} ${open ? 'is-open' : ''}`}>
+      <div className={`admin-sidebar-head ${styles.sidebarHead}`}>
+        <div className={`admin-brand ${styles.brand}`}>
+          <span className={`brand-mark small ${styles.brandMark}`} aria-hidden="true">BB</span>
+          <span className={styles.brandText}>
+            <b>Bihari Bazaar</b>
+            <small>Admin panel</small>
+          </span>
+        </div>
+        <button
+          type="button"
+          className={`admin-sidebar-close ${styles.closeButton}`}
+          onClick={onClose}
+          aria-label="Close navigation"
+        >
           <X size={18} />
         </button>
       </div>
+
       <nav
-        ref={navRef}
-        className="admin-sidebar-nav"
+        className={`admin-sidebar-nav ${styles.nav}`}
+        aria-label="Admin navigation"
         onClick={(event) => {
           if ((event.target as HTMLElement).closest('a')) onClose?.();
         }}
       >
-        {limited ? (
-          <>
-            {canWarehouse && renderGroup(warehouseGroup)}
-            {!warehouseOnly && (
-              <Link
-                href="/admin/orders"
-                className={pathname === '/admin/orders' ? 'active' : ''}
-              >
-                Orders
-              </Link>
+        {sections.map((section) => (
+          <div className={styles.section} key={section.label}>
+            {section.label === 'Overview' ? (
+              <>
+                <button
+                  type="button"
+                  className={styles.sectionTitleButton}
+                  onClick={() => setOverviewOpen((current) => !current)}
+                  aria-expanded={overviewOpen}
+                  aria-controls="overview-section-items"
+                >
+                  <span>{section.label}</span>
+                  <ChevronDown
+                    size={12}
+                    className={`${styles.sectionChevron} ${overviewOpen ? styles.sectionChevronOpen : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {overviewOpen && (
+                  <div id="overview-section-items" className={styles.sectionItems}>
+                    {section.items.map((item) => {
+                      const active = isLinkActive(item);
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          className={`${styles.link} ${active ? styles.active : ''}`}
+                          aria-current={active ? 'page' : undefined}
+                        >
+                          {item.label}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <h2
+                  className={`${styles.sectionTitle} ${section.label === 'Sales' ? styles.salesTitle : ''}`}
+                >
+                  {section.label}
+                </h2>
+                {section.items.map((item) => {
+                  const active = isLinkActive(item);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className={`${styles.link} ${active ? styles.active : ''}`}
+                      aria-current={active ? 'page' : undefined}
+                    >
+                      {item.label}
+                    </Link>
+                  );
+                })}
+              </>
             )}
-            {!warehouseOnly && renderGroup(supportGroup)}
-            {!warehouseOnly && (
-              <Link
-                href="/admin/users"
-                className={pathname === '/admin/users' ? 'active' : ''}
-              >
-                Users
-              </Link>
-            )}
-          </>
-        ) : (
-          <>
-            <Link
-              href="/admin/dashboard"
-              className={isLinkActive('/admin/dashboard') ? 'active' : ''}
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/admin/banners"
-              className={isLinkActive('/admin/banners') ? 'active' : ''}
-            >
-              Banners
-            </Link>
-
-            {adminGroups.map(renderGroup)}
-
-            <Link
-              href="/admin/reports"
-              className={isLinkActive('/admin/reports') ? 'active' : ''}
-            >
-              Reports
-            </Link>
-            <Link
-              href="/admin/settings"
-              className={isLinkActive('/admin/settings') ? 'active' : ''}
-            >
-              Settings
-            </Link>
-          </>
-        )}
+          </div>
+        ))}
       </nav>
-      <div className="admin-sidebar-foot">
-        <Link className="admin-back" href="/">Back to store</Link>
+
+      <div className={`admin-sidebar-foot ${styles.sidebarFoot}`}>
+        <div className={styles.identity}>
+          <span>Signed in as</span>
+          <strong title={user?.email || undefined}>{user?.email || user?.fullName || 'Admin'}</strong>
+          <small>{displayRole(user?.role)}</small>
+        </div>
+        <Link className={`admin-back ${styles.storeLink}`} href="/">Back to store</Link>
       </div>
     </aside>
   );

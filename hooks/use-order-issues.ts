@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { errorMessage } from '../lib/issues';
+import { errorMessage, errorStatus } from '../lib/issues';
 import { orderIssueService } from '../services/order-issue.service';
 import type { Issue } from '../types/issue.types';
 
@@ -40,7 +40,12 @@ export function useOrderIssues(orderId: string | null, refreshKey = 0) {
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return;
         setIssues([]);
-        setError(errorMessage(cause, 'Failed to load issue reports.'));
+        const status = errorStatus(cause);
+        setError(status === 401
+          ? 'Your session has expired. Please sign in again to view issue reports.'
+          : status === 404
+            ? 'Issue reports are not available for this order.'
+            : errorMessage(cause, 'Failed to load issue reports.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -110,11 +115,16 @@ export function useOrderIssuePhotos(
         })
         .catch((cause: unknown) => {
           if (!active || controller.signal.aborted) return;
+          const status = errorStatus(cause);
           setPhotos((current) => ({
             ...current,
             [id]: {
               status: 'error',
-              error: errorMessage(cause, 'This photo is unavailable.'),
+              error: status === 401
+                ? 'Your session has expired. Please sign in again to view this photo.'
+                : status === 404
+                  ? 'This photo is no longer available.'
+                  : errorMessage(cause, 'This photo is unavailable.'),
             },
           }));
         });

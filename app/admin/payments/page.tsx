@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, RefreshCw, Wallet } from 'lucide-react';
+import Link from 'next/link';
+import { AlertCircle, ArrowLeft, CheckCircle2, RefreshCw, Wallet } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminPaymentService } from '../../../services/admin/admin-payment.service';
@@ -204,9 +205,14 @@ function PaymentsInner() {
           <h1 className="page-title">Payments</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>Track payment captures, review flagged orders and process refunds.</p>
         </div>
-        <button type="button" className="btn ghost small" onClick={reload} disabled={loading}>
-          <RefreshCw size={14} className={loading ? 'spin' : undefined} /> Refresh
-        </button>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          <Link href="/admin/orders" className="btn ghost small">
+            <ArrowLeft size={14} /> Back to Orders
+          </Link>
+          <button type="button" className="btn ghost small" onClick={reload} disabled={loading}>
+            <RefreshCw size={14} className={loading ? 'spin' : undefined} /> Refresh
+          </button>
+        </div>
       </div>
 
       <div className="kpi-grid payment-kpis">

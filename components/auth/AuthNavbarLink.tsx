@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronDown, Heart, LogOut, MapPin, Package, Shield, User } from 'lucide-react';
+import { Bell, ChevronDown, Heart, LogOut, MapPin, Package, Shield, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 /**
@@ -56,8 +56,6 @@ export function AuthNavbarLink() {
 
   const displayName = profile?.fullName || user?.fullName || user?.name || user?.email?.split('@')[0] || 'Account';
   const displayEmail = profile?.email || user?.email || '';
-  const initial = displayName.trim().charAt(0).toUpperCase() || 'A';
-
   const handleLogout = () => {
     setShowDropdown(false);
     logout();
@@ -73,7 +71,7 @@ export function AuthNavbarLink() {
         aria-haspopup="menu"
         aria-label="Customer account menu"
       >
-        <span className="avatar" aria-hidden>{initial}</span>
+        <User size={19} aria-hidden="true" />
         <span className="profile-name">{displayName}</span>
         <ChevronDown size={14} className={`profile-arrow ${showDropdown ? 'open' : ''}`} />
       </button>
@@ -111,6 +109,15 @@ export function AuthNavbarLink() {
           >
             <Package size={15} />
             <span>My Orders</span>
+          </Link>
+          <Link
+            href="/account/notifications"
+            className="profile-dropdown-item"
+            role="menuitem"
+            onClick={() => setShowDropdown(false)}
+          >
+            <Bell size={15} />
+            <span>Notifications</span>
           </Link>
           <Link
             href="/account/addresses"

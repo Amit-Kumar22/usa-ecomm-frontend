@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { adjustmentService } from '../../../../services/inventory/adjustment.service';
@@ -233,9 +235,14 @@ function AdjustmentApprovalsInner() {
 
   return (
     <>
-      <div style={{ marginBottom: 18 }}>
-        <h1 className="page-title">Stock Adjustments</h1>
-        <p className="page-sub" style={{ marginBottom: 0 }}>Request batch stock changes and review adjustment decisions.</p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
+        <div>
+          <h1 className="page-title">Stock Adjustments</h1>
+          <p className="page-sub" style={{ marginBottom: 0 }}>Request batch stock changes and review adjustment decisions.</p>
+        </div>
+        <Link href="/admin/inventory" className="btn ghost">
+          <ArrowLeft size={16} /> Back to Inventory
+        </Link>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}

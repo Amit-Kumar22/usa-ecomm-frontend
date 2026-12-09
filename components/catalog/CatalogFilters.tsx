@@ -115,8 +115,8 @@ export default function CatalogFilters({
         )}
       </form>
 
-      {mode !== 'category' && (
-        <div className="filter-block">
+      {mode !== 'collection' && (
+        <div className="filter-block filter-category-block">
           <div className="filter-block-head">
             <span>Category</span>
             {values.category && (
@@ -129,6 +129,7 @@ export default function CatalogFilters({
             <button
               type="button"
               className={`filter-chip${!values.category ? ' active' : ''}`}
+              aria-pressed={!values.category}
               onClick={() => onCategoryChange('')}
             >
               All
@@ -138,6 +139,7 @@ export default function CatalogFilters({
                 key={c.slug}
                 type="button"
                 className={`filter-chip${values.category === c.slug ? ' active' : ''}`}
+                aria-pressed={values.category === c.slug}
                 onClick={() => onCategoryChange(c.slug)}
               >
                 {c.depth > 0 ? '– ' : ''}{c.name}

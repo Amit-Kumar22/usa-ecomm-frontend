@@ -7,6 +7,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { paymentService, PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY, PENDING_PAYPAL_ORDER_STORAGE_KEY } from '../../../services/payment.service';
 import { newIdempotencyKey } from '../../../lib/payments';
 import type { PaymentStatus } from '../../../types/payment.types';
+import StoreHeader from '../../../components/layout/StoreHeader';
 
 function getTrustedPayPalApprovalUrl(value: string): string | null {
   try {
@@ -67,6 +68,17 @@ export default function PaymentPage() {
     status?.confirming || status?.orderStatus === 'PAYMENT_PENDING_REVIEW',
   );
   const canPay = Boolean(status?.payable && !paid && !pendingConfirmation);
+  const paymentState = status?.orderStatus === 'PAID'
+    ? 'paid'
+    : pendingConfirmation
+      ? 'pending'
+      : status?.orderStatus === 'CANCELLED'
+        ? 'cancelled'
+        : status?.orderStatus === 'EXPIRED'
+          ? 'expired'
+          : status?.payment?.status === 'FAILED'
+            ? 'failed'
+            : 'pending';
 
   const continueToPayPal = async () => {
     if (!canPay || !accessToken || creatingPaymentRef.current) return;
@@ -127,61 +139,60 @@ export default function PaymentPage() {
   }
 
   return (
-    <main className="wrap cart-layout">
-      <div>
-        <h1 className="page-title">Payment</h1>
-        {error && <div className="auth-error" role="alert" style={{ marginBottom: 12 }}>{error}</div>}
-        {paid && (
-          <div className="auth-success" style={{ marginBottom: 12 }}>
-            Payment successful! Order {status?.orderNumber || orderId} is paid.
-          </div>
-        )}
-        <div className="account-card" style={{ marginBottom: 16 }}>
-          <h2>Order Summary</h2>
-          <p>Order: <b>{status?.orderNumber || orderId}</b></p>
-          <p>Status: <b>{status?.orderStatus || 'Unknown'}</b></p>
-          <p>Total: <b>{formatMoney(status?.total)}</b></p>
-          {status?.payableUntil && <p>Pay before: <b>{new Date(status.payableUntil).toLocaleString()}</b></p>}
-          {status?.payment?.failureReason && <p>Failure: {status.payment.failureReason}</p>}
-          {pendingConfirmation && (
-            <p className="muted">
-              {status?.orderStatus === 'PAYMENT_PENDING_REVIEW'
-                ? 'Payment is under review. Please wait for confirmation before trying again.'
-                : 'Payment confirmation is in progress. Please wait before trying again.'}
-            </p>
+    <>
+      <StoreHeader showSubNav={false} showLocation={false} />
+      <main className="payment-page">
+        {error && <div className="auth-error payment-page-alert" role="alert">{error}</div>}
+        <section className="payment-checkout-card">
+          <p className="payment-order-label">Order {status?.orderNumber || orderId}</p>
+          <h1>{paid ? 'Payment successful' : pendingConfirmation ? 'Payment processing' : 'Pay'} <span>{formatMoney(status?.total)}</span></h1>
+          {paid ? (
+            <p className="payment-message">Your payment is confirmed. Order {status?.orderNumber || orderId} is paid.</p>
+          ) : pendingConfirmation ? (
+            <p className="payment-message">{status?.orderStatus === 'PAYMENT_PENDING_REVIEW'
+              ? 'Your payment is under review. Please wait for confirmation before trying again.'
+              : 'Payment confirmation is in progress. Please wait before trying again.'}</p>
+          ) : (
+            <p className="payment-message">You will be redirected to PayPal to approve this payment.</p>
           )}
-        </div>
-
-        {canPay && (
-          <div className="account-card">
-            <h2>Pay with PayPal</h2>
-            <p>You will be redirected to PayPal to approve this payment.</p>
-            <button className="btn primary" onClick={continueToPayPal} disabled={creatingPayment}>
+          {status?.payableUntil && !paid && <p className="payment-expiry">Pay before {new Date(status.payableUntil).toLocaleString()}</p>}
+          {status?.payment?.failureReason && <p className="payment-failure">{status.payment.failureReason}</p>}
+          {canPay && (
+            <button className="btn primary payment-paypal-button" onClick={continueToPayPal} disabled={creatingPayment}>
               {creatingPayment
                 ? retryingSameAttempt ? 'Retrying PayPal...' : 'Connecting to PayPal...'
-                : retryingSameAttempt ? 'Retry PayPal' : 'Continue to PayPal'}
+                : retryingSameAttempt ? 'Retry PayPal' : 'Pay with PayPal'}
             </button>
-          </div>
-        )}
+          )}
+          {!paid && !status?.payable && !pendingConfirmation && <p className="payment-failure">This order is no longer payable.</p>}
+          <button className="payment-refresh" onClick={() => void loadStatus()} disabled={loading}>Refresh payment status</button>
+        </section>
 
-        {!paid && !status?.payable && !pendingConfirmation && (
-          <div className="auth-error">This order is no longer payable.</div>
-        )}
-      </div>
-      <aside className="cart-summary">
-        <h3>Actions</h3>
-        <button className="btn ghost" style={{ width: '100%' }} onClick={() => void loadStatus()} disabled={loading}>
-          Refresh status
-        </button>
-        <Link className="btn ghost" style={{ width: '100%', marginTop: 8, textAlign: 'center' }} href="/products">
-          Continue shopping
-        </Link>
-        {paid && (
-          <Link className="btn primary" style={{ width: '100%', marginTop: 8, textAlign: 'center' }} href={`/account/orders/${encodeURIComponent(orderId)}`}>
-            View order details
-          </Link>
-        )}
-      </aside>
-    </main>
+        <section className="payment-status-section" aria-labelledby="payment-status-title">
+          <h2 id="payment-status-title">Payment status</h2>
+          <div className="payment-status-grid">
+            <article className={`payment-status-card ${paymentState === 'paid' ? 'is-current' : ''}`}>
+              <small>PAID</small><b>Success</b><p>Payment received and confirmed.</p>
+            </article>
+            <article className={`payment-status-card ${paymentState === 'pending' ? 'is-current' : ''}`}>
+              <small>PENDING / REVIEW</small><b>Payment pending</b><p>We&apos;re waiting for PayPal to confirm the payment.</p>
+            </article>
+            <article className={`payment-status-card ${paymentState === 'failed' ? 'is-current' : ''}`}>
+              <small>FAILED / DECLINED</small><b>Payment failed</b><p>{status?.payment?.failureReason || 'Payment could not be completed.'}</p>
+            </article>
+            <article className={`payment-status-card ${paymentState === 'expired' ? 'is-current' : ''}`}>
+              <small>EXPIRED</small><b>Time ran out</b><p>This payment window has ended.</p>
+            </article>
+            <article className={`payment-status-card ${paymentState === 'cancelled' ? 'is-current' : ''}`}>
+              <small>CANCELLED</small><b>Order cancelled</b><p>This order has been cancelled.</p>
+            </article>
+          </div>
+          <div className="payment-page-links">
+            {paid && <Link href={`/account/orders/${encodeURIComponent(orderId)}`}>View order</Link>}
+            <Link href="/products">Continue shopping</Link>
+          </div>
+        </section>
+      </main>
+    </>
   );
 }

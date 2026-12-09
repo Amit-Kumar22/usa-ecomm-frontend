@@ -1,45 +1,311 @@
-import React from 'react';
-import Link from 'next/link';
-import { ArrowUpRight, MapPin } from 'lucide-react';
+'use client';
 
-export default function StoreFooter() {
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  ArrowUpRight,
+  ChevronDown,
+  Mail,
+  MessageCircle,
+  PackageCheck,
+  Truck,
+} from 'lucide-react';
+import {
+  getPublicPages,
+  getPublicStoreInfo,
+} from '../../services/public/public-store.service';
+import type {
+  Money,
+  PublicPageSummary,
+  PublicStoreInfo,
+} from '../../types/store.types';
+
+interface StoreFooterProps {
+  initialPages?: PublicPageSummary[];
+  initialStore?: PublicStoreInfo | null;
+}
+
+function formatStoreMoney(money?: Money | null): string | null {
+  if (!money) return null;
+  const amount =
+    typeof money.amount === 'string' && money.amount.trim()
+      ? Number(money.amount)
+      : Number.NaN;
+  const numeric = Number.isFinite(amount)
+    ? amount
+    : typeof money.amountMinor === 'number' && Number.isFinite(money.amountMinor)
+      ? money.amountMinor / 100
+      : Number.NaN;
+  if (!Number.isFinite(numeric)) return null;
+
+  const currency = (money.currency || 'USD').toUpperCase();
+  try {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency,
+    }).format(numeric);
+  } catch {
+    return `${currency} ${money.amount}`;
+  }
+}
+
+function isZeroMoney(money?: Money | null): boolean {
+  if (!money) return false;
+  if (typeof money.amountMinor === 'number') return money.amountMinor === 0;
+  return Number(money.amount) === 0;
+}
+
+function buildWhatsappUrl(raw?: string | null): string | null {
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, '');
+  return digits ? `https://wa.me/${digits}` : null;
+}
+
+type AccordionKey = 'shop' | 'policies' | 'help';
+
+export default function StoreFooter({
+  initialPages,
+  initialStore,
+}: StoreFooterProps) {
+  const [pages, setPages] = useState<PublicPageSummary[]>(() =>
+    Array.isArray(initialPages)
+      ? initialPages.filter((p) => p.exists === true && p.published === true)
+      : [],
+  );
+  const [store, setStore] = useState<PublicStoreInfo | null>(
+    initialStore ?? null,
+  );
+  const [loading, setLoading] = useState(
+    initialPages === undefined || initialStore === undefined,
+  );
+  const [pagesLoadFailed, setPagesLoadFailed] = useState(false);
+  const [storeLoadFailed, setStoreLoadFailed] = useState(false);
+  const [openSection, setOpenSection] = useState<AccordionKey | null>('policies');
+
+  useEffect(() => {
+    const shouldFetchPages = initialPages === undefined;
+    const shouldFetchStore = initialStore === undefined;
+    if (!shouldFetchPages && !shouldFetchStore) return;
+
+    let active = true;
+
+    Promise.allSettled([
+      shouldFetchPages ? getPublicPages() : Promise.resolve(initialPages ?? []),
+      shouldFetchStore ? getPublicStoreInfo() : Promise.resolve(initialStore ?? {}),
+    ])
+      .then(([pagesRes, storeRes]) => {
+        if (!active) return;
+        if (pagesRes.status === 'fulfilled') {
+          setPagesLoadFailed(false);
+          setPages(
+            (pagesRes.value || []).filter(
+              (p) => p.exists === true && p.published === true,
+            ),
+          );
+        } else {
+          setPagesLoadFailed(true);
+        }
+        if (storeRes.status === 'fulfilled') {
+          setStoreLoadFailed(false);
+          setStore(storeRes.value || {});
+        } else {
+          setStoreLoadFailed(true);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [initialPages, initialStore]);
+
+  const toggleSection = (key: AccordionKey) => {
+    setOpenSection((prev) => (prev === key ? null : key));
+  };
+
+  const supportEmail = store?.supportEmail?.trim() || null;
+  const supportWhatsapp = store?.supportWhatsapp?.trim() || null;
+  const whatsappUrl = buildWhatsappUrl(supportWhatsapp);
+  const minOrderFormatted = formatStoreMoney(store?.minOrderValue);
+  const freeShippingFormatted = formatStoreMoney(store?.freeShippingThreshold);
+  const hasMinOrder = Boolean(store?.minOrderValue && minOrderFormatted);
+  const hasFreeShipping = Boolean(
+    store?.freeShippingThreshold && freeShippingFormatted,
+  );
+  const hasSupportContacts = Boolean(supportEmail || whatsappUrl);
+  const hasShoppingInfo = hasMinOrder || hasFreeShipping;
+  const currency =
+    store?.freeShippingThreshold?.currency?.toUpperCase() ||
+    store?.minOrderValue?.currency?.toUpperCase();
+
   return (
-    <footer className="store-footer">
+    <footer className="store-footer" aria-label="Website footer">
       <div className="wrap footer-grid">
+        {/* Column 1: Brand */}
         <div className="footer-brand">
           <Link href="/" className="brand" aria-label="Bihar Basket home">
             <span className="brand-mark">BB</span>
-            <div><strong>BIHAR</strong><small>BASKET</small></div>
+            <div>
+              <strong>Bihari Bazaar</strong>
+            </div>
           </Link>
-          <p>Authentic flavours from Bihar, shared with homes across America.</p>
-          <span className="footer-origin"><MapPin size={14} /> From Bihar, with love</span>
+          <p>
+            Traditional food from Bihar, made by local kitchens and women&apos;s self-help groups.
+          </p>
         </div>
-        <div>
-          <h4>Discover</h4>
-          <Link href="/shop">Shop all products</Link>
-          <Link href="/categories">Shop by category</Link>
-          <Link href="/shop?sort=popular">Best sellers</Link>
-          <Link href="/#story">Our story</Link>
+
+        {/* Column 2: Shop */}
+        <div className={`footer-col ${openSection === 'shop' ? 'open' : ''}`}>
+          <button
+            type="button"
+            className="footer-col-toggle"
+            aria-expanded={openSection === 'shop'}
+            onClick={() => toggleSection('shop')}
+          >
+            <span>Shop</span>
+            <ChevronDown size={15} />
+          </button>
+          <h4 className="footer-col-heading">Shop</h4>
+          <div className="footer-col-body">
+            <Link href="/shop">All products</Link>
+            <Link href="/shop?q=gift%20box">Gift boxes</Link>
+            <Link href="/account/orders">Track my order</Link>
+          </div>
         </div>
-        <div>
-          <h4>Your account</h4>
-          <Link href="/account">My profile</Link>
-          <Link href="/account/orders">Order history</Link>
-          <Link href="/account/addresses">Saved addresses</Link>
-          <Link href="/account/wishlist">Wishlist</Link>
+
+        {/* Column 3: Published pages */}
+        <div className={`footer-col ${openSection === 'policies' ? 'open' : ''}`}>
+          <button
+            type="button"
+            className="footer-col-toggle"
+            aria-expanded={openSection === 'policies'}
+            onClick={() => toggleSection('policies')}
+          >
+            <span>Policies</span>
+            <ChevronDown size={15} />
+          </button>
+          <h4 className="footer-col-heading">Policies</h4>
+          <div className="footer-col-body">
+            {loading && pages.length === 0 ? (
+              <span className="footer-muted-note">Loading policies...</span>
+            ) : pages.length > 0 ? (
+              pages.map((page) => (
+                <Link
+                  key={page.slug}
+                  href={`/pages/${encodeURIComponent(page.slug)}`}
+                >
+                  {page.title}
+                </Link>
+              ))
+            ) : (
+              <span className="footer-muted-note">
+                {pagesLoadFailed
+                  ? 'Published pages could not be loaded.'
+                  : 'No published pages are currently available.'}
+              </span>
+            )}
+          </div>
         </div>
-        <div className="footer-contact">
-          <h4>We’re here to help</h4>
-          <p>Questions about an order or our products?</p>
-          <a className="footer-email" href="mailto:hello@biharbasket.com">
-            hello@biharbasket.com <ArrowUpRight size={14} />
-          </a>
-          <small>We’d love to hear from you.</small>
+
+        {/* Column 4: Store support and shopping information */}
+        <div
+          id="footer-support"
+          className={`footer-col footer-contact ${openSection === 'help' ? 'open' : ''}`}
+        >
+          <button
+            type="button"
+            className="footer-col-toggle"
+            aria-expanded={openSection === 'help'}
+            onClick={() => toggleSection('help')}
+          >
+            <span>Help</span>
+            <ChevronDown size={15} />
+          </button>
+          <h4 className="footer-col-heading">Help</h4>
+
+          <div className="footer-col-body">
+            {loading && !store ? (
+              <span className="footer-muted-note">Loading store details...</span>
+            ) : (
+              <>
+                {hasSupportContacts && (
+                  <div className="footer-info-group">
+                    <span className="footer-sublabel">Support</span>
+                    {supportEmail && (
+                      <a
+                        className="footer-contact-link"
+                        href={`mailto:${supportEmail}`}
+                      >
+                        <Mail size={14} />
+                        <span>{supportEmail}</span>
+                        <ArrowUpRight size={13} />
+                      </a>
+                    )}
+                    {whatsappUrl && supportWhatsapp && (
+                      <a
+                        className="footer-contact-link"
+                        href={whatsappUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <MessageCircle size={14} />
+                        <span>WhatsApp: {supportWhatsapp}</span>
+                        <ArrowUpRight size={13} />
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {hasShoppingInfo && (
+                  <div className="footer-info-group footer-shopping-info">
+                    <span className="footer-sublabel">Shopping Information</span>
+                    {hasMinOrder && (
+                      <div className="footer-metric-row">
+                        <PackageCheck size={14} />
+                        <div>
+                          <small>Minimum Order Value</small>
+                          <b>
+                            {minOrderFormatted}
+                            {isZeroMoney(store?.minOrderValue)
+                              ? ' (No minimum)'
+                              : ''}
+                          </b>
+                        </div>
+                      </div>
+                    )}
+                    {hasFreeShipping && (
+                      <div className="footer-metric-row">
+                        <Truck size={14} />
+                        <div>
+                          <small>Free Shipping Threshold</small>
+                          <b>Orders {freeShippingFormatted}+</b>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {!hasSupportContacts && !hasShoppingInfo && (
+                  <span className="footer-muted-note">
+                    {storeLoadFailed
+                      ? 'Store information could not be loaded.'
+                      : 'Customer support details are currently unavailable.'}
+                  </span>
+                )}
+              </>
+            )}
+          </div>
         </div>
       </div>
+
       <div className="wrap footer-bottom">
-        <span>© {new Date().getFullYear()} Bihar Basket</span>
-        <span>Authentic flavours. Shared with love.</span>
+        <span>© {new Date().getFullYear()} Bihari Bazaar. All rights reserved.</span>
+        <span>
+          {currency ? `Prices in ${currency} · ` : ''}
+          Ships to all 50 US states
+        </span>
       </div>
     </footer>
   );

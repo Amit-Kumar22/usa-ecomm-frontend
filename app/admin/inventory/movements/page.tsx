@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Download } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, Download } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { movementService } from '../../../../services/inventory/movement.service';
@@ -127,9 +128,14 @@ function LedgerInner() {
           <h1 className="page-title">Inventory Ledger</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>Immutable inventory movement ledger.</p>
         </div>
-        <button type="button" className="btn primary" onClick={handleExport} disabled={exporting}>
-          <Download size={16} /> {exporting ? 'Exporting...' : 'Export Ledger'}
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/admin/inventory" className="btn ghost">
+            <ArrowLeft size={16} /> Back to Inventory
+          </Link>
+          <button type="button" className="btn primary" onClick={handleExport} disabled={exporting}>
+            <Download size={16} /> {exporting ? 'Exporting...' : 'Export Ledger'}
+          </button>
+        </div>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}

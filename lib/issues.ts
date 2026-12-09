@@ -1,3 +1,4 @@
+import { formatDateTime } from './payments';
 import type { BadgeTone } from './payments';
 import type {
   AdminIssue,
@@ -81,6 +82,24 @@ export function isOpenIssue(issue?: Pick<Issue, 'status'> | null): boolean {
 
 export function issueUnitCount(issue?: Pick<Issue, 'items'> | null): number {
   return (issue?.items ?? []).reduce((total, item) => total + (Number(item.quantity) || 0), 0);
+}
+
+export function issueReportingWindow(value?: string | null): { canReport: boolean; label: string } {
+  if (!value) return { canReport: false, label: 'Issue reporting is not available for this order.' };
+  const deadline = new Date(value);
+  if (Number.isNaN(deadline.getTime())) {
+    return { canReport: false, label: 'The issue reporting deadline is unavailable.' };
+  }
+  if (deadline.getTime() <= Date.now()) {
+    return {
+      canReport: false,
+      label: `The reporting window closed on ${formatDateTime(value)}.`,
+    };
+  }
+  return {
+    canReport: true,
+    label: `You can report an issue until ${formatDateTime(value)}.`,
+  };
 }
 
 export function issueProductNames(issue?: Pick<Issue, 'items'> | null): string {

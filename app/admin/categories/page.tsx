@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
+import Link from 'next/link';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminCategoryService } from '../../../services/admin/admin-category.service';
@@ -140,13 +141,18 @@ function CategoriesInner() {
             Manage catalog categories, hierarchy, ordering, and publishing state.
           </p>
         </div>
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => openModal('create', null)}
-        >
-          <Plus size={16} /> Add Category
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/admin/products" className="btn ghost">
+            <ArrowLeft size={16} /> Back to Products
+          </Link>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => openModal('create', null)}
+          >
+            <Plus size={16} /> Add Category
+          </button>
+        </div>
       </div>
 
       <div className="kpi-grid">

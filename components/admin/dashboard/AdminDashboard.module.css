@@ -1,0 +1,400 @@
+.pageHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.pageHeadCopy {
+  min-width: 180px;
+}
+
+.pageHead .pageSub {
+  margin-bottom: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.filterField {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.filterField select,
+.filterField input {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  padding: 6px 9px;
+  font: inherit;
+  font-size: 12px;
+}
+
+.rangeSelect {
+  min-width: 138px;
+}
+
+.dateFields {
+  display: flex;
+  gap: 6px;
+}
+
+.dateField {
+  width: 132px;
+}
+
+.refreshButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  white-space: nowrap;
+}
+
+.refreshButton:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+.periodLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 12px;
+  margin: 8px 0 16px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.periodLine strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.periodDivider {
+  width: 1px;
+  height: 12px;
+  background: var(--line);
+}
+
+.validation {
+  width: 100%;
+  color: #b42318;
+  font-size: 11px;
+}
+
+.metricSection {
+  margin-bottom: 16px;
+}
+
+.sectionTitle {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  text-transform: uppercase;
+}
+
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.kpiCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  min-height: 78px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 5px 16px rgba(14, 51, 36, .035);
+}
+
+.kpiIcon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  place-items: center;
+  border-radius: 9px;
+  background: #edf5ef;
+  color: var(--green);
+}
+
+.kpiIcon.saffron {
+  background: #fff5e3;
+  color: #a56a11;
+}
+
+.kpiIcon.blue {
+  background: #edf4fa;
+  color: #3c6b8f;
+}
+
+.kpiIcon.red {
+  background: #fdf0ee;
+  color: #b5473a;
+}
+
+.kpiCopy {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.kpiLabel {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.kpiValue {
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  font-size: 19px;
+  line-height: 1.15;
+  font-weight: 700;
+}
+
+.kpiDetail {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.25;
+}
+
+.reportGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.reportPanel {
+  min-width: 0;
+  margin-bottom: 0;
+  padding: 14px;
+  border-radius: 14px;
+}
+
+.chartLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.chartLegend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.breakdownList {
+  display: grid;
+  gap: 11px;
+  max-height: 310px;
+  overflow: auto;
+  margin: 0;
+  padding: 2px 3px 2px 0;
+  list-style: none;
+}
+
+.breakdownRow {
+  display: grid;
+  grid-template-columns: minmax(66px, 100px) minmax(30px, 1fr) 42px minmax(78px, auto);
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.breakdownLabel,
+.breakdownAmount {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.breakdownLabel {
+  color: var(--ink);
+}
+
+.breakdownAmount {
+  color: var(--muted);
+  text-align: right;
+  font-size: 10px;
+}
+
+.breakdownCount {
+  color: var(--ink);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.barTrack {
+  display: block;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #f0eee7;
+}
+
+.barFill {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  background: var(--green-light);
+}
+
+.emptyState {
+  margin: 0;
+  padding: 22px 10px;
+  color: var(--muted);
+  text-align: center;
+  font-size: 12px;
+}
+
+.productTableWrap {
+  overflow-x: auto;
+}
+
+.productTable {
+  min-width: 560px;
+}
+
+.productId {
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.loadingGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+  margin: 14px 0;
+}
+
+.loadingCard {
+  height: 78px;
+  border-radius: 13px;
+}
+
+.loadingPanel {
+  height: 220px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+}
+
+.errorPanel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.errorMessage {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+}
+
+@media (max-width: 1050px) {
+  .kpiGrid,
+  .loadingGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pageHead {
+    flex-direction: column;
+  }
+
+  .toolbar {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 720px) {
+  .reportGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .kpiGrid,
+  .loadingGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .toolbar {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .filterField {
+    flex: 1 1 100%;
+  }
+
+  .dateFields {
+    width: 100%;
+  }
+
+  .dateField {
+    flex: 1 1 50%;
+    width: auto;
+    min-width: 0;
+  }
+
+  .refreshButton {
+    flex: 1;
+  }
+
+  .kpiCard {
+    gap: 8px;
+    min-height: 72px;
+    padding: 10px;
+  }
+
+  .kpiIcon {
+    width: 26px;
+    height: 26px;
+    flex-basis: 26px;
+  }
+
+  .kpiValue {
+    font-size: 17px;
+  }
+
+  .breakdownRow {
+    grid-template-columns: minmax(54px, 76px) minmax(20px, 1fr) 34px minmax(68px, auto);
+    gap: 5px;
+    font-size: 10px;
+  }
+
+  .breakdownAmount {
+    font-size: 9px;
+  }
+}

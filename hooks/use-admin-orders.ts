@@ -34,6 +34,7 @@ export interface UseAdminOrdersResult {
   setPage: (page: number) => void;
   setSize: (size: number) => void;
   refresh: () => void;
+  setStatus: (status: OrderFilterValues['status']) => void;
 }
 
 const EMPTY_META = { page: 0, size: 20, totalElements: 0, totalPages: 0 };
@@ -159,6 +160,13 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
 
   const refresh = useCallback(() => setReloadKey((key) => key + 1), []);
 
+  const setStatus = useCallback((status: OrderFilterValues['status']) => {
+    const next = { ...draft, status };
+    setDraft(next);
+    setApplied(next);
+    setPageState(0);
+  }, [draft]);
+
   const meta = useMemo(
     () => ({
       page: result.page,
@@ -190,6 +198,7 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
     setPage,
     setSize,
     refresh,
+    setStatus,
   };
 }
 

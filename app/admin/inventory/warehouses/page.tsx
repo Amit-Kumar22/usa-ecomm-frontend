@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Plus } from 'lucide-react';
+import Link from 'next/link';
+import { ArrowLeft, Plus } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { warehouseService } from '../../../../services/inventory/warehouse.service';
@@ -159,9 +160,14 @@ function WarehousesInner() {
           <h1 className="page-title">Warehouses</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>Manage warehouse locations and contact details.</p>
         </div>
-        <button type="button" className="btn primary" onClick={() => openModal('create', null)}>
-          <Plus size={16} /> Add Warehouse
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <Link href="/admin/inventory" className="btn ghost">
+            <ArrowLeft size={16} /> Back to Inventory
+          </Link>
+          <button type="button" className="btn primary" onClick={() => openModal('create', null)}>
+            <Plus size={16} /> Add Warehouse
+          </button>
+        </div>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}

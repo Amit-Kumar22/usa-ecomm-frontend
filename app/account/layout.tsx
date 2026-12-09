@@ -5,23 +5,25 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import ProtectedRoute from '../../components/auth/ProtectedRoute';
 import StoreHeader from '../../components/layout/StoreHeader';
+import { useAuth } from '../../context/AuthContext';
 
 const links = [
-  { href: '/account', label: 'My Account' },
-  { href: '/account/profile', label: 'Personal Information' },
-  { href: '/account/privacy', label: 'Privacy & Security' },
-  { href: '/account/security', label: 'Security' },
-  { href: '/account/addresses', label: 'Saved Addresses' },
-  { href: '/account/orders', label: 'My Orders' },
-  { href: '/account/wishlist', label: 'Wishlist' },
+  { href: '/account/orders', label: 'My orders' },
+  { href: '/account/reviews', label: 'My reviews' },
+  { href: '/account/profile', label: 'Profile & settings' },
+  { href: '/account/wishlist', label: 'Wishlist & alerts' },
+  { href: '/account/notifications', label: 'Notifications' },
 ];
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { logout } = useAuth();
+  const isIssueReportPage = pathname.includes('/issues/new');
+  const isNotificationsPage = pathname.startsWith('/account/notifications');
   return (
     <ProtectedRoute>
       <StoreHeader />
-      <main className="wrap account-shell">
+      <main className={`wrap account-shell ${pathname.startsWith('/account/orders') || pathname.startsWith('/account/reviews') || isNotificationsPage ? 'orders-account-shell' : ''} ${pathname.startsWith('/account/profile') ? 'profile-account-shell' : ''} ${isIssueReportPage ? 'issue-report-account-shell' : ''} ${isNotificationsPage ? 'notifications-account-shell' : ''}`}>
         <aside className="account-nav">
           {links.map((l) => (
             <Link
@@ -32,6 +34,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
               {l.label}
             </Link>
           ))}
+          <button className="account-nav-signout" type="button" onClick={logout}>Sign out</button>
         </aside>
         <div className="account-main">{children}</div>
       </main>
