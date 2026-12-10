@@ -67,6 +67,8 @@ export default function CatalogListing({
   const searchParams = useSearchParams();
 
   const q = searchParams.get('q') || '';
+  const searchQuery = q.trim();
+  const isSearch = Boolean(searchQuery);
   const queryCategory = searchParams.get('category') || '';
   const queryCollection = searchParams.get('collection') || '';
   const minPrice = searchParams.get('minPrice') || '';
@@ -286,7 +288,12 @@ export default function CatalogListing({
     inStock,
   };
 
-  const headingTitle = title || (mode === 'shop' ? 'All Products' : humanizeSlug(category || collection));
+  const headingTitle = isSearch
+    ? `Results for "${searchQuery}"`
+    : title || (mode === 'shop' ? 'All Products' : humanizeSlug(category || collection));
+  const displayBreadcrumbs = isSearch
+    ? [{ label: 'Home', href: '/' }, { label: 'Search' }]
+    : breadcrumbs;
 
   return (
     <main>
@@ -296,9 +303,9 @@ export default function CatalogListing({
         onSearchSubmit={(nextQ) => updateParams({ q: nextQ || null })}
       />
 
-      {breadcrumbs && breadcrumbs.length > 0 && (
+      {displayBreadcrumbs && displayBreadcrumbs.length > 0 && (
         <nav className="wrap catalog-breadcrumbs" aria-label="Breadcrumb">
-          {breadcrumbs.map((crumb, i) => (
+          {displayBreadcrumbs.map((crumb, i) => (
             <React.Fragment key={`${crumb.label}-${i}`}>
               {i > 0 && <span className="crumb-sep">/</span>}
               {crumb.href ? <Link href={crumb.href}>{crumb.label}</Link> : <span aria-current="page">{crumb.label}</span>}
@@ -307,11 +314,11 @@ export default function CatalogListing({
         </nav>
       )}
 
-      <section className="listing-content wrap is-plp">
+      <section className={`listing-content wrap is-plp${isSearch ? ' is-search' : ''}`}>
         <div className="listing-heading">
           <div className="listing-heading-copy">
             <p className="listing-kicker">
-              {mode === 'category' ? 'Category' : mode === 'collection' ? 'Collection' : 'Shop the collection'}
+              {isSearch ? 'Search results' : mode === 'category' ? 'Category' : mode === 'collection' ? 'Collection' : 'Shop the collection'}
             </p>
             <h2>
               {headingTitle}
@@ -319,7 +326,7 @@ export default function CatalogListing({
                 {totalElements} {totalElements === 1 ? 'product' : 'products'}
               </span>
             </h2>
-            {description && (
+            {description && !isSearch && (
               <p className="listing-sub">{description}</p>
             )}
           </div>
@@ -346,7 +353,7 @@ export default function CatalogListing({
           </div>
         </div>
 
-        {mode === 'shop' && categoriesTree.length > 0 && (
+        {mode === 'shop' && !isSearch && categoriesTree.length > 0 && (
           <div className="catalog-cat-rail" aria-label="Shop by category">
             <button
               type="button"

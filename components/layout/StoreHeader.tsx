@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronDown, Heart, MapPin, Search, ShoppingBag } from 'lucide-react';
+import { ChevronDown, Heart, MapPin, Menu, Search, ShoppingBag, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { AuthNavbarLink } from '../auth/AuthNavbarLink';
@@ -31,11 +31,38 @@ export default function StoreHeader({
   const pathname = usePathname();
   const [query, setQuery] = useState(initialQuery);
   const [categories, setCategories] = useState<CategoryNode[]>([]);
+  const [navigationOpen, setNavigationOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setQuery(initialQuery);
   }, [initialQuery]);
+
+  useEffect(() => {
+    setNavigationOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!navigationOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNavigationOpen(false);
+    };
+    const closeOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setNavigationOpen(false);
+    };
+    const desktopQuery = window.matchMedia('(min-width: 1025px)');
+    window.addEventListener('keydown', closeOnEscape);
+    desktopQuery.addEventListener('change', closeOnDesktop);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', closeOnEscape);
+      desktopQuery.removeEventListener('change', closeOnDesktop);
+    };
+  }, [navigationOpen]);
 
   useEffect(() => {
     if (!showSubNav) return;
@@ -89,9 +116,40 @@ export default function StoreHeader({
         </Link>
 
         {showSubNav && (
-          <nav className="nav" aria-label="Main navigation">
+          <button
+            type="button"
+            className="mobile-menu"
+            aria-label={navigationOpen ? 'Close main navigation' : 'Open main navigation'}
+            aria-controls="store-main-navigation"
+            aria-expanded={navigationOpen}
+            onClick={() => setNavigationOpen((open) => !open)}
+          >
+            {navigationOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        )}
+
+        {showSubNav && (
+          <nav
+            id="store-main-navigation"
+            className={`nav${navigationOpen ? ' show' : ''}`}
+            aria-label="Main navigation"
+          >
+            <button
+              type="button"
+              className="mobile-nav-close"
+              onClick={() => setNavigationOpen(false)}
+              aria-label="Close main navigation"
+            >
+              <X size={19} />
+              <span>Close</span>
+            </button>
             <div className="nav-inner">
-              <div className="nav-links">
+              <div
+                className="nav-links"
+                onClick={(event) => {
+                  if ((event.target as HTMLElement).closest('a')) setNavigationOpen(false);
+                }}
+              >
                 <Link href="/shop">Shop all</Link>
                 <Link href={categoryLink('Snacks')}>Snacks</Link>
                 <Link href={categoryLink('Sweets')}>Sweets</Link>
@@ -100,6 +158,15 @@ export default function StoreHeader({
               </div>
             </div>
           </nav>
+        )}
+        {navigationOpen && (
+          <button
+            type="button"
+            className="mobile-nav-backdrop"
+            aria-label="Close main navigation"
+            tabIndex={-1}
+            onClick={() => setNavigationOpen(false)}
+          />
         )}
 
         {showLocation && (
