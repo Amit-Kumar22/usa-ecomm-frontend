@@ -66,6 +66,17 @@ async function proxyApiRequest(request: NextRequest): Promise<Response> {
   hopByHopHeaders.forEach((header) => responseHeaders.delete(header));
   responseHeaders.set('cache-control', 'no-store');
 
+  // The backend returns absolute URLs on its own (HTTP) origin, e.g. for media.
+  // Make them relative so the browser loads them through this site's proxy
+  // instead of hitting the backend directly (blocked as mixed content on HTTPS).
+  if (responseHeaders.get('content-type')?.includes('json')) {
+    const text = (await upstreamResponse.text()).split(base.origin).join('');
+    return new Response(text, {
+      status: upstreamResponse.status,
+      headers: responseHeaders,
+    });
+  }
+
   return new Response(upstreamResponse.body, {
     status: upstreamResponse.status,
     headers: responseHeaders,

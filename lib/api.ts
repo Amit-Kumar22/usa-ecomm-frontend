@@ -169,7 +169,10 @@ function buildApiError(status: number, data: unknown): ApiError {
 }
 
 async function parseResponseBody(res: Response): Promise<unknown> {
-  const text = await res.text();
+  let text = await res.text();
+  // Server-side calls go straight to the backend; make its absolute URLs
+  // relative so rendered pages load media through this site's /media proxy.
+  if (typeof window === 'undefined' && text) text = text.split(getApiBase()).join('');
   if (!text) return null;
   try {
     return JSON.parse(text);
