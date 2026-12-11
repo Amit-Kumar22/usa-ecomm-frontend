@@ -24,9 +24,6 @@ export function getApiBase() {
   ) {
     throw new Error('API_BASE_URL must contain only an HTTP(S) origin.');
   }
-  if (process.env.NODE_ENV === 'production' && base.protocol !== 'https:') {
-    throw new Error('API_BASE_URL must use HTTPS in production.');
-  }
 
   return base.origin;
 }

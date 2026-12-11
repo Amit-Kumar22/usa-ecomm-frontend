@@ -41,9 +41,6 @@ async function proxyApiRequest(request: NextRequest): Promise<Response> {
   ) {
     return configurationError('API_BASE_URL must contain only an HTTP(S) origin.', 500);
   }
-  if (process.env.NODE_ENV === 'production' && base.protocol !== 'https:') {
-    return configurationError('API_BASE_URL must use HTTPS in production.', 500);
-  }
 
   const upstreamUrl = new URL(
     `${request.nextUrl.pathname}${request.nextUrl.search}`,
