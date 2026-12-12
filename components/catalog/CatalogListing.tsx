@@ -56,8 +56,6 @@ function parseNumber(value: string | null): number | undefined {
 
 export default function CatalogListing({
   mode,
-  title,
-  description,
   breadcrumbs,
   lockedCategory,
   lockedCollection,
@@ -288,9 +286,6 @@ export default function CatalogListing({
     inStock,
   };
 
-  const headingTitle = isSearch
-    ? `Results for "${searchQuery}"`
-    : title || (mode === 'shop' ? 'All Products' : humanizeSlug(category || collection));
   const displayBreadcrumbs = isSearch
     ? [{ label: 'Home', href: '/' }, { label: 'Search' }]
     : breadcrumbs;
@@ -315,21 +310,47 @@ export default function CatalogListing({
       )}
 
       <section className={`listing-content wrap is-plp${isSearch ? ' is-search' : ''}`}>
-        <div className="listing-heading">
-          <div className="listing-heading-copy">
-            <p className="listing-kicker">
-              {isSearch ? 'Search results' : mode === 'category' ? 'Category' : mode === 'collection' ? 'Collection' : 'Shop the collection'}
-            </p>
-            <h2>
-              {headingTitle}
-              <span className="listing-count">
-                {totalElements} {totalElements === 1 ? 'product' : 'products'}
-              </span>
-            </h2>
-            {description && !isSearch && (
-              <p className="listing-sub">{description}</p>
+        <div className="listing-controls">
+          {mode === 'shop' && !isSearch && categoriesTree.length > 0 && (
+            <div className="catalog-cat-rail" aria-label="Shop by category">
+              <button
+                type="button"
+                aria-pressed={!queryCategory}
+                className={`catalog-cat-pill${!queryCategory ? ' active' : ''}`}
+                onClick={() => updateParams({ category: null })}
+              >
+                All products
+              </button>
+              {categoriesTree.map((c) => (
+                <button
+                  key={c.slug}
+                  type="button"
+                  aria-pressed={queryCategory === c.slug}
+                  className={`catalog-cat-pill${queryCategory === c.slug ? ' active' : ''}`}
+                  onClick={() => updateParams({ category: c.slug })}
+                >
+                  {c.name}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <p className="listing-summary">
+            {isSearch && (
+              <>
+                Results for <strong>&quot;{searchQuery}&quot;</strong>
+                <span className="listing-summary-sep">·</span>
+              </>
             )}
-          </div>
+            {loading ? (
+              'Loading products…'
+            ) : (
+              <>
+                {totalElements} {totalElements === 1 ? 'product' : 'products'}
+              </>
+            )}
+          </p>
+
           <div className="listing-toolbar">
             <button
               type="button"
@@ -352,30 +373,6 @@ export default function CatalogListing({
             </label>
           </div>
         </div>
-
-        {mode === 'shop' && !isSearch && categoriesTree.length > 0 && (
-          <div className="catalog-cat-rail" aria-label="Shop by category">
-            <button
-              type="button"
-              aria-pressed={!queryCategory}
-              className={`catalog-cat-pill${!queryCategory ? ' active' : ''}`}
-              onClick={() => updateParams({ category: null })}
-            >
-              All products
-            </button>
-            {categoriesTree.map((c) => (
-              <button
-                key={c.slug}
-                type="button"
-                aria-pressed={queryCategory === c.slug}
-                className={`catalog-cat-pill${queryCategory === c.slug ? ' active' : ''}`}
-                onClick={() => updateParams({ category: c.slug })}
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-        )}
 
         <div className="listing-layout">
           <aside

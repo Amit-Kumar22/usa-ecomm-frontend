@@ -9,11 +9,12 @@ import { isWarehouseRole, normalizeRole } from '../../lib/authHelpers';
 import styles from './AdminSidebar.module.css';
 
 type SidebarItem = { href: string; label: string; exact?: boolean };
-type SidebarSection = { label: string; items: SidebarItem[] };
+type SidebarSection = { label: string; items: SidebarItem[]; collapsible?: boolean };
 
 const adminSections: SidebarSection[] = [
   {
     label: 'Overview',
+    collapsible: true,
     items: [
       { href: '/admin/dashboard', label: 'Dashboard' },
       { href: '/admin/reports', label: 'Reports' },
@@ -21,6 +22,7 @@ const adminSections: SidebarSection[] = [
   },
   {
     label: 'Sales',
+    collapsible: true,
     items: [
       { href: '/admin/orders', label: 'Orders' },
       { href: '/admin/payments', label: 'Payments' },
@@ -37,7 +39,6 @@ const adminSections: SidebarSection[] = [
     label: 'Catalog & stock',
     items: [
       { href: '/admin/products', label: 'Products' },
-      { href: '/admin/media', label: 'Media' },
       { href: '/admin/inventory', label: 'Inventory' },
       { href: '/admin/procurement', label: 'Suppliers & POs', exact: true },
     ],
@@ -49,11 +50,19 @@ const adminSections: SidebarSection[] = [
       { href: '/admin/shipping/rates', label: 'Shipping rates' },
       { href: '/admin/duties', label: 'Duties & tax' },
       { href: '/admin/coupons', label: 'Coupons' },
-      { href: '/admin/pages', label: 'Content pages' },
       { href: '/admin/settings', label: 'Settings' },
       { href: '/admin/users', label: 'Users & audit' },
       { href: '/admin/customers', label: 'Customers' },
       { href: '/admin/warehouse', label: 'Warehouse app' },
+    ],
+  },
+  {
+    label: 'Project Settings',
+    collapsible: true,
+    items: [
+      { href: '/admin/banners', label: 'Banner' },
+      { href: '/admin/media', label: 'Media' },
+      { href: '/admin/pages', label: 'Content Page' },
     ],
   },
 ];
@@ -91,7 +100,7 @@ export default function AdminSidebar({
   onClose?: () => void;
 }) {
   const pathname = usePathname();
-  const [overviewOpen, setOverviewOpen] = useState(true);
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
   const { isAdmin, isStaff, user } = useAuth();
   const limited = isStaff && !isAdmin;
   const canWarehouse = isAdmin || isWarehouseRole(user?.role);
@@ -103,6 +112,7 @@ export default function AdminSidebar({
       ...(!warehouseOnly ? [
         {
           label: 'Sales',
+          collapsible: true,
           items: [{ href: '/admin/orders', label: 'Orders' }],
         },
         { label: 'Customer support', items: issueItems },
@@ -119,6 +129,25 @@ export default function AdminSidebar({
       ? pathname === item.href
       : pathname === item.href || pathname.startsWith(`${item.href}/`)
   );
+
+  const isSectionOpen = (label: string) => Boolean(openSections[label]);
+  const toggleSection = (label: string) => {
+    setOpenSections((current) => ({ ...current, [label]: !current[label] }));
+  };
+
+  const renderSidebarLink = (item: SidebarItem) => {
+    const active = isLinkActive(item);
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        className={`${styles.link} ${active ? styles.active : ''}`}
+        aria-current={active ? 'page' : undefined}
+      >
+        {item.label}
+      </Link>
+    );
+  };
 
   return (
     <aside className={`admin-sidebar ${styles.sidebar} ${open ? 'is-open' : ''}`}>
@@ -149,37 +178,25 @@ export default function AdminSidebar({
       >
         {sections.map((section) => (
           <div className={styles.section} key={section.label}>
-            {section.label === 'Overview' ? (
+            {section.collapsible ? (
               <>
                 <button
                   type="button"
                   className={styles.sectionTitleButton}
-                  onClick={() => setOverviewOpen((current) => !current)}
-                  aria-expanded={overviewOpen}
-                  aria-controls="overview-section-items"
+                  onClick={() => toggleSection(section.label)}
+                  aria-expanded={isSectionOpen(section.label)}
+                  aria-controls={`${section.label}-items`}
                 >
                   <span>{section.label}</span>
                   <ChevronDown
                     size={12}
-                    className={`${styles.sectionChevron} ${overviewOpen ? styles.sectionChevronOpen : ''}`}
+                    className={`${styles.sectionChevron} ${isSectionOpen(section.label) ? styles.sectionChevronOpen : ''}`}
                     aria-hidden="true"
                   />
                 </button>
-                {overviewOpen && (
-                  <div id="overview-section-items" className={styles.sectionItems}>
-                    {section.items.map((item) => {
-                      const active = isLinkActive(item);
-                      return (
-                        <Link
-                          key={item.href}
-                          href={item.href}
-                          className={`${styles.link} ${active ? styles.active : ''}`}
-                          aria-current={active ? 'page' : undefined}
-                        >
-                          {item.label}
-                        </Link>
-                      );
-                    })}
+                {isSectionOpen(section.label) && (
+                  <div id={`${section.label}-items`} className={styles.sectionItems}>
+                    {section.items.map(renderSidebarLink)}
                   </div>
                 )}
               </>
@@ -190,19 +207,7 @@ export default function AdminSidebar({
                 >
                   {section.label}
                 </h2>
-                {section.items.map((item) => {
-                  const active = isLinkActive(item);
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      className={`${styles.link} ${active ? styles.active : ''}`}
-                      aria-current={active ? 'page' : undefined}
-                    >
-                      {item.label}
-                    </Link>
-                  );
-                })}
+                {section.items.map(renderSidebarLink)}
               </>
             )}
           </div>

@@ -8,7 +8,6 @@ import { useAuth } from '../../../context/AuthContext';
 import { adminProductService } from '../../../services/admin/admin-product.service';
 import { adminCategoryService } from '../../../services/admin/admin-category.service';
 import { adminCollectionService } from '../../../services/admin/admin-collection.service';
-import { adminBannerService } from '../../../services/admin/admin-banner.service';
 import type { AdminCategory } from '../../../types/category.types';
 import type { AdminProductSummary, ProductStatus } from '../../../types/product.types';
 import type { CsvImportReport } from '../../../types/product-csv.types';
@@ -31,7 +30,6 @@ function ProductsInner() {
   const [catalogCounts, setCatalogCounts] = useState({
     categories: 0,
     collections: 0,
-    banners: 0,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -92,16 +90,15 @@ function ProductsInner() {
       .catch(() => {
         /* ignore category fetch error here; product table still works */
       });
-    Promise.all([
-      adminCollectionService.list(accessToken).catch(() => []),
-      adminBannerService.list(accessToken).catch(() => []),
-    ]).then(([collections, banners]) => {
-      setCatalogCounts((current) => ({
-        ...current,
-        collections: Array.isArray(collections) ? collections.length : 0,
-        banners: Array.isArray(banners) ? banners.length : 0,
-      }));
-    });
+    adminCollectionService
+      .list(accessToken)
+      .catch(() => [])
+      .then((collections) => {
+        setCatalogCounts((current) => ({
+          ...current,
+          collections: Array.isArray(collections) ? collections.length : 0,
+        }));
+      });
   }, [accessToken]);
 
   const loadProducts = useCallback(async () => {
@@ -256,9 +253,6 @@ function ProductsInner() {
         </Link>
         <Link href="/admin/collections" className="catalog-tab">
           Collections <span>({catalogCounts.collections})</span>
-        </Link>
-        <Link href="/admin/banners" className="catalog-tab">
-          Home banners <span>({catalogCounts.banners})</span>
         </Link>
       </nav>
 

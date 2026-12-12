@@ -23,13 +23,6 @@ export default async function CategoriesPage() {
   return (
     <main>
       <StoreHeader showSubNav />
-      <section className="catalog-hero">
-        <div className="wrap catalog-hero-inner">
-          <p className="eyebrow">Browse</p>
-          <h1>Shop by Category</h1>
-          <p>Explore sweets, snacks, staples and regional specialities from Bihar.</p>
-        </div>
-      </section>
       <section className="wrap categories-page">
         {error ? (
           <div className="listing-state">

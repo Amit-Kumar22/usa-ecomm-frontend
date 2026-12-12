@@ -18714,3 +18714,177 @@ button.admin-review-photo-tile { cursor: zoom-in; }
 
   .listing-content.is-search .filter-toggle { display: none; }
 }
+
+/* Compact catalog summary (replaces the large page title) */
+.listing-summary {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: .01em;
+}
+
+.listing-summary strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.listing-summary-sep {
+  margin: 0 7px;
+  color: #b9b0a0;
+}
+
+.storefront-theme .categories-page {
+  padding-top: 22px;
+}
+
+@media (max-width: 720px) {
+  .listing-summary {
+    font-size: 12px;
+  }
+}
+
+/* Slightly smaller, compact navbar cart button */
+.storefront-theme .topbar .actions .bag {
+  min-height: 40px;
+  padding: 0 12px;
+  gap: 6px;
+  border-radius: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.storefront-theme .topbar .actions .bag svg {
+  width: 18px;
+  height: 18px;
+}
+
+.storefront-theme .topbar .actions .bag i {
+  top: -4px;
+  right: -4px;
+  width: 15px;
+  height: 15px;
+  min-width: 15px;
+  padding: 0 4px;
+  font-size: 9px;
+}
+
+@media (max-width: 1200px) {
+  .storefront-theme .topbar .actions .bag {
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 12px;
+  }
+
+  .storefront-theme .topbar .actions .bag svg {
+    width: 17px;
+    height: 17px;
+  }
+}
+
+@media (max-width: 900px) {
+  .storefront-theme .topbar .actions .bag {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+
+  .storefront-theme .topbar .actions .bag svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (max-width: 720px) {
+  .storefront-theme .topbar .actions .bag {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0 8px;
+    gap: 5px;
+    border-radius: 8px;
+    font-size: 10.5px;
+  }
+
+  .storefront-theme .topbar .actions .bag svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .storefront-theme .topbar .actions .bag i {
+    top: -4px;
+    right: -4px;
+    width: 13px;
+    height: 13px;
+    min-width: 13px;
+    padding: 0 3px;
+    font-size: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  .storefront-theme .topbar .actions .bag {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0 7px;
+  }
+}
+
+/* Catalog controls: filter/sort at the left, category pills on the same row */
+.storefront-theme .listing-content .listing-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.storefront-theme .listing-content .listing-controls .listing-toolbar {
+  flex: 0 0 auto;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.storefront-theme .listing-content .listing-controls .catalog-cat-rail {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  flex-wrap: nowrap;
+}
+
+.storefront-theme .listing-content .listing-controls .listing-summary {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* Tighten the space between the navbar/breadcrumbs and product content */
+.storefront-theme .listing-content.is-plp {
+  padding-top: 14px;
+}
+
+.storefront-theme .catalog-breadcrumbs {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+@media (max-width: 720px) {
+  .storefront-theme .listing-content .listing-controls .listing-summary {
+    order: 0;
+  }
+
+  .storefront-theme .listing-content .listing-controls .listing-toolbar {
+    order: 1;
+    width: auto;
+    justify-content: flex-end;
+  }
+
+  .storefront-theme .listing-content .listing-controls .catalog-cat-rail {
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .storefront-theme .listing-content.is-plp {
+    padding-top: 10px;
+  }
+}
