@@ -37,6 +37,7 @@ const adminSections: SidebarSection[] = [
   },
   {
     label: 'Catalog & stock',
+    collapsible: true,
     items: [
       { href: '/admin/products', label: 'Products' },
       { href: '/admin/inventory', label: 'Inventory' },
