@@ -31,8 +31,11 @@ export function getApiBase() {
   return validateApiBase(process.env.API_BASE_URL?.trim(), 'API_BASE_URL');
 }
 
+// Optional. When unset, the browser calls same-origin /api/v1/* and the
+// Next.js proxy (app/api/v1/[...path]/route.ts) forwards to API_BASE_URL.
 function getBrowserApiBase() {
-  return validateApiBase(process.env.NEXT_PUBLIC_API_BASE_URL?.trim(), 'NEXT_PUBLIC_API_BASE_URL');
+  const configured = process.env.NEXT_PUBLIC_API_BASE_URL?.trim();
+  return configured ? validateApiBase(configured, 'NEXT_PUBLIC_API_BASE_URL') : '';
 }
 
 export function buildUrl(path: string) {
