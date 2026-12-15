@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ChevronDown, Heart, MapPin, Menu, Search, ShoppingBag, X } from 'lucide-react';
+import { Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { AuthNavbarLink } from '../auth/AuthNavbarLink';
@@ -21,12 +21,11 @@ interface StoreHeaderProps {
 
 export default function StoreHeader({
   showSubNav = true,
-  showLocation = false,
   initialQuery = '',
   onSearchSubmit,
 }: StoreHeaderProps) {
   const { count: cartCount } = useCart();
-  const { requireAuth } = useAuth();
+  const { requireAuth, isAuthenticated } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [query, setQuery] = useState(initialQuery);
@@ -44,7 +43,6 @@ export default function StoreHeader({
 
   useEffect(() => {
     if (!navigationOpen) return;
-
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     const closeOnEscape = (event: KeyboardEvent) => {
@@ -56,7 +54,6 @@ export default function StoreHeader({
     const desktopQuery = window.matchMedia('(min-width: 1025px)');
     window.addEventListener('keydown', closeOnEscape);
     desktopQuery.addEventListener('change', closeOnDesktop);
-
     return () => {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', closeOnEscape);
@@ -107,12 +104,21 @@ export default function StoreHeader({
   return (
     <header className={`site-header${pathname === '/account/notifications' ? ' notifications-route' : ''}`}>
       <div className="announcement-bar">
-        <div className="announcement-inner">Handmade in Bihar, shipped to your door in the USA · Free shipping available</div>
+        <div className="announcement-inner">
+          <span>✦ Authentic Flavours of Bihar, Delivered Across the USA ✦</span>
+          <span className="announcement-extra">Free Shipping on Orders Over $49</span>
+        </div>
       </div>
+
       <div className="topbar wrap">
         <Link href="/" className="brand" aria-label="Bihar Basket Home">
-          <span className="brand-mark">BB</span>
-          <strong>Bihari Bazaar</strong>
+          <span className="brand-logo" aria-hidden>
+            <img className="brand-logo-image" src="/logo.jpeg" alt="" />
+          </span>
+          <span className="brand-wordmark">
+            <strong>Bihar Basket</strong>
+            <small>Authentic Flavours of Bihar</small>
+          </span>
         </Link>
 
         {showSubNav && (
@@ -129,88 +135,63 @@ export default function StoreHeader({
         )}
 
         {showSubNav && (
-          <nav
-            id="store-main-navigation"
-            className={`nav${navigationOpen ? ' show' : ''}`}
-            aria-label="Main navigation"
-          >
-            <button
-              type="button"
-              className="mobile-nav-close"
-              onClick={() => setNavigationOpen(false)}
-              aria-label="Close main navigation"
-            >
-              <X size={19} />
-              <span>Close</span>
-            </button>
+          <nav id="store-main-navigation" className={`nav${navigationOpen ? ' show' : ''}`} aria-label="Main navigation">
+            <div className="mobile-nav-head">
+              <span>Menu</span>
+              <button type="button" className="mobile-nav-close" onClick={() => setNavigationOpen(false)} aria-label="Close menu">
+                <X size={18} />
+              </button>
+            </div>
             <div className="nav-inner">
-              <div
-                className="nav-links"
-                onClick={(event) => {
-                  if ((event.target as HTMLElement).closest('a')) setNavigationOpen(false);
-                }}
-              >
-                <Link href="/shop">Shop all</Link>
+              <div className="nav-links" onClick={(event) => {
+                if ((event.target as HTMLElement).closest('a')) setNavigationOpen(false);
+              }}>
+                <Link href="/shop">Shop All</Link>
+                <Link href={categoryLink('Mithai')}>Mithai</Link>
                 <Link href={categoryLink('Snacks')}>Snacks</Link>
-                <Link href={categoryLink('Sweets')}>Sweets</Link>
                 <Link href={categoryLink('Pickles')}>Pickles</Link>
-                <Link href="/#story">Our story</Link>
+                <Link href="/shop?q=shagun">Shagun Boxes</Link>
               </div>
             </div>
           </nav>
         )}
-        {navigationOpen && (
-          <button
-            type="button"
-            className="mobile-nav-backdrop"
-            aria-label="Close main navigation"
-            tabIndex={-1}
-            onClick={() => setNavigationOpen(false)}
-          />
-        )}
-
-        {showLocation && (
-          <button type="button" className="location">
-            <MapPin size={16} />
-            <span>
-              <small>Deliver to</small>
-              <b>United States</b>
-            </span>
-            <ChevronDown size={14} />
-          </button>
-        )}
+        {navigationOpen && <button type="button" className="mobile-nav-backdrop" aria-label="Close menu" tabIndex={-1} onClick={() => setNavigationOpen(false)} />}
 
         <form className="search" onSubmit={handleSearch}>
-          <Search size={18} />
+          <Search size={17} />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search litti, thekua, khaja..."
+            placeholder="Search for thekua, khaja..."
             aria-label="Search authentic Bihari foods"
           />
-          <kbd>⌘ K</kbd>
         </form>
 
         <div className="actions">
-          <button
-            type="button"
-            aria-label="Wishlist"
-            onClick={() => requireAuth(() => router.push('/account/wishlist'))}
-          >
+          <button type="button" className="action-icon" aria-label="Wishlist" onClick={() => requireAuth(() => router.push('/account/wishlist'))}>
             <Heart size={20} />
             <span>Wishlist</span>
           </button>
           <NotificationBell />
-          <AuthNavbarLink />
-          <Link className="bag" href="/cart" aria-label="Shopping cart">
-            <ShoppingBag size={21} />
-            <i>{cartCount}</i>
+          {isAuthenticated ? <AuthNavbarLink /> : (
+            <button type="button" className="action-icon" aria-label="Account" onClick={() => router.push('/login')}>
+              <User size={20} />
+              <span>Account</span>
+            </button>
+          )}
+          <Link className="bag action-icon" href="/cart" aria-label="Shopping cart">
+            <span className="bag-icon-wrap">
+              <ShoppingBag size={20} />
+              <i>{cartCount}</i>
+            </span>
             <span>Cart</span>
           </Link>
         </div>
       </div>
-
+      <div className="header-ornament" aria-hidden>
+        <span />
+      </div>
     </header>
   );
 }

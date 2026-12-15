@@ -179,14 +179,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     clearSession();
-    router.push('/');
-  }, [clearSession, router]);
+    window.location.replace('/');
+  }, [clearSession]);
 
   const logoutAll = useCallback(async () => {
     try { await authService.logoutAll(accessToken); } catch { /* ignore */ }
     clearSession();
-    router.push('/');
-  }, [accessToken, clearSession, router]);
+    window.location.replace('/');
+  }, [accessToken, clearSession]);
 
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
     const raw = await authService.changePassword({ currentPassword, newPassword }, accessToken);

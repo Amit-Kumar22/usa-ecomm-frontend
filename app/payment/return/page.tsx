@@ -159,9 +159,9 @@ export default function PayPalReturnPage() {
   if (loading || !identifiersReady) {
     return (
       <>
-        <StoreHeader />
-        <main className="wrap" style={{ padding: '40px 0' }}>
-          <div className="account-card"><p className="muted">Loading payment confirmation...</p></div>
+        <StoreHeader showSubNav={false} showLocation={false} />
+        <main className="payment-page payment-result-page">
+          <div className="account-card payment-result-card"><p className="muted">Loading payment confirmation...</p></div>
         </main>
       </>
     );
@@ -170,9 +170,9 @@ export default function PayPalReturnPage() {
   if (!orderId) {
     return (
       <>
-        <StoreHeader />
-        <main className="wrap" style={{ padding: '40px 0' }}>
-          <div className="account-card">
+        <StoreHeader showSubNav={false} showLocation={false} />
+        <main className="payment-page payment-result-page">
+          <div className="account-card payment-result-card">
             <h1 className="page-title">Unable to identify your order</h1>
             <p>We could not match this PayPal return to an order. Check your orders for the latest status.</p>
             <Link className="btn primary" href="/account/orders">View my orders</Link>
@@ -185,9 +185,9 @@ export default function PayPalReturnPage() {
   if (!accessToken) {
     return (
       <>
-        <StoreHeader />
-        <main className="wrap" style={{ padding: '40px 0' }}>
-          <div className="account-card">
+        <StoreHeader showSubNav={false} showLocation={false} />
+        <main className="payment-page payment-result-page">
+          <div className="account-card payment-result-card">
             <h1 className="page-title">Sign in to check your payment</h1>
             <p>Your payment has not been confirmed on this page. Sign in, then check your order status.</p>
             <Link className="btn primary" href="/login">Sign in</Link>
@@ -200,9 +200,9 @@ export default function PayPalReturnPage() {
 
   return (
     <>
-      <StoreHeader />
-      <main className="wrap" style={{ padding: '40px 0' }}>
-        <div className="account-card" aria-live="polite">
+      <StoreHeader showSubNav={false} showLocation={false} />
+      <main className="payment-page payment-result-page">
+        <div className="account-card payment-result-card" aria-live="polite">
           {paid ? (
             <>
               <div className="checkout-success-icon"><CheckCircle2 size={34} aria-hidden="true" /></div>

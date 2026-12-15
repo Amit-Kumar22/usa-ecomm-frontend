@@ -68,18 +68,6 @@ export default function PaymentPage() {
     status?.confirming || status?.orderStatus === 'PAYMENT_PENDING_REVIEW',
   );
   const canPay = Boolean(status?.payable && !paid && !pendingConfirmation);
-  const paymentState = status?.orderStatus === 'PAID'
-    ? 'paid'
-    : pendingConfirmation
-      ? 'pending'
-      : status?.orderStatus === 'CANCELLED'
-        ? 'cancelled'
-        : status?.orderStatus === 'EXPIRED'
-          ? 'expired'
-          : status?.payment?.status === 'FAILED'
-            ? 'failed'
-            : 'pending';
-
   const continueToPayPal = async () => {
     if (!canPay || !accessToken || creatingPaymentRef.current) return;
     creatingPaymentRef.current = true;
@@ -123,18 +111,26 @@ export default function PaymentPage() {
   };
 
   if (authLoading || loading) {
-    return <main className="wrap" style={{ padding: '40px 0' }}><p className="muted">Loading payment...</p></main>;
+    return (
+      <>
+        <StoreHeader showSubNav={false} showLocation={false} />
+        <main className="payment-page payment-page-loading"><p className="muted">Loading payment...</p></main>
+      </>
+    );
   }
 
   if (!accessToken) {
     return (
-      <main className="wrap" style={{ padding: '40px 0' }}>
-        <div className="account-card">
+      <>
+        <StoreHeader showSubNav={false} showLocation={false} />
+        <main className="payment-page payment-result-page">
+          <div className="account-card payment-result-card">
           <h1 className="page-title">Sign in to continue</h1>
           <p>Sign in to check this order and continue to payment.</p>
           <Link className="btn primary" href="/login">Sign in</Link>
-        </div>
-      </main>
+          </div>
+        </main>
+      </>
     );
   }
 
@@ -168,30 +164,10 @@ export default function PaymentPage() {
           <button className="payment-refresh" onClick={() => void loadStatus()} disabled={loading}>Refresh payment status</button>
         </section>
 
-        <section className="payment-status-section" aria-labelledby="payment-status-title">
-          <h2 id="payment-status-title">Payment status</h2>
-          <div className="payment-status-grid">
-            <article className={`payment-status-card ${paymentState === 'paid' ? 'is-current' : ''}`}>
-              <small>PAID</small><b>Success</b><p>Payment received and confirmed.</p>
-            </article>
-            <article className={`payment-status-card ${paymentState === 'pending' ? 'is-current' : ''}`}>
-              <small>PENDING / REVIEW</small><b>Payment pending</b><p>We&apos;re waiting for PayPal to confirm the payment.</p>
-            </article>
-            <article className={`payment-status-card ${paymentState === 'failed' ? 'is-current' : ''}`}>
-              <small>FAILED / DECLINED</small><b>Payment failed</b><p>{status?.payment?.failureReason || 'Payment could not be completed.'}</p>
-            </article>
-            <article className={`payment-status-card ${paymentState === 'expired' ? 'is-current' : ''}`}>
-              <small>EXPIRED</small><b>Time ran out</b><p>This payment window has ended.</p>
-            </article>
-            <article className={`payment-status-card ${paymentState === 'cancelled' ? 'is-current' : ''}`}>
-              <small>CANCELLED</small><b>Order cancelled</b><p>This order has been cancelled.</p>
-            </article>
-          </div>
-          <div className="payment-page-links">
-            {paid && <Link href={`/account/orders/${encodeURIComponent(orderId)}`}>View order</Link>}
-            <Link href="/products">Continue shopping</Link>
-          </div>
-        </section>
+        <div className="payment-page-links">
+          {paid && <Link href={`/account/orders/${encodeURIComponent(orderId)}`}>View order</Link>}
+          <Link href="/products">Continue shopping</Link>
+        </div>
       </main>
     </>
   );

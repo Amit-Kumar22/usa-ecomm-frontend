@@ -3,6 +3,13 @@
 import React, { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { FlatCategory } from '../../lib/catalog';
+import {
+  PUBLIC_PRODUCT_GENDERS,
+  type PublicCatalogFilterOption,
+  type PublicCatalogFilters,
+  type PublicProductGender,
+  type PublicProductType,
+} from '../../services/public/public-product.service';
 
 const PRICE_RANGES = [
   { label: 'Under $10', min: '', max: '10' },
@@ -31,6 +38,11 @@ export interface CatalogFilterValues {
   tags: string[];
   veg: string;
   inStock: boolean;
+  type: PublicProductType | '';
+  sizes: string[];
+  colours: string[];
+  fabric: string[];
+  gender: PublicProductGender | '';
 }
 
 interface CatalogFiltersProps {
@@ -39,6 +51,10 @@ interface CatalogFiltersProps {
   collections: CatalogCollectionOption[];
   availableTags: string[];
   values: CatalogFilterValues;
+  isApparel: boolean;
+  apparelFacets: PublicCatalogFilters;
+  apparelFacetsLoading: boolean;
+  apparelFacetsError: string;
   hasFilters: boolean;
   onSearch: (q: string) => void;
   onCategoryChange: (slug: string) => void;
@@ -47,8 +63,63 @@ interface CatalogFiltersProps {
   onVegChange: (value: string) => void;
   onInStockChange: (value: boolean) => void;
   onToggleTag: (tag: string) => void;
+  onToggleSize: (size: string) => void;
+  onToggleColour: (colour: string) => void;
+  onToggleFabric: (fabric: string) => void;
+  onGenderChange: (gender: PublicProductGender | '') => void;
+  onRetryApparelFacets: () => void;
   onClearAll: () => void;
   onClose?: () => void;
+}
+
+function ApparelFacetGroup({
+  title,
+  options,
+  selected,
+  loading,
+  error,
+  swatches = false,
+  onToggle,
+}: {
+  title: string;
+  options: PublicCatalogFilterOption[];
+  selected: string[];
+  loading: boolean;
+  error: string;
+  swatches?: boolean;
+  onToggle: (value: string) => void;
+}) {
+  return (
+    <div className="filter-block apparel-facet-group">
+      <div className="filter-block-head"><span>{title}</span></div>
+      {options.length > 0 ? (
+        <div className="apparel-facet-list">
+          {options.map((option) => (
+            <label className="apparel-facet-option" key={option.value}>
+              <input
+                type="checkbox"
+                checked={selected.includes(option.value)}
+                onChange={() => onToggle(option.value)}
+              />
+              {swatches && option.hex && (
+                <span
+                  className="apparel-facet-swatch"
+                  style={{ backgroundColor: option.hex }}
+                  aria-hidden="true"
+                />
+              )}
+              <span className="apparel-facet-value">{option.value}</span>
+              <span className="apparel-facet-count">{option.count}</span>
+            </label>
+          ))}
+        </div>
+      ) : (
+        <p className="apparel-facet-empty">
+          {loading ? `Loading ${title.toLowerCase()}…` : error ? 'Options unavailable.' : `No ${title.toLowerCase()} available.`}
+        </p>
+      )}
+    </div>
+  );
 }
 
 export default function CatalogFilters({
@@ -57,6 +128,10 @@ export default function CatalogFilters({
   collections,
   availableTags,
   values,
+  isApparel,
+  apparelFacets,
+  apparelFacetsLoading,
+  apparelFacetsError,
   hasFilters,
   onSearch,
   onCategoryChange,
@@ -65,6 +140,11 @@ export default function CatalogFilters({
   onVegChange,
   onInStockChange,
   onToggleTag,
+  onToggleSize,
+  onToggleColour,
+  onToggleFabric,
+  onGenderChange,
+  onRetryApparelFacets,
   onClearAll,
   onClose,
 }: CatalogFiltersProps) {
@@ -181,7 +261,7 @@ export default function CatalogFilters({
         </div>
       )}
 
-      <div className="filter-block">
+      <div className="filter-block filter-price-block">
         <div className="filter-block-head">
           <span>Price</span>
           {(values.minPrice || values.maxPrice) && (
@@ -237,23 +317,87 @@ export default function CatalogFilters({
         </div>
       </div>
 
-      <div className="filter-block">
-        <div className="filter-block-head">
-          <span>Dietary preference</span>
+      {isApparel ? (
+        <>
+          <div className="filter-block apparel-gender-group">
+            <div className="filter-block-head"><span>Gender</span></div>
+            <div className="filter-chip-list" role="group" aria-label="Gender">
+              <button
+                type="button"
+                className={`filter-chip${!values.gender ? ' active' : ''}`}
+                aria-pressed={!values.gender}
+                onClick={() => onGenderChange('')}
+              >
+                All
+              </button>
+              {PUBLIC_PRODUCT_GENDERS.map((gender) => (
+                <button
+                  key={gender}
+                  type="button"
+                  className={`filter-chip${values.gender === gender ? ' active' : ''}`}
+                  aria-pressed={values.gender === gender}
+                  onClick={() => onGenderChange(gender)}
+                >
+                  {gender.charAt(0) + gender.slice(1).toLowerCase()}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {apparelFacetsError && (
+            <div className="apparel-facet-error" role="alert">
+              <span>{apparelFacetsError}</span>
+              <button type="button" onClick={onRetryApparelFacets}>Retry</button>
+            </div>
+          )}
+          {apparelFacetsLoading && (
+            <p className="apparel-facet-status" role="status">Updating apparel filters…</p>
+          )}
+          <ApparelFacetGroup
+            title="Sizes"
+            options={apparelFacets.sizes}
+            selected={values.sizes}
+            loading={apparelFacetsLoading}
+            error={apparelFacetsError}
+            onToggle={onToggleSize}
+          />
+          <ApparelFacetGroup
+            title="Colours"
+            options={apparelFacets.colours}
+            selected={values.colours}
+            loading={apparelFacetsLoading}
+            error={apparelFacetsError}
+            swatches
+            onToggle={onToggleColour}
+          />
+          <ApparelFacetGroup
+            title="Fabric"
+            options={apparelFacets.fabrics}
+            selected={values.fabric}
+            loading={apparelFacetsLoading}
+            error={apparelFacetsError}
+            onToggle={onToggleFabric}
+          />
+        </>
+      ) : (
+        <div className="filter-block">
+          <div className="filter-block-head">
+            <span>Dietary preference</span>
+          </div>
+          <div className="filter-segment" role="group" aria-label="Dietary preference">
+            {DIET_OPTIONS.map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                className={values.veg === option.value ? 'active' : ''}
+                onClick={() => onVegChange(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="filter-segment" role="group" aria-label="Dietary preference">
-          {DIET_OPTIONS.map((option) => (
-            <button
-              key={option.label}
-              type="button"
-              className={values.veg === option.value ? 'active' : ''}
-              onClick={() => onVegChange(option.value)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-      </div>
+      )}
 
       <label className="filter-switch-row">
         <span className="filter-switch-copy">

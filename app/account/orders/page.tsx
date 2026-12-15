@@ -2,9 +2,9 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Package, RefreshCw } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { formatOrderDate, formatOrderMoney, humanizeOrderStatus, orderStatusTone, paymentStatusTone } from '../../../lib/orders';
+import { formatOrderMoney, humanizeOrderStatus, orderStatusTone, paymentStatusTone } from '../../../lib/orders';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../services/order.service';
 import { publicProductService } from '../../../services/public/public-product.service';
 import type { OrderListResponse } from '../../../types/order.types';
@@ -25,11 +25,18 @@ function isUnauthorized(error: unknown): boolean {
   );
 }
 
+function formatOrderListDate(value?: string | null): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' }).format(date);
+}
+
 export default function OrdersPage() {
   const { accessToken, logout } = useAuth();
   const [response, setResponse] = useState<OrderListResponse | null>(null);
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(DEFAULT_PAGE_SIZE);
+  const size = DEFAULT_PAGE_SIZE;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [previews, setPreviews] = useState<Record<string, OrderPreview>>({});
@@ -120,15 +127,7 @@ export default function OrdersPage() {
   return (
     <section className="account-card orders-page">
       <header className="orders-page-head">
-        <div>
-          <p className="orders-eyebrow">Your account</p>
-          <h1>My Orders</h1>
-          <p className="muted">View your purchases, payment status, and delivery progress.</p>
-        </div>
-        <button className="btn outline orders-refresh" type="button" onClick={() => void loadOrders()} disabled={loading}>
-          <RefreshCw size={16} className={loading ? 'orders-spinning' : ''} />
-          Refresh
-        </button>
+        <h1>My orders</h1>
       </header>
 
       {error && (
@@ -174,7 +173,7 @@ export default function OrdersPage() {
                     <span className={`badge ${paymentStatusTone(order.paymentStatus)}`}>{humanizeOrderStatus(order.paymentStatus)}</span>
                   </div>
                   <div className="orders-list-meta">
-                    <span>{formatOrderDate(order.createdAt)} · {order.itemCount} item{order.itemCount === 1 ? '' : 's'}</span>
+                    <span>{formatOrderListDate(order.createdAt)} · {order.itemCount} item{order.itemCount === 1 ? '' : 's'}</span>
                   </div>
                 </div>
                 <div className="orders-list-side">
@@ -182,53 +181,46 @@ export default function OrdersPage() {
                     <small>Total</small>
                     <strong>{formatOrderMoney(order.total)}</strong>
                   </div>
-                  <Link className="btn dark" href={`/account/orders/${encodeURIComponent(order.publicId)}`}>
-                    View details
-                  </Link>
+                  {['PENDING', 'UNPAID'].includes(order.paymentStatus.toUpperCase())
+                    && !['CANCELLED', 'EXPIRED'].includes(order.status.toUpperCase()) ? (
+                      <Link className="btn dark orders-pay-now" href={`/payment/${encodeURIComponent(order.publicId)}`}>
+                        Pay now
+                      </Link>
+                    ) : (
+                      <Link className="btn dark" href={`/account/orders/${encodeURIComponent(order.publicId)}`}>
+                        View details
+                      </Link>
+                    )}
                 </div>
               </article>
             ))}
           </div>
 
-          <footer className="orders-pagination">
-            <label>
-              <span>Orders per page</span>
-              <select
-                value={size}
-                onChange={(event) => {
-                  setPage(0);
-                  setSize(Number(event.target.value));
-                }}
-                disabled={loading}
-              >
-                <option value={10}>10</option>
-                <option value={20}>20</option>
-                <option value={50}>50</option>
-                <option value={100}>100</option>
-              </select>
-            </label>
-            <div className="orders-page-controls">
-              <span>{totalPages > 0 ? `Page ${page + 1} of ${totalPages}` : 'No pages'}</span>
-              <button
-                className="orders-page-button"
-                type="button"
-                aria-label="Previous page"
-                onClick={() => setPage((current) => Math.max(0, current - 1))}
-                disabled={loading || page <= 0}
-              >
-                <ChevronLeft size={18} />
-              </button>
-              <button
-                className="orders-page-button"
-                type="button"
-                aria-label="Next page"
-                onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
-                disabled={loading || totalPages === 0 || page >= totalPages - 1}
-              >
-                <ChevronRight size={18} />
-              </button>
-            </div>
-          </footer>
+          {totalPages > 1 && (
+            <footer className="orders-pagination">
+              <span>Page {page + 1} of {totalPages}</span>
+              <div className="orders-page-controls">
+                <button
+                  className="orders-page-button"
+                  type="button"
+                  aria-label="Previous page"
+                  onClick={() => setPage((current) => Math.max(0, current - 1))}
+                  disabled={loading || page <= 0}
+                >
+                  <ChevronLeft size={18} />
+                </button>
+                <button
+                  className="orders-page-button"
+                  type="button"
+                  aria-label="Next page"
+                  onClick={() => setPage((current) => Math.min(totalPages - 1, current + 1))}
+                  disabled={loading || page >= totalPages - 1}
+                >
+                  <ChevronRight size={18} />
+                </button>
+              </div>
+            </footer>
+          )}
         </>
       ) : null}
     </section>

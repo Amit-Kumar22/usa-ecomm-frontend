@@ -14,8 +14,14 @@ import type { CatalogCollectionOption, CatalogFilterValues } from './CatalogFilt
 import ActiveFilters from './ActiveFilters';
 import type { ActiveFilterChip } from './ActiveFilters';
 import CatalogPagination from './CatalogPagination';
-import { publicProductService } from '../../services/public/public-product.service';
-import type { PublicProductSort } from '../../services/public/public-product.service';
+import { PUBLIC_PRODUCT_GENDERS, publicProductService } from '../../services/public/public-product.service';
+import type {
+  PublicCatalogFilters,
+  PublicProductGender,
+  PublicProductQuery,
+  PublicProductSort,
+  PublicProductType,
+} from '../../services/public/public-product.service';
 import { publicCategoryService } from '../../services/public/public-category.service';
 import { categoryHref, findCategoryPath, flattenCategories, humanizeSlug } from '../../lib/catalog';
 import type { CategoryNode } from '../../types/category.types';
@@ -53,6 +59,50 @@ function parseNumber(value: string | null): number | undefined {
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
+
+function parseProductType(value: string | null): PublicProductType | undefined {
+  const normalized = value?.toLowerCase();
+  return normalized === 'food' || normalized === 'apparel' ? normalized : undefined;
+}
+
+function parseGender(value: string | null): PublicProductGender | undefined {
+  const normalized = value?.toUpperCase();
+  return PUBLIC_PRODUCT_GENDERS.find((gender) => gender === normalized);
+}
+
+function catalogQueryFromParams(
+  paramsKey: string,
+  lockedCategory?: string,
+  lockedCollection?: string,
+): PublicProductQuery {
+  const params = new URLSearchParams(paramsKey);
+  const sizeValue = Number(params.get('size') || '12');
+  const pageValue = Number(params.get('page') || '0');
+  const sortValue = SORT_OPTIONS.find((option) => option.value === params.get('sort'))?.value || 'relevance';
+  const vegValue = params.get('veg');
+  const inStockValue = params.get('inStock');
+
+  return {
+    q: params.get('q')?.trim() || undefined,
+    category: lockedCategory || params.get('category') || undefined,
+    collection: lockedCollection || params.get('collection') || undefined,
+    minPrice: parseNumber(params.get('minPrice')),
+    maxPrice: parseNumber(params.get('maxPrice')),
+    tags: params.getAll('tags').filter(Boolean),
+    veg: vegValue === 'true' ? true : vegValue === 'false' ? false : undefined,
+    inStock: inStockValue === 'true' ? true : inStockValue === 'false' ? false : undefined,
+    type: parseProductType(params.get('type')),
+    sizes: params.getAll('sizes').filter(Boolean),
+    colours: params.getAll('colours').filter(Boolean),
+    fabric: params.getAll('fabric').filter(Boolean),
+    gender: parseGender(params.get('gender')),
+    sort: sortValue,
+    page: Number.isFinite(pageValue) && pageValue >= 0 ? Math.floor(pageValue) : 0,
+    size: [12, 24, 48].includes(sizeValue) ? sizeValue : 12,
+  };
+}
+
+const EMPTY_APPAREL_FACETS: PublicCatalogFilters = { sizes: [], colours: [], fabrics: [] };
 
 export default function CatalogListing({
   mode,
@@ -96,7 +146,12 @@ export default function CatalogListing({
   const [knownTags, setKnownTags] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
+  const [apparelFacets, setApparelFacets] = useState<PublicCatalogFilters>(EMPTY_APPAREL_FACETS);
+  const [apparelFacetsLoading, setApparelFacetsLoading] = useState(false);
+  const [apparelFacetsError, setApparelFacetsError] = useState('');
+  const [apparelFacetsReloadKey, setApparelFacetsReloadKey] = useState(0);
   const requestId = useRef(0);
+  const apparelFacetsRequestId = useRef(0);
 
   useEffect(() => {
     if (!filtersOpen) return;
@@ -143,25 +198,22 @@ export default function CatalogListing({
   }, []);
 
   const paramsKey = searchParams.toString();
+  const catalogQuery = useMemo(
+    () => catalogQueryFromParams(paramsKey, lockedCategory, lockedCollection),
+    [paramsKey, lockedCategory, lockedCollection],
+  );
+  const isApparel = catalogQuery.type === 'apparel';
+  const sizes = catalogQuery.sizes ?? [];
+  const colours = catalogQuery.colours ?? [];
+  const fabrics = catalogQuery.fabric ?? [];
+  const gender = catalogQuery.gender ?? '';
 
   useEffect(() => {
     const id = ++requestId.current;
     setLoading(true);
     setError('');
     publicProductService
-      .list({
-        q: q || undefined,
-        category: category || undefined,
-        collection: collection || undefined,
-        minPrice: parseNumber(minPrice),
-        maxPrice: parseNumber(maxPrice),
-        tags: tags.length ? tags : undefined,
-        veg: veg === '' ? undefined : veg === 'true',
-        inStock: inStock ? true : undefined,
-        sort,
-        page,
-        size,
-      })
+      .list(catalogQuery)
       .then((res) => {
         if (id !== requestId.current) return;
         const content: ProductSummary[] = Array.isArray(res?.content) ? res.content : [];
@@ -184,8 +236,42 @@ export default function CatalogListing({
       .finally(() => {
         if (id === requestId.current) setLoading(false);
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paramsKey, category, collection, reloadKey]);
+    return () => {
+      if (requestId.current === id) requestId.current += 1;
+    };
+  }, [catalogQuery, reloadKey]);
+
+  useEffect(() => {
+    if (!isApparel) {
+      setApparelFacets(EMPTY_APPAREL_FACETS);
+      setApparelFacetsLoading(false);
+      setApparelFacetsError('');
+      return;
+    }
+
+    const id = ++apparelFacetsRequestId.current;
+    setApparelFacetsLoading(true);
+    setApparelFacetsError('');
+    publicProductService
+      .filters(catalogQuery)
+      .then((facets) => {
+        if (id === apparelFacetsRequestId.current) setApparelFacets(facets);
+      })
+      .catch((requestError: unknown) => {
+        if (id !== apparelFacetsRequestId.current) return;
+        setApparelFacetsError(
+          requestError instanceof Error ? requestError.message : 'Could not load apparel filters.',
+        );
+      })
+      .finally(() => {
+        if (id === apparelFacetsRequestId.current) {
+          setApparelFacetsLoading(false);
+        }
+      });
+    return () => {
+      if (apparelFacetsRequestId.current === id) apparelFacetsRequestId.current += 1;
+    };
+  }, [catalogQuery, isApparel, apparelFacetsReloadKey]);
 
   const updateParams = useCallback(
     (updates: Record<string, string | string[] | null>, resetPage = true) => {
@@ -205,11 +291,12 @@ export default function CatalogListing({
 
   const clearAll = useCallback(() => {
     const params = new URLSearchParams();
+    if (catalogQuery.type) params.set('type', catalogQuery.type);
     if (sort !== 'relevance') params.set('sort', sort);
     if (size !== 12) params.set('size', String(size));
     const qs = params.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname);
-  }, [sort, size, router, pathname]);
+  }, [catalogQuery.type, sort, size, router, pathname]);
 
   const flatCategories = useMemo(() => flattenCategories(categoriesTree), [categoriesTree]);
 
@@ -226,7 +313,11 @@ export default function CatalogListing({
       maxPrice ||
       tags.length > 0 ||
       veg ||
-      inStock,
+      inStock ||
+      sizes.length > 0 ||
+      colours.length > 0 ||
+      fabrics.length > 0 ||
+      gender,
   );
 
   const categoryName =
@@ -267,6 +358,34 @@ export default function CatalogListing({
   if (inStock) {
     chips.push({ key: 'inStock', label: 'In stock', onRemove: () => updateParams({ inStock: null }) });
   }
+  sizes.forEach((value) => {
+    chips.push({
+      key: `size-${value}`,
+      label: `Size: ${value}`,
+      onRemove: () => updateParams({ sizes: sizes.filter((sizeValue) => sizeValue !== value) }),
+    });
+  });
+  colours.forEach((value) => {
+    chips.push({
+      key: `colour-${value}`,
+      label: `Colour: ${value}`,
+      onRemove: () => updateParams({ colours: colours.filter((colourValue) => colourValue !== value) }),
+    });
+  });
+  fabrics.forEach((value) => {
+    chips.push({
+      key: `fabric-${value}`,
+      label: `Fabric: ${value}`,
+      onRemove: () => updateParams({ fabric: fabrics.filter((fabricValue) => fabricValue !== value) }),
+    });
+  });
+  if (gender) {
+    chips.push({
+      key: 'gender',
+      label: `Gender: ${gender}`,
+      onRemove: () => updateParams({ gender: null }),
+    });
+  }
   tags.forEach((t) => {
     chips.push({
       key: `tag-${t}`,
@@ -284,6 +403,11 @@ export default function CatalogListing({
     tags,
     veg,
     inStock,
+    type: catalogQuery.type ?? '',
+    sizes,
+    colours,
+    fabric: fabrics,
+    gender,
   };
 
   const displayBreadcrumbs = isSearch
@@ -291,7 +415,7 @@ export default function CatalogListing({
     : breadcrumbs;
 
   return (
-    <main>
+    <main className="catalog-page">
       <StoreHeader
         showSubNav
         initialQuery={q}
@@ -334,22 +458,6 @@ export default function CatalogListing({
               ))}
             </div>
           )}
-
-          <p className="listing-summary">
-            {isSearch && (
-              <>
-                Results for <strong>&quot;{searchQuery}&quot;</strong>
-                <span className="listing-summary-sep">·</span>
-              </>
-            )}
-            {loading ? (
-              'Loading products…'
-            ) : (
-              <>
-                {totalElements} {totalElements === 1 ? 'product' : 'products'}
-              </>
-            )}
-          </p>
 
           <div className="listing-toolbar">
             <button
@@ -409,11 +517,20 @@ export default function CatalogListing({
               collections={collectionOptions}
               availableTags={knownTags}
               values={filterValues}
+              isApparel={isApparel}
+              apparelFacets={apparelFacets}
+              apparelFacetsLoading={apparelFacetsLoading}
+              apparelFacetsError={apparelFacetsError}
               hasFilters={hasFilters}
               onSearch={(next) => updateParams({ q: next || null })}
               onCategoryChange={(slug) => {
                 if (mode === 'category') {
-                  router.push(slug ? categoryHref(slug) : '/shop');
+                  const target = slug ? categoryHref(slug) : '/shop';
+                  const params = new URLSearchParams(searchParams.toString());
+                  params.delete('category');
+                  params.set('page', '0');
+                  const qs = params.toString();
+                  router.push(qs ? `${target}?${qs}` : target);
                 } else {
                   updateParams({ category: slug || null });
                 }
@@ -426,6 +543,24 @@ export default function CatalogListing({
                 const next = tags.includes(tag) ? tags.filter((x) => x !== tag) : [...tags, tag];
                 updateParams({ tags: next.length ? next : null });
               }}
+              onToggleSize={(value) => {
+                const next = sizes.includes(value) ? sizes.filter((sizeValue) => sizeValue !== value) : [...sizes, value];
+                updateParams({ sizes: next.length ? next : null });
+              }}
+              onToggleColour={(value) => {
+                const next = colours.includes(value)
+                  ? colours.filter((colourValue) => colourValue !== value)
+                  : [...colours, value];
+                updateParams({ colours: next.length ? next : null });
+              }}
+              onToggleFabric={(value) => {
+                const next = fabrics.includes(value)
+                  ? fabrics.filter((fabricValue) => fabricValue !== value)
+                  : [...fabrics, value];
+                updateParams({ fabric: next.length ? next : null });
+              }}
+              onGenderChange={(value) => updateParams({ gender: value || null })}
+              onRetryApparelFacets={() => setApparelFacetsReloadKey((key) => key + 1)}
               onClearAll={clearAll}
               onClose={() => setFiltersOpen(false)}
             />

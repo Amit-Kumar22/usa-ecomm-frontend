@@ -38,18 +38,17 @@ export function AuthNavbarLink() {
       <div className="navbar-auth-actions">
         <button
           type="button"
-          className="account-link"
+          className="account-link action-icon"
           onClick={(e) => {
             e.stopPropagation();
             setShowDropdown(false);
             openAuthModal();
           }}
-          aria-label="Sign in"
+          aria-label="Account"
         >
-          <User size={18} />
-          <span>Sign In</span>
+          <User size={20} />
+          <span>Account</span>
         </button>
-        <Link href="/register" className="create-account-link">Create account</Link>
       </div>
     );
   }

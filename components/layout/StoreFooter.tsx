@@ -146,7 +146,7 @@ export default function StoreFooter({
         {/* Column 1: Brand */}
         <div className="footer-brand">
           <Link href="/" className="brand" aria-label="Bihar Basket home">
-            <span className="brand-mark">BB</span>
+            <img className="brand-mark" src="/logo.jpeg" alt="" />
             <div>
               <strong>Bihari Bazaar</strong>
             </div>

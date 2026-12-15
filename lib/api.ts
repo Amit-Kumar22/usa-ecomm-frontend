@@ -1,17 +1,16 @@
 import { tokenStorage } from './tokenStorage';
 import { normalizeAuthResponse } from './authHelpers';
 
-export function getApiBase() {
-  const configuredBase = process.env.API_BASE_URL?.trim();
+function validateApiBase(configuredBase: string | undefined, variableName: string) {
   if (!configuredBase) {
-    throw new Error('API_BASE_URL must be configured in the server environment.');
+    throw new Error(`${variableName} must be configured in the environment.`);
   }
 
   let base: URL;
   try {
     base = new URL(configuredBase);
   } catch {
-    throw new Error('API_BASE_URL must be a valid origin URL.');
+    throw new Error(`${variableName} must be a valid origin URL.`);
   }
 
   if (
@@ -22,18 +21,25 @@ export function getApiBase() {
     || base.search
     || base.hash
   ) {
-    throw new Error('API_BASE_URL must contain only an HTTP(S) origin.');
+    throw new Error(`${variableName} must contain only an HTTP(S) origin.`);
   }
 
   return base.origin;
 }
 
+export function getApiBase() {
+  return validateApiBase(process.env.API_BASE_URL?.trim(), 'API_BASE_URL');
+}
+
+function getBrowserApiBase() {
+  return validateApiBase(process.env.NEXT_PUBLIC_API_BASE_URL?.trim(), 'NEXT_PUBLIC_API_BASE_URL');
+}
+
 export function buildUrl(path: string) {
   if (path.startsWith('http')) return path;
   const normalizedPath = `${path.startsWith('/') ? '' : '/'}${path}`;
-  return typeof window === 'undefined'
-    ? `${getApiBase()}${normalizedPath}`
-    : normalizedPath;
+  const base = typeof window === 'undefined' ? getApiBase() : getBrowserApiBase();
+  return `${base}${normalizedPath}`;
 }
 
 export type ApiError = Error & { status?: number; data?: unknown; details?: string[] };

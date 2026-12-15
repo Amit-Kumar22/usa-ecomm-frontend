@@ -2,6 +2,9 @@ import { apiFetch } from '../../lib/api';
 import type { HomeFeed, PageResponse, ProductDetail, ProductSummary } from '../../types/product.types';
 
 export type PublicProductSort = 'relevance' | 'popular' | 'newest' | 'price_asc' | 'price_desc' | 'featured';
+export type PublicProductType = 'food' | 'apparel';
+export const PUBLIC_PRODUCT_GENDERS = ['WOMEN', 'MEN', 'GIRLS', 'BOYS', 'UNISEX'] as const;
+export type PublicProductGender = (typeof PUBLIC_PRODUCT_GENDERS)[number];
 
 export interface PublicProductQuery {
   q?: string;
@@ -12,34 +15,130 @@ export interface PublicProductQuery {
   tags?: string[];
   veg?: boolean;
   inStock?: boolean;
+  type?: PublicProductType;
+  sizes?: string[];
+  colours?: string[];
+  fabric?: string[];
+  gender?: PublicProductGender;
   sort?: PublicProductSort;
   page?: number;
   size?: number;
 }
 
+export interface PublicCatalogFilterOption {
+  value: string;
+  count: number;
+  hex?: string;
+}
+
+export interface PublicCatalogFilters {
+  sizes: PublicCatalogFilterOption[];
+  colours: PublicCatalogFilterOption[];
+  fabrics: PublicCatalogFilterOption[];
+}
+
 const HOME_CACHE_TTL_MS = 2 * 60 * 1000;
 let homeCache: { data: HomeFeed; timestamp: number } | null = null;
 let homeInFlight: Promise<HomeFeed> | null = null;
+const productListInFlight = new Map<string, Promise<PageResponse<ProductSummary>>>();
+const productFiltersInFlight = new Map<string, Promise<PublicCatalogFilters>>();
+
+function shareInFlight<T>(requests: Map<string, Promise<T>>, key: string, request: () => Promise<T>): Promise<T> {
+  const existing = requests.get(key);
+  if (existing) return existing;
+
+  const pending = request();
+  requests.set(key, pending);
+  pending.then(
+    () => {
+      if (requests.get(key) === pending) requests.delete(key);
+    },
+    () => {
+      if (requests.get(key) === pending) requests.delete(key);
+    },
+  );
+  return pending;
+}
+
+function catalogQueryString(params: PublicProductQuery): string {
+  const qs = new URLSearchParams();
+  if (params.q?.trim()) qs.set('q', params.q.trim());
+  if (params.category && params.category !== 'All') qs.set('category', params.category);
+  if (params.collection) qs.set('collection', params.collection);
+  if (params.minPrice !== undefined && !Number.isNaN(params.minPrice)) qs.set('minPrice', String(params.minPrice));
+  if (params.maxPrice !== undefined && !Number.isNaN(params.maxPrice)) qs.set('maxPrice', String(params.maxPrice));
+  const appendValues = (key: string, values?: string[]) => {
+    Array.from(new Set(values ?? [])).forEach((value) => {
+      if (value) qs.append(key, value);
+    });
+  };
+  appendValues('tags', params.tags);
+  if (params.veg !== undefined) qs.set('veg', String(params.veg));
+  if (params.inStock !== undefined) qs.set('inStock', String(params.inStock));
+  if (params.type) qs.set('type', params.type);
+  appendValues('sizes', params.sizes);
+  appendValues('colours', params.colours);
+  appendValues('fabric', params.fabric);
+  if (params.gender) qs.set('gender', params.gender);
+  if (params.sort) qs.set('sort', params.sort);
+  qs.set('page', String(params.page ?? 0));
+  qs.set('size', String(params.size ?? 24));
+  return qs.toString();
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseFilterOptions(value: unknown, key: string): PublicCatalogFilterOption[] {
+  if (!Array.isArray(value)) {
+    throw new Error(`The catalog filters response has an invalid ${key} list.`);
+  }
+  return value.map((option) => {
+    if (
+      !isRecord(option)
+      || typeof option.value !== 'string'
+      || !option.value.trim()
+      || typeof option.count !== 'number'
+      || !Number.isInteger(option.count)
+      || option.count < 0
+    ) {
+      throw new Error(`The catalog filters response contains an invalid ${key} option.`);
+    }
+
+    const hex = typeof option.hex === 'string' && /^#[\da-f]{3}(?:[\da-f]{3})?$/i.test(option.hex)
+      ? option.hex
+      : undefined;
+    return { value: option.value, count: option.count, ...(hex ? { hex } : {}) };
+  });
+}
+
+function parseCatalogFilters(value: unknown): PublicCatalogFilters {
+  if (!isRecord(value)) {
+    throw new Error('The catalog filters response was not a valid object.');
+  }
+  return {
+    sizes: parseFilterOptions(value.sizes, 'sizes'),
+    colours: parseFilterOptions(value.colours, 'colours'),
+    fabrics: parseFilterOptions(value.fabrics, 'fabrics'),
+  };
+}
 
 export const publicProductService = {
   list: (params: PublicProductQuery = {}) => {
-    const qs = new URLSearchParams();
-    if (params.q?.trim()) qs.set('q', params.q.trim());
-    if (params.category && params.category !== 'All') qs.set('category', params.category);
-    if (params.collection) qs.set('collection', params.collection);
-    if (params.minPrice !== undefined && !Number.isNaN(params.minPrice)) qs.set('minPrice', String(params.minPrice));
-    if (params.maxPrice !== undefined && !Number.isNaN(params.maxPrice)) qs.set('maxPrice', String(params.maxPrice));
-    if (params.tags?.length) {
-      params.tags.forEach((t) => qs.append('tags', t));
-    }
-    if (params.veg !== undefined) qs.set('veg', String(params.veg));
-    if (params.inStock !== undefined) qs.set('inStock', String(params.inStock));
-    if (params.sort) qs.set('sort', params.sort);
-    qs.set('page', String(params.page ?? 0));
-    qs.set('size', String(params.size ?? 24));
-    return apiFetch<PageResponse<ProductSummary>>(`/api/v1/public/catalog/products?${qs.toString()}`, {
-      cache: 'no-store',
-    });
+    const qs = catalogQueryString(params);
+    const path = `/api/v1/public/catalog/products?${qs}`;
+    return shareInFlight(productListInFlight, path, () =>
+      apiFetch<PageResponse<ProductSummary>>(path, { cache: 'no-store' }),
+    );
+  },
+
+  filters: (params: PublicProductQuery = {}) => {
+    const qs = catalogQueryString(params);
+    const path = `/api/v1/public/catalog/filters?${qs}`;
+    return shareInFlight(productFiltersInFlight, path, () =>
+      apiFetch<unknown>(path, { cache: 'no-store' }).then(parseCatalogFilters),
+    );
   },
 
   getBySlug: (slug: string) =>

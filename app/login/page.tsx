@@ -11,7 +11,13 @@ export default function LoginPage() {
   return (
     <main className="auth-page auth-login-page">
       <section className="auth-login-promo">
-        <Link href="/" className="auth-login-brand">Bihari Bazaar</Link>
+        <Link href="/" className="auth-login-brand" aria-label="Bihar Basket home">
+          <span className="auth-login-brand-logo"><img src="/logo.jpeg" alt="" /></span>
+          <span className="auth-login-brand-copy">
+            <strong>Bihar Basket</strong>
+            <small>Authentic flavours of Bihar</small>
+          </span>
+        </Link>
         <div className="auth-login-promo-copy">
           <h2>Home food from Bihar, one sign-in away.</h2>
           <p>Track orders, save addresses, get back-in-stock alerts and review what you loved.</p>
@@ -32,7 +38,6 @@ export default function LoginPage() {
               if (!isStaffRole(session?.user?.role)) router.push('/');
             }}
           />
-          <p className="auth-switch">New to Bihari Bazaar? <Link href="/register">Create an account</Link></p>
         </div>
       </section>
     </main>

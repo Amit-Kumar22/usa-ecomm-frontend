@@ -2,7 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { Heart, ShoppingBag } from 'lucide-react';
+import { Heart, ShoppingBag, Star } from 'lucide-react';
 import CartQuantityControl from '../cart/CartQuantityControl';
 import { useWishlist } from '../../context/WishlistContext';
 import type { ProductSummary } from '../../types/product.types';
@@ -14,9 +14,13 @@ export default function ProductCard({ product }: { product: ProductSummary }) {
   const liked = isWishlisted(product.publicId);
   const outOfStock = product.stockStatus === 'OUT_OF_STOCK';
   const stock = stockLabel(product.stockStatus);
+  const tags = Array.isArray(product.tags) ? product.tags : [];
+  const badge = tags.find((t) => /best\s*seller|bestseller/i.test(t)) ? 'Bestseller'
+    : tags.find((t) => /new/i.test(t)) ? 'New'
+    : null;
 
   return (
-    <article className="product">
+    <article className="product product-card-template">
       <Link className="product-link" href={`/products/${encodeURIComponent(product.slug)}`}>
         <div className="product-img">
           {product.imageUrl ? (
@@ -26,8 +30,8 @@ export default function ProductCard({ product }: { product: ProductSummary }) {
               <ShoppingBag size={26} strokeWidth={1.4} />
             </div>
           )}
-          {discount > 0 && <span className="sale">-{discount}%</span>}
-          {stock && <span className={`stock-chip ${stockTone(product.stockStatus)}`}>{stock}</span>}
+          {badge && <span className={`product-badge ${badge === 'New' ? 'is-new' : ''}`}>{badge}</span>}
+          {!badge && discount > 0 && <span className="sale">-{discount}%</span>}
           <button
             type="button"
             className={`wishlist-float${liked ? ' liked' : ''}`}
@@ -38,17 +42,18 @@ export default function ProductCard({ product }: { product: ProductSummary }) {
             }}
             aria-label={liked ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
           >
-            <Heart size={17} fill={liked ? 'currentColor' : 'none'} />
+            <Heart size={15} fill={liked ? 'currentColor' : 'none'} />
           </button>
         </div>
         <div className="product-info">
-          <div className="product-meta-row">
-            <span className="product-variant">{product.defaultVariantName || ''}</span>
-            {product.veg === true && <span className="veg-mark veg" title="Vegetarian" aria-label="Vegetarian" />}
-            {product.veg === false && <span className="veg-mark nonveg" title="Non-vegetarian" aria-label="Non-vegetarian" />}
-          </div>
           <h3>{product.name}</h3>
-          {product.shortDescription && <p>{product.shortDescription}</p>}
+          <div className="product-meta-row">
+            <span className="product-variant">{product.defaultVariantName || '\u00A0'}</span>
+            <span className="product-rating" aria-label="Rating 4.8 out of 5">
+              <Star size={11} fill="#D4A853" stroke="#D4A853" />
+              <span>4.8</span>
+            </span>
+          </div>
           <div className="product-bottom">
             <div className="product-price">
               <b>{formatMoney(product.price)}</b>
@@ -60,17 +65,11 @@ export default function ProductCard({ product }: { product: ProductSummary }) {
               addClassName="add"
               stepperClassName="product-stepper"
               iconSize={13}
-              addLabel={<><ShoppingBag size={14} /> Add</>}
+              addLabel={<>Add to Cart</>}
               ariaLabel={`Add ${product.name} to cart`}
             />
           </div>
-          {Array.isArray(product.tags) && product.tags.length > 0 && (
-            <div className="product-tags">
-              {product.tags.slice(0, 4).map((t) => (
-                <span key={t} className="badge">{t}</span>
-              ))}
-            </div>
-          )}
+          {outOfStock && stock && <p className="product-stock-note">{stock}</p>}
         </div>
       </Link>
     </article>

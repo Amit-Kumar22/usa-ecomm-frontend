@@ -69,9 +69,9 @@ export default function PayPalCancelPage() {
 
   return (
     <>
-      <StoreHeader />
-      <main className="wrap" style={{ padding: '40px 0' }}>
-        <div className="account-card">
+      <StoreHeader showSubNav={false} showLocation={false} />
+      <main className="payment-page payment-result-page">
+        <div className="account-card payment-result-card">
           {paymentConfirmed ? (
             <CheckCircle2 size={38} aria-hidden="true" />
           ) : paymentPending ? (
