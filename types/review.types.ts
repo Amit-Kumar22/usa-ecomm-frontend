@@ -60,7 +60,8 @@ export interface ReviewRequest {
 }
 
 export interface ProductRating {
-  average: number | null;
+  /** One decimal; null or absent when there are no approved reviews. */
+  average?: number | null;
   count: number;
 }
 

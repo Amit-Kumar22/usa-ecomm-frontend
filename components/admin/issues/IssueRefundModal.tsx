@@ -3,9 +3,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, Loader2, Undo2, X } from 'lucide-react';
 import IssueResolutionContext from './IssueResolutionContext';
+import { useAuth } from '../../../context/AuthContext';
 import { adminIssueService } from '../../../services/admin/admin-issue.service';
 import {
-  errorMessage,
+  adminIssueErrorMessage,
+  errorStatus,
+  isIssueAlreadyDecided,
   issueResolutionMessage,
   MAX_ISSUE_NOTE_LENGTH,
   parseRefundAmount,
@@ -18,6 +21,8 @@ interface IssueRefundModalProps {
   token: string | null;
   onClose: () => void;
   onResolved: (updated: AdminIssue, message: string) => void;
+  /** Called when the report was decided meanwhile, so the list and details reload. */
+  onStale?: () => void;
 }
 
 interface FieldErrors {
@@ -30,7 +35,9 @@ export default function IssueRefundModal({
   token,
   onClose,
   onResolved,
+  onStale,
 }: IssueRefundModalProps) {
+  const { logout } = useAuth();
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [reviewAmount, setReviewAmount] = useState<number | null>(null);
@@ -111,7 +118,9 @@ export default function IssueRefundModal({
       );
       onResolved(updated, issueResolutionMessage(updated, 'refund'));
     } catch (cause: unknown) {
-      setError(errorMessage(cause, 'Failed to approve the refund.'));
+      setError(adminIssueErrorMessage(cause, 'Failed to approve the refund.'));
+      if (errorStatus(cause) === 401) logout();
+      else if (isIssueAlreadyDecided(cause)) onStale?.();
     } finally {
       savingRef.current = false;
       setSubmitting(false);

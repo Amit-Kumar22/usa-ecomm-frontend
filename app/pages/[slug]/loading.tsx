@@ -11,20 +11,20 @@ export default function DynamicPageLoading() {
               <div
                 key={item}
                 className="skeleton"
-                style={{ width: '100%', maxWidth: 126, height: 20, marginBottom: 4, borderRadius: 6 }}
+                style={{ width: '100%', maxWidth: 188, height: 34, marginBottom: 6, borderRadius: 6 }}
               />
             ))}
           </div>
         </aside>
         <div className="policy-article">
-          <div className="skeleton" style={{ width: '44%', height: 26, borderRadius: 6, marginBottom: 8 }} />
-          <div className="skeleton" style={{ width: 130, height: 12, borderRadius: 6, marginBottom: 24 }} />
-          <div className="skeleton" style={{ width: '34%', height: 16, borderRadius: 6, marginBottom: 10 }} />
-          <div className="skeleton" style={{ width: '100%', height: 12, borderRadius: 6, marginBottom: 8 }} />
-          <div className="skeleton" style={{ width: '94%', height: 12, borderRadius: 6, marginBottom: 18 }} />
-          <div className="skeleton" style={{ width: '30%', height: 16, borderRadius: 6, marginBottom: 10 }} />
-          <div className="skeleton" style={{ width: '100%', height: 12, borderRadius: 6, marginBottom: 8 }} />
-          <div className="skeleton" style={{ width: '88%', height: 12, borderRadius: 6 }} />
+          <div className="skeleton" style={{ width: '44%', height: 34, borderRadius: 6, marginBottom: 10 }} />
+          <div className="skeleton" style={{ width: 150, height: 14, borderRadius: 6, marginBottom: 32 }} />
+          <div className="skeleton" style={{ width: '34%', height: 22, borderRadius: 6, marginBottom: 14 }} />
+          <div className="skeleton" style={{ width: '100%', height: 15, borderRadius: 6, marginBottom: 10 }} />
+          <div className="skeleton" style={{ width: '94%', height: 15, borderRadius: 6, marginBottom: 26 }} />
+          <div className="skeleton" style={{ width: '30%', height: 22, borderRadius: 6, marginBottom: 14 }} />
+          <div className="skeleton" style={{ width: '100%', height: 15, borderRadius: 6, marginBottom: 10 }} />
+          <div className="skeleton" style={{ width: '88%', height: 15, borderRadius: 6 }} />
         </div>
       </section>
     </main>

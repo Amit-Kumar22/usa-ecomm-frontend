@@ -19,15 +19,26 @@ export default function ProtectedRoute({
   const { loading, isAuthenticated, isAdmin, isStaff, user } = useAuth();
   const router = useRouter();
   const needsStaff = requireAdmin || requireStaff || requireWarehouse;
-  // Warehouse operations are limited to WAREHOUSE_STAFF, ADMIN and SUPER_ADMIN.
   const canWarehouse = isAdmin || isWarehouseRole(user?.role);
 
   React.useEffect(() => {
     if (loading) return;
-    if (!isAuthenticated) router.replace(needsStaff ? '/admin/login' : '/login');
-    else if (requireAdmin && !isAdmin) router.replace('/');
-    else if (requireWarehouse && !canWarehouse) router.replace('/');
-    else if (requireStaff && !isStaff) router.replace('/');
+    if (!isAuthenticated) {
+      router.replace('/login');
+      return;
+    }
+    if (requireAdmin && !isAdmin) {
+      router.replace('/');
+      return;
+    }
+    if (requireWarehouse && !canWarehouse) {
+      router.replace('/');
+      return;
+    }
+    if (requireStaff && !isStaff) {
+      router.replace('/');
+      return;
+    }
   }, [loading, isAuthenticated, isAdmin, isStaff, canWarehouse, requireAdmin, requireStaff, requireWarehouse, needsStaff, router]);
 
   if (loading) return <div className="page-loading">Loading...</div>;

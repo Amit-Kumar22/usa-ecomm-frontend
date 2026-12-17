@@ -7,6 +7,54 @@ import type { AdminVariant, ProductVariant, StockStatus } from './variant.types'
 import type { ProductRating } from './review.types';
 
 export type ProductStatus = 'DRAFT' | 'ACTIVE' | 'ARCHIVED';
+export type ProductType = 'FOOD' | 'APPAREL';
+
+export interface SizeChartRow {
+  size: string;
+  values: string[];
+}
+
+export interface SizeChart {
+  unit: 'IN' | 'CM';
+  columns: string[];
+  rows: SizeChartRow[];
+}
+
+export const APPAREL_GENDER_OPTIONS = [
+  { value: 'WOMEN', label: 'Women' },
+  { value: 'MEN', label: 'Men' },
+  { value: 'GIRLS', label: 'Girls' },
+  { value: 'BOYS', label: 'Boys' },
+  { value: 'UNISEX', label: 'Unisex' },
+] as const;
+
+export const STITCH_TYPE_OPTIONS = [
+  { value: 'STITCHED', label: 'Stitched' },
+  { value: 'SEMI_STITCHED', label: 'Semi-stitched' },
+  { value: 'UNSTITCHED', label: 'Unstitched' },
+] as const;
+
+export interface ApparelDetails {
+  careInstructions?: string | null;
+  fabric?: string | null;
+  fabricComposition?: string | null;
+  gender?: string | null;
+  setContents?: string | null;
+  stitchType?: string | null;
+  workType?: string | null;
+  sizeChart?: SizeChart | null;
+}
+
+export interface ApparelRequest {
+  careInstructions?: string;
+  fabric?: string;
+  fabricComposition?: string;
+  gender?: string;
+  setContents?: string;
+  stitchType?: string;
+  workType?: string;
+  sizeChart?: SizeChart;
+}
 
 export const ALLERGEN_OPTIONS = [
   { value: 'MILK', label: 'Milk' },
@@ -81,6 +129,7 @@ export interface AdminProductSummary {
   publicId: string;
   slug: string;
   name: string;
+  productType?: ProductType | null;
   categoryName?: string | null;
   status: ProductStatus;
   minPrice?: Money | null;
@@ -94,6 +143,7 @@ export interface AdminProduct {
   publicId: string;
   slug: string;
   name: string;
+  productType: ProductType;
   brand?: string | null;
   categoryId?: string | null;
   categoryName?: string | null;
@@ -118,6 +168,15 @@ export interface AdminProduct {
   publishedAt?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  fabric?: string | null;
+  fabricComposition?: string | null;
+  gender?: string | null;
+  stitchType?: string | null;
+  workType?: string | null;
+  setContents?: string | null;
+  careInstructions?: string | null;
+  sizeChart?: SizeChart | null;
+  apparel?: ApparelDetails | null;
   variants: AdminVariant[];
   images: AdminImageResponse[];
 }
@@ -125,12 +184,13 @@ export interface AdminProduct {
 export interface ProductRequest {
   name: string;
   slug?: string;
+  productType: ProductType;
   brand?: string;
   categoryId: string;
   shortDescription?: string;
   description?: string;
   ingredients?: string;
-  allergens: Allergen[];
+  allergens?: Allergen[];
   nutrition?: NutritionFacts;
   originPlace?: string;
   originStory?: string;
@@ -142,6 +202,7 @@ export interface ProductRequest {
   seoTitle?: string;
   seoDescription?: string;
   tags: string[];
+  apparel?: ApparelRequest;
 }
 
 export interface PageResponse<T> {
@@ -156,11 +217,15 @@ export interface ProductSummary {
   publicId: string;
   slug: string;
   name: string;
+  productType?: ProductType | null;
   shortDescription?: string | null;
   imageUrl?: string | null;
+  colours?: Array<{ hex: string; name: string }>;
+  sizes?: string[];
   veg?: boolean;
   price?: Money | null;
   compareAtPrice?: Money | null;
+  rating?: ProductRating | null;
   defaultVariantId?: string | null;
   defaultVariantName?: string | null;
   variantCount: number;
@@ -172,6 +237,7 @@ export interface ProductDetail {
   publicId: string;
   slug: string;
   name: string;
+  productType?: ProductType | null;
   rating?: ProductRating | null;
   brand?: string | null;
   category?: CategoryRef | null;
@@ -194,6 +260,7 @@ export interface ProductDetail {
   stockStatus: StockStatus;
   images: ProductImage[];
   variants: ProductVariant[];
+  apparel?: ApparelDetails | null;
 }
 
 export interface Banner {

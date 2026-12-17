@@ -18,7 +18,8 @@ export interface PublicProductQuery {
   type?: PublicProductType;
   sizes?: string[];
   colours?: string[];
-  fabric?: string[];
+  /** Sent as `fabrics` (match any). */
+  fabrics?: string[];
   gender?: PublicProductGender;
   sort?: PublicProductSort;
   page?: number;
@@ -78,7 +79,7 @@ function catalogQueryString(params: PublicProductQuery): string {
   if (params.type) qs.set('type', params.type);
   appendValues('sizes', params.sizes);
   appendValues('colours', params.colours);
-  appendValues('fabric', params.fabric);
+  appendValues('fabrics', params.fabrics);
   if (params.gender) qs.set('gender', params.gender);
   if (params.sort) qs.set('sort', params.sort);
   qs.set('page', String(params.page ?? 0));

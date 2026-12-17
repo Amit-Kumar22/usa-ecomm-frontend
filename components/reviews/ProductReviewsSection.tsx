@@ -101,7 +101,7 @@ export default function ProductReviewsSection({ product }: { product: ProductDet
           <p className="eyebrow">CUSTOMER FEEDBACK</p>
           <h2 id="product-reviews-title">Reviews &amp; Ratings</h2>
         </div>
-        {rating && rating.average !== null && rating.count > 0 && (
+        {rating && rating.average != null && rating.count > 0 && (
           <div className="product-review-summary">
             <span className="product-review-average"><Star size={16} fill="currentColor" /> {rating.average.toFixed(1)}</span>
             <span>{rating.count} review{rating.count === 1 ? '' : 's'}</span>

@@ -8,7 +8,10 @@ import {
   getPublicPageBySlug,
   getPublicPages,
 } from '../../../services/public/public-store.service';
-import type { PublicPageDetail, PublicPageSummary } from '../../../types/store.types';
+import type {
+  PublicPageDetail,
+  PublicPageSummary,
+} from '../../../types/store.types';
 
 export const dynamic = 'force-dynamic';
 
@@ -80,9 +83,13 @@ export default async function DynamicStorePage({ params }: { params: { slug: str
   const [pagesResult] = await Promise.allSettled([getPublicPages()]);
 
   const publishedPages: PublicPageSummary[] =
-    pagesResult.status === 'fulfilled' ? pagesResult.value : [];
-
+    pagesResult.status === 'fulfilled'
+      ? pagesResult.value.filter((p) => p.exists === true && p.published === true)
+      : [];
   const lastUpdated = formatDate(page.updatedAt || page.publishedAt);
+  const formattedBody = page.body
+    ?.replace(/•\s*/g, '\n- ')
+    .replace(/^\n+/, '');
 
   return (
     <main className="policy-page">
@@ -91,6 +98,7 @@ export default async function DynamicStorePage({ params }: { params: { slug: str
       <section className="wrap policy-shell">
         <aside className="policy-sidebar" aria-label="Published information pages">
           <nav className="policy-side-links">
+            <span className="policy-sidebar-title">About us</span>
             {publishedPages.map((publishedPage) => (
               <Link
                 key={publishedPage.slug}
@@ -119,13 +127,12 @@ export default async function DynamicStorePage({ params }: { params: { slug: str
             )}
           </header>
 
-          {page.body?.trim() ? (
-            <MarkdownRenderer content={page.body} />
-          ) : (
-            <p className="muted">This page has no content yet.</p>
-          )}
+          {formattedBody?.trim() ? (
+            <MarkdownRenderer content={formattedBody} />
+          ) : null}
         </article>
       </section>
+
     </main>
   );
 }

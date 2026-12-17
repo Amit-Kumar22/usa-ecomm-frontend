@@ -72,7 +72,7 @@ export default function ReportOrderIssuePage() {
       <header className="order-issue-report-heading">
         <h1 id="report-issue-title">Report a problem</h1>
         <p>
-          {detail
+          {detail && deadline.canReport
             ? deadline.label
             : 'Tell us what went wrong with a product in this order.'}
         </p>

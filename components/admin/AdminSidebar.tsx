@@ -3,23 +3,17 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { isWarehouseRole, normalizeRole } from '../../lib/authHelpers';
 import styles from './AdminSidebar.module.css';
+
+const SIDEBAR_SCROLL_KEY = 'admin-sidebar-scroll-top';
 
 type SidebarItem = { href: string; label: string; exact?: boolean };
 type SidebarSection = { label: string; items: SidebarItem[]; collapsible?: boolean };
 
 const adminSections: SidebarSection[] = [
-  {
-    label: 'Overview',
-    collapsible: true,
-    items: [
-      { href: '/admin/dashboard', label: 'Dashboard' },
-      { href: '/admin/reports', label: 'Reports' },
-    ],
-  },
   {
     label: 'Sales',
     collapsible: true,
@@ -68,6 +62,11 @@ const adminSections: SidebarSection[] = [
   },
 ];
 
+const overviewItems: SidebarItem[] = [
+  { href: '/admin/dashboard', label: 'Dashboard' },
+  { href: '/admin/reports', label: 'Reports' },
+];
+
 const issueItems: SidebarItem[] = [
   { href: '/admin/issues', label: 'Problem reports', exact: true },
 ];
@@ -101,14 +100,31 @@ export default function AdminSidebar({
   onClose?: () => void;
 }) {
   const pathname = usePathname();
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
+  const navRef = useRef<HTMLElement>(null);
+  const [openSection, setOpenSection] = useState<string | null>(null);
   const { isAdmin, isStaff, user } = useAuth();
   const limited = isStaff && !isAdmin;
   const canWarehouse = isAdmin || isWarehouseRole(user?.role);
   const warehouseOnly = !isAdmin && normalizeRole(user?.role) === 'WAREHOUSE_STAFF';
 
-  const sections: SidebarSection[] = limited
-    ? [
+  useEffect(() => {
+    const nav = navRef.current;
+    if (!nav) return;
+
+    const savedScrollTop = Number(window.sessionStorage.getItem(SIDEBAR_SCROLL_KEY));
+    if (Number.isFinite(savedScrollTop)) nav.scrollTop = savedScrollTop;
+
+    const saveScrollPosition = () => {
+      window.sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(nav.scrollTop));
+    };
+    nav.addEventListener('scroll', saveScrollPosition, { passive: true });
+
+    return () => nav.removeEventListener('scroll', saveScrollPosition);
+  }, []);
+
+  const sections = useMemo<SidebarSection[]>(() => (
+    limited
+      ? [
       ...(canWarehouse ? [{ label: 'Warehouse', items: warehouseItems }] : []),
       ...(!warehouseOnly ? [
         {
@@ -122,8 +138,9 @@ export default function AdminSidebar({
           items: [{ href: '/admin/users', label: 'Users & audit' }],
         },
       ] : []),
-    ]
-    : adminSections;
+      ]
+      : adminSections
+  ), [limited, canWarehouse, warehouseOnly]);
 
   const isLinkActive = (item: SidebarItem) => (
     item.exact
@@ -131,9 +148,20 @@ export default function AdminSidebar({
       : pathname === item.href || pathname.startsWith(`${item.href}/`)
   );
 
-  const isSectionOpen = (label: string) => Boolean(openSections[label]);
+  useEffect(() => {
+    const activeSection = sections.find(
+      (section) => section.collapsible && section.items.some((item) => (
+        item.exact
+          ? pathname === item.href
+          : pathname === item.href || pathname.startsWith(`${item.href}/`)
+      )),
+    );
+    if (activeSection) setOpenSection(activeSection.label);
+  }, [pathname, sections]);
+
+  const isSectionOpen = (label: string) => openSection === label;
   const toggleSection = (label: string) => {
-    setOpenSections((current) => ({ ...current, [label]: !current[label] }));
+    setOpenSection((current) => current === label ? null : label);
   };
 
   const renderSidebarLink = (item: SidebarItem) => {
@@ -171,48 +199,67 @@ export default function AdminSidebar({
       </div>
 
       <nav
+        ref={navRef}
         className={`admin-sidebar-nav ${styles.nav}`}
         aria-label="Admin navigation"
         onClick={(event) => {
-          if ((event.target as HTMLElement).closest('a')) onClose?.();
+          if ((event.target as HTMLElement).closest('a')) {
+            const nav = navRef.current;
+            if (nav) {
+              window.sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(nav.scrollTop));
+            }
+            onClose?.();
+          }
         }}
       >
-        {sections.map((section) => (
-          <div className={styles.section} key={section.label}>
-            {section.collapsible ? (
-              <>
-                <button
-                  type="button"
-                  className={styles.sectionTitleButton}
-                  onClick={() => toggleSection(section.label)}
-                  aria-expanded={isSectionOpen(section.label)}
-                  aria-controls={`${section.label}-items`}
-                >
-                  <span>{section.label}</span>
-                  <ChevronDown
-                    size={12}
-                    className={`${styles.sectionChevron} ${isSectionOpen(section.label) ? styles.sectionChevronOpen : ''}`}
-                    aria-hidden="true"
-                  />
-                </button>
-                {isSectionOpen(section.label) && (
-                  <div id={`${section.label}-items`} className={styles.sectionItems}>
-                    {section.items.map(renderSidebarLink)}
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <h2
-                  className={`${styles.sectionTitle} ${section.label === 'Sales' ? styles.salesTitle : ''}`}
-                >
-                  {section.label}
-                </h2>
-                {section.items.map(renderSidebarLink)}
-              </>
-            )}
+        {!limited && (
+          <div className={styles.section}>
+            {overviewItems.map(renderSidebarLink)}
           </div>
-        ))}
+        )}
+        {sections.map((section) => {
+          const sectionOpen = isSectionOpen(section.label);
+          return (
+            <div className={styles.section} key={section.label}>
+              {section.collapsible ? (
+                <>
+                  <button
+                    type="button"
+                    className={`${styles.sectionTitleButton} ${sectionOpen ? styles.sectionTitleOpen : ''}`}
+                    onClick={() => toggleSection(section.label)}
+                    aria-expanded={sectionOpen}
+                    aria-controls={`${section.label}-items`}
+                  >
+                    <span>{section.label}</span>
+                    <ChevronDown
+                      size={14}
+                      className={`${styles.sectionChevron} ${sectionOpen ? styles.sectionChevronOpen : ''}`}
+                      aria-hidden="true"
+                    />
+                  </button>
+                  <div
+                    id={`${section.label}-items`}
+                    className={`${styles.sectionItems} ${sectionOpen ? styles.sectionItemsOpen : ''}`}
+                    aria-hidden={!sectionOpen}
+                  >
+                    <div className={styles.sectionItemsInner}>
+                      {section.items.map(renderSidebarLink)}
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <h2
+                    className={`${styles.sectionTitle} ${section.label === 'Sales' ? styles.salesTitle : ''}`}
+                  >
+                    {section.label}
+                  </h2>
+                  {section.items.map(renderSidebarLink)}
+                </>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
       <div className={`admin-sidebar-foot ${styles.sidebarFoot}`}>

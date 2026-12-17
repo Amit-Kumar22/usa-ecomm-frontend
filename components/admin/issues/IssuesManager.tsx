@@ -2,12 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { AlertCircle, ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react';
 import IssueFilters from './IssueFilters';
 import IssueStatusTabs from './IssueStatusTabs';
 import IssueDetailsDrawer from './IssueDetailsDrawer';
 import IssueRefundModal from './IssueRefundModal';
 import IssueReshipModal from './IssueReshipModal';
+import IssueExchangeModal from './IssueExchangeModal';
 import IssueRejectModal from './IssueRejectModal';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -15,6 +17,7 @@ import {
   useIssues,
   useIssueSummary,
 } from '../../../hooks/use-issues';
+import { canTakeIssueAction, ISSUE_STATUS_TABS } from '../../../lib/issues';
 import type { AdminIssue, IssueAction, IssueFilterValues, IssueStatus } from '../../../types/issue.types';
 
 const EMPTY_FILTERS: IssueFilterValues = { from: '', search: '', to: '', type: '' };
@@ -39,6 +42,7 @@ interface ActionTarget {
 
 export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
   const { isAdmin, accessToken } = useAuth();
+  const router = useRouter();
   const canDecide = isAdmin;
 
   const [page, setPage] = useState(0);
@@ -100,9 +104,16 @@ export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
   }, [showToast]);
 
   const openAction = (issue: AdminIssue, action: IssueAction) => {
-    if (!canDecide || issue.issue.status !== 'OPEN') return;
+    // Only offer decisions the backend accepts for this report's status and type
+    // (e.g. SIZE_EXCHANGE uses /exchange and never /reship).
+    if (!canDecide || !canTakeIssueAction(issue.issue, action)) return;
     setActionTarget({ issue, action });
   };
+
+  /** The report was decided elsewhere meanwhile: reload list, counts and details. */
+  const handleStale = useCallback(() => {
+    setRefreshKey((key) => key + 1);
+  }, []);
 
   const applyFilters = () => {
     setPage(0);
@@ -176,6 +187,18 @@ export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
         canDecide={canDecide}
         issues={data.content}
         issuesLoading={loading}
+        listStatus={initialStatus}
+        onStatusChange={(status) => {
+          // Each status has its own route (/admin/issues/open, …/exchange-approved, …).
+          const tab = ISSUE_STATUS_TABS.find((entry) => entry.status === status);
+          if (tab && status !== initialStatus) router.push(tab.href);
+        }}
+        paging={{
+          page: data.page,
+          totalPages: data.totalPages,
+          totalElements: data.totalElements,
+          onPageChange: (next) => setPage(Math.max(0, next)),
+        }}
         onSelect={(issue) => setSelectedId(issue.issue.publicId)}
         escapeDisabled={actionTarget !== null}
         onClose={() => setSelectedId(null)}
@@ -188,18 +211,28 @@ export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
         token={accessToken}
         onClose={() => setActionTarget(null)}
         onResolved={handleResolved}
+        onStale={handleStale}
       />
       <IssueReshipModal
         issue={actionTarget?.action === 'reship' ? actionTarget.issue : null}
         token={accessToken}
         onClose={() => setActionTarget(null)}
         onResolved={handleResolved}
+        onStale={handleStale}
+      />
+      <IssueExchangeModal
+        issue={actionTarget?.action === 'exchange' ? actionTarget.issue : null}
+        token={accessToken}
+        onClose={() => setActionTarget(null)}
+        onResolved={handleResolved}
+        onStale={handleStale}
       />
       <IssueRejectModal
         issue={actionTarget?.action === 'reject' ? actionTarget.issue : null}
         token={accessToken}
         onClose={() => setActionTarget(null)}
         onResolved={handleResolved}
+        onStale={handleStale}
       />
 
       {toast && (

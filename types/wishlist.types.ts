@@ -3,7 +3,7 @@ import type { ProductSummary } from './product.types';
 export interface WishlistEntry {
   addedAt: string;
   available: boolean;
-  product: ProductSummary;
+  product: ProductSummary | null;
 }
 
 export interface WishlistPage {

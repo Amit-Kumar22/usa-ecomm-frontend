@@ -9,7 +9,8 @@ export interface BatchQuery {
   warehouse?: string;
   page?: number;
   size?: number;
-  sort?: string;
+  /** "property,(asc|desc)" – expiryDate, createdAt or batchNo. Several criteria are applied in order. */
+  sort?: string | string[];
 }
 
 export const batchService = {
@@ -22,7 +23,8 @@ export const batchService = {
     if (params.warehouse) qs.set('warehouse', params.warehouse);
     qs.set('page', String(params.page ?? 0));
     qs.set('size', String(params.size ?? 10));
-    if (params.sort) qs.set('sort', params.sort);
+    const sorts = Array.isArray(params.sort) ? params.sort : params.sort ? [params.sort] : [];
+    sorts.filter(Boolean).forEach((criterion) => qs.append('sort', criterion));
     return apiFetch<PageResponse<InventoryBatch>>(
       `/api/v1/admin/inventory/batches?${qs.toString()}`,
       {},

@@ -1,5 +1,6 @@
 import type { Money } from './category.types';
 import type { PaginatedResponse } from './payment.types';
+import type { ProductType } from './product.types';
 
 /* ------------------------------------------------------------------ */
 /* Purchase orders                                                     */
@@ -24,6 +25,7 @@ export type SortDirection = 'ASC' | 'DESC';
 export interface PurchaseOrderItem {
   publicId?: string;
   productName?: string | null;
+  productType?: ProductType | null;
   sku?: string | null;
   variantId?: string | null;
   variantName?: string | null;

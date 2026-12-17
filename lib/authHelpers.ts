@@ -36,10 +36,9 @@ export function normalizeAuthResponse(raw: any, fallbackUser?: Partial<AuthUser>
   const rawRole =
     pick(userRaw, ['role', 'userRole', 'authority', 'authorities', 'roles', 'type']) ??
     pick(claims, ['role', 'userRole', 'authority', 'authorities', 'roles', 'type']) ??
-    fallbackUser?.role ??
-    'CUSTOMER';
+    fallbackUser?.role;
   const role = Array.isArray(rawRole)
-    ? (rawRole.find((r) => String(r).toUpperCase().includes('ADMIN')) ?? rawRole[0] ?? 'CUSTOMER')
+    ? (rawRole.find((r) => String(r).toUpperCase().includes('ADMIN')) ?? rawRole[0])
     : rawRole;
   const user: AuthUser = {
     id: pick(userRaw, ['id', 'userId', 'uuid']) ?? pick(claims, ['id', 'userId', 'uuid', 'sub']) ?? fallbackUser?.id,
@@ -47,7 +46,7 @@ export function normalizeAuthResponse(raw: any, fallbackUser?: Partial<AuthUser>
     fullName: pick(userRaw, ['fullName', 'full_name', 'name', 'displayName']) ?? fallbackUser?.fullName,
     name: pick(userRaw, ['name', 'fullName']) ?? fallbackUser?.name,
     phone: pick(userRaw, ['phone', 'phoneNumber']) ?? fallbackUser?.phone,
-    role,
+    role: role ?? undefined,
     permissions: pick(userRaw, ['permissions', 'authorities', 'scopes'])
       ?? pick(claims, ['permissions', 'authorities', 'scopes'])
       ?? fallbackUser?.permissions,
@@ -61,7 +60,7 @@ export function isAdminRole(role: unknown): boolean {
 }
 
 export function normalizeRole(role: unknown): string {
-  return String(role ?? 'CUSTOMER').toUpperCase().replace(/^ROLE_/, '');
+  return String(role ?? '').toUpperCase().replace(/^ROLE_/, '');
 }
 
 export function isSuperAdminRole(role: unknown): boolean {

@@ -68,6 +68,11 @@ export default function IssueResolutionContext({
                   <small>
                     {[item.variantName, item.sku ? `SKU ${item.sku}` : ''].filter(Boolean).join(' · ') || 'No variant details'}
                   </small>
+                  {item.exchange && (
+                    <small className="issue-context-exchange">
+                      Exchange for {[item.exchange.variantName, item.exchange.sku ? `SKU ${item.exchange.sku}` : ''].filter(Boolean).join(' · ') || item.exchange.variantId}
+                    </small>
+                  )}
                 </div>
               </li>
             ))}

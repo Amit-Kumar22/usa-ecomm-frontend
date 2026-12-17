@@ -7,7 +7,7 @@ import { ArrowRight, Sparkles, Truck, UtensilsCrossed } from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
 import ProductGrid from './ProductGrid';
 import { publicProductService } from '../../services/public/public-product.service';
-import { bannerLink, categoryHref, collectionHref, type BannerLink } from '../../lib/catalog';
+import { bannerLink, categoryHref, collectionHref, formatMoney, moneyNumber, type BannerLink } from '../../lib/catalog';
 import type { Banner, HomeFeed } from '../../types/product.types';
 import type { CategoryNode } from '../../types/category.types';
 
@@ -115,6 +115,15 @@ export default function HomeClient() {
   const collections = useMemo(() => home?.collections || [], [home]);
   const bestSellers = useMemo(() => home?.bestSellers || [], [home]);
   const featuredCollection = collections[0] || null;
+  // Cheapest product price in the featured collection, for the "From $x" label.
+  const featuredFrom = useMemo(() => {
+    let best: { n: number; money: NonNullable<HomeFeed['bestSellers'][number]['price']> } | null = null;
+    for (const p of featuredCollection?.products || []) {
+      const n = moneyNumber(p.price);
+      if (p.price && n !== null && (!best || n < best.n)) best = { n, money: p.price };
+    }
+    return best?.money ?? null;
+  }, [featuredCollection]);
   const promoCards = (stripBanners.length > 0 ? stripBanners : []).slice(0, 3);
 
   useEffect(() => {
@@ -245,7 +254,7 @@ export default function HomeClient() {
               <p>{featuredCollection?.description || 'Beautifully curated traditional gift boxes filled with authentic Bihari sweets and snacks — perfect for weddings, festivals and celebrations.'}</p>
               <div className="promo-feature-actions">
                 <Link className="btn primary" href={featuredCollection ? collectionHref(featuredCollection.slug) : '/shop'}>Explore Collection</Link>
-                {featuredCollection?.products?.[0]?.price && <span className="promo-feature-price">From {featuredCollection.products[0].price.currency === 'USD' ? '$' : ''}{featuredCollection.products[0].price.amount}</span>}
+                {featuredFrom && <span className="promo-feature-price">From {formatMoney(featuredFrom)}</span>}
               </div>
             </div>
           </div>
@@ -319,10 +328,10 @@ export default function HomeClient() {
         </div>
       </section>
 
-      {collections.slice(1).map((collection) => (
+      {collections.map((collection, index) => (
         <section className="section wrap home-collection" key={collection.slug}>
-          <div className={`home-collection-head${collection.imageUrl ? ' has-image' : ''}`}>
-            {collection.imageUrl && (
+          <div className={`home-collection-head${collection.imageUrl && index > 0 ? ' has-image' : ''}`}>
+            {collection.imageUrl && index > 0 && (
               <Link href={collectionHref(collection.slug)} className="home-collection-image">
                 <img src={collection.imageUrl} alt={collection.name} loading="lazy" />
               </Link>

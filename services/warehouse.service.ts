@@ -19,8 +19,8 @@ import type {
   WarehouseGoodsReceipt,
   WarehouseGoodsReceiptRequest,
   WarehouseStockAdjustmentRequest,
+  WarehouseStockLookup,
   WarehouseStockLookupQuery,
-  WarehouseStockLookupResult,
   WarehouseWriteOffRequest,
   WarehouseQcRequest,
   ShipmentCostRequest,
@@ -94,7 +94,7 @@ export async function getWarehouseStock(
   params: WarehouseStockLookupQuery = {},
   token?: string | null,
   signal?: AbortSignal,
-): Promise<WarehouseStockLookupResult> {
+): Promise<WarehouseStockLookup> {
   const query = new URLSearchParams();
   if (params.sku?.trim()) query.set('sku', params.sku.trim());
   if (params.barcode?.trim()) query.set('barcode', params.barcode.trim());
@@ -104,7 +104,25 @@ export async function getWarehouseStock(
     { cache: 'no-store', signal },
     token,
   );
-  return unwrapEntityPayload<WarehouseStockLookupResult>(raw);
+  const unwrapped = unwrapEntityPayload<unknown>(raw);
+  if (!isObjectRecord(unwrapped) || !Array.isArray(unwrapped.batches)) {
+    throw new Error('Unexpected warehouse stock response: expected a batches array.');
+  }
+  if (!unwrapped.batches.every(isObjectRecord)) {
+    throw new Error('Unexpected warehouse stock response: a batch record is invalid.');
+  }
+  if (!('summary' in unwrapped)) {
+    throw new Error('Unexpected warehouse stock response: the summary is missing.');
+  }
+  const summary = unwrapped.summary;
+  if (summary !== undefined && summary !== null && !isObjectRecord(summary)) {
+    throw new Error('Unexpected warehouse stock response: the summary is invalid.');
+  }
+  return {
+    barcode: typeof unwrapped.barcode === 'string' ? unwrapped.barcode : null,
+    batches: unwrapped.batches as WarehouseStockLookup['batches'],
+    summary: summary == null ? null : summary as NonNullable<WarehouseStockLookup['summary']>,
+  };
 }
 
 export async function refreshWarehouseStockForSkus(
@@ -140,6 +158,10 @@ export async function createWarehouseStockAdjustment(
 }
 
 function isRecord(value: unknown): value is Record<string, any> {
+  return Boolean(value && typeof value === 'object' && !Array.isArray(value));
+}
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value && typeof value === 'object' && !Array.isArray(value));
 }
 

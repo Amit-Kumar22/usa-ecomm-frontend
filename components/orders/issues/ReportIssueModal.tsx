@@ -1,9 +1,17 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CheckCircle2, ImagePlus, Loader2, X } from 'lucide-react';
+import { AlertCircle, ArrowRight, CheckCircle2, ImagePlus, Loader2, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { errorMessage, errorStatus, ISSUE_TYPE_LABELS, issueReportingWindow } from '../../../lib/issues';
+import { useExchangeSizes } from '../../../hooks/use-exchange-sizes';
+import {
+  errorMessage,
+  errorStatus,
+  ISSUE_TYPE_LABELS,
+  ISSUE_TYPES,
+  issuePhotosRequired,
+  issueReportingWindow,
+} from '../../../lib/issues';
 import { orderIssueService } from '../../../services/order-issue.service';
 import type { CreateIssueRequest, Issue, IssueItemRequest, IssueType } from '../../../types/issue.types';
 import type { OrderItem } from '../../../types/order.types';
@@ -11,17 +19,39 @@ import type { OrderItem } from '../../../types/order.types';
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_DESCRIPTION = 2000;
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const ISSUE_TYPES: IssueType[] = ['DAMAGED', 'WRONG_ITEM', 'MISSING_ITEM'];
 const ISSUE_TYPE_HELP: Record<IssueType, string> = {
   DAMAGED: 'Broken or crushed item',
   WRONG_ITEM: 'Not what I ordered',
   MISSING_ITEM: 'Not in the box',
+  SIZE_EXCHANGE: 'Need a different size',
 };
 const ISSUE_TYPE_FORM_LABELS: Record<IssueType, string> = {
   DAMAGED: 'Damaged',
   WRONG_ITEM: 'Wrong item',
   MISSING_ITEM: 'Missing item',
+  SIZE_EXCHANGE: 'Size exchange',
 };
+const DESCRIPTION_PLACEHOLDERS: Record<IssueType, string> = {
+  DAMAGED: 'Include what you received and how it was damaged.',
+  WRONG_ITEM: 'Tell us what you received instead of what you ordered.',
+  MISSING_ITEM: 'Tell us which items were missing from the parcel.',
+  SIZE_EXCHANGE: 'Tell us why you need a different size, e.g. too tight at the shoulders.',
+};
+
+/** Turns a failed create-issue call into a message the customer can act on. */
+function submitErrorMessage(cause: unknown): string {
+  const message = errorMessage(cause, '');
+  switch (errorStatus(cause)) {
+    case 404:
+      return 'This order, or one of the attached photos, could not be found. Remove the photos and add them again, or reload the order.';
+    case 409:
+      return `${message || 'Some of these units can no longer be reported.'} Reload the page to see the quantities still available.`;
+    case 429:
+      return 'Too many reports were sent in a short time. Please wait a moment and try again.';
+    default:
+      return message || 'The issue could not be submitted. Please try again.';
+  }
+}
 
 interface ProductOption {
   available: number;
@@ -115,6 +145,8 @@ export default function ReportIssueModal({
   const [type, setType] = useState<IssueType>('DAMAGED');
   const [description, setDescription] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  /** SIZE_EXCHANGE: ordered variantId → replacement variantId. */
+  const [exchangeChoices, setExchangeChoices] = useState<Record<string, string>>({});
   const [photos, setPhotos] = useState<SelectedPhoto[]>([]);
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -131,11 +163,16 @@ export default function ReportIssueModal({
     [productOptions],
   );
   const existingUnits = productOptions.reduce((total, option) => total + option.used, 0);
+  const isPage = presentation === 'page';
+  const isExchange = type === 'SIZE_EXCHANGE';
+  const photosRequired = issuePhotosRequired(type);
+  const { sizes: exchangeSizes, loading: exchangeLoading, retry: retryExchangeSizes } = useExchangeSizes(items, isExchange);
+  /** In SIZE_EXCHANGE mode, items without a choosable size cannot be part of the report. */
+  const isBlocked = (variantId: string) => isExchange && exchangeSizes[variantId]?.status !== 'ready';
   const selectedUnits = reportableOptions.reduce(
-    (total, option) => total + (quantities[option.variantId] || 0),
+    (total, option) => total + (isBlocked(option.variantId) ? 0 : quantities[option.variantId] || 0),
     0,
   );
-  const isPage = presentation === 'page';
   const readyPhotos = photos.filter((photo) => photo.photoId).length;
   const uploadingPhotos = photos.filter((photo) => photo.status === 'uploading').length;
 
@@ -250,16 +287,41 @@ export default function ReportIssueModal({
       return;
     }
 
-    const requestItems: IssueItemRequest[] = reportableOptions
-      .filter((option) => (quantities[option.variantId] || 0) > 0)
-      .map((option) => ({
-        quantity: quantities[option.variantId],
-        variantId: option.variantId,
-      }));
-    if (requestItems.length === 0) {
-      setError('Select at least one product and quantity affected by the issue.');
+    const selectedOptions = reportableOptions.filter(
+      (option) => (quantities[option.variantId] || 0) > 0 && !isBlocked(option.variantId),
+    );
+    if (selectedOptions.length === 0) {
+      setError(isExchange
+        ? 'Select at least one item and the number of units to exchange.'
+        : 'Select at least one product and quantity affected by the issue.');
       return;
     }
+    const overLimit = selectedOptions.find((option) => quantities[option.variantId] > option.available);
+    if (overLimit) {
+      setError(`You can report at most ${overLimit.available} unit${overLimit.available === 1 ? '' : 's'} of ${overLimit.productName}.`);
+      return;
+    }
+    if (isExchange) {
+      const missingSize = selectedOptions.find((option) => {
+        const choice = exchangeChoices[option.variantId];
+        const state = exchangeSizes[option.variantId];
+        return !choice || !state?.options.some((size) => size.variantId === choice && !size.disabledReason);
+      });
+      if (missingSize) {
+        setError(`Choose the size you want instead for ${missingSize.productName}.`);
+        return;
+      }
+    }
+    if (photosRequired && photos.length === 0) {
+      setError(`Please add at least one photo showing the ${type === 'DAMAGED' ? 'damage' : 'item you received'}.`);
+      return;
+    }
+
+    const requestItems: IssueItemRequest[] = selectedOptions.map((option) => ({
+      ...(isExchange ? { exchangeVariantId: exchangeChoices[option.variantId] } : {}),
+      quantity: quantities[option.variantId],
+      variantId: option.variantId,
+    }));
     submittingRef.current = true;
     setSubmitting(true);
     try {
@@ -288,7 +350,7 @@ export default function ReportIssueModal({
         logout();
         return;
       }
-      setError(errorMessage(cause, 'The issue could not be submitted. Please try again.'));
+      setError(submitErrorMessage(cause));
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -340,7 +402,7 @@ export default function ReportIssueModal({
                       name="issue-type"
                       value={option}
                       checked={type === option}
-                      onChange={() => setType(option)}
+                      onChange={() => { setType(option); setError(''); }}
                       disabled={submitting}
                     />
                     <span>
@@ -366,14 +428,21 @@ export default function ReportIssueModal({
                 <div className="order-issue-product-list">
                   {reportableOptions.map((option) => {
                     const selected = quantities[option.variantId] || 0;
+                    const sizeState = exchangeSizes[option.variantId];
+                    const exchangeBlocked = isBlocked(option.variantId);
+                    const choice = exchangeChoices[option.variantId] || '';
+                    const chosen = sizeState?.options.find((size) => size.variantId === choice);
                     return (
-                      <div className="order-issue-product" key={option.variantId}>
+                      <div
+                        className={`order-issue-product ${isExchange ? 'has-exchange' : ''} ${exchangeBlocked ? 'is-blocked' : ''}`}
+                        key={option.variantId}
+                      >
                         <input
                           className="order-issue-product-check"
                           type="checkbox"
-                          checked={selected > 0}
+                          checked={selected > 0 && !exchangeBlocked}
                           onChange={(event) => setQuantity(option.variantId, event.target.checked ? 1 : 0, option.available)}
-                          disabled={submitting}
+                          disabled={submitting || exchangeBlocked}
                           aria-label={`Select ${option.productName} as an affected product`}
                         />
                         <span className="order-issue-product-thumb" aria-hidden="true" />
@@ -399,6 +468,58 @@ export default function ReportIssueModal({
                             ))}
                           </select>
                         </label>
+                        {isExchange && (
+                          <div className="order-issue-exchange">
+                            {!sizeState || sizeState.status === 'loading' ? (
+                              <span className="order-issue-exchange-note" role="status">
+                                <Loader2 size={12} className="orders-spinning" /> Loading sizes…
+                              </span>
+                            ) : sizeState.status === 'ready' ? (
+                              <>
+                                <span className="order-issue-exchange-from">
+                                  {option.variantName || option.sku || 'Ordered size'} <ArrowRight size={11} aria-hidden="true" />
+                                </span>
+                                <div className="order-issue-size-options" role="radiogroup" aria-label={`Size wanted instead for ${option.productName}`}>
+                                  {sizeState.options.map((size) => (
+                                    <label
+                                      key={size.variantId}
+                                      className={`order-issue-size ${choice === size.variantId ? 'is-selected' : ''} ${size.disabledReason ? 'is-disabled' : ''}`}
+                                      title={size.disabledReason || (size.sku ? `SKU ${size.sku}` : undefined)}
+                                    >
+                                      <input
+                                        type="radio"
+                                        name={`exchange-${option.variantId}`}
+                                        value={size.variantId}
+                                        checked={choice === size.variantId}
+                                        disabled={submitting || Boolean(size.disabledReason)}
+                                        onChange={() => {
+                                          setExchangeChoices((current) => ({ ...current, [option.variantId]: size.variantId }));
+                                          if (!selected) setQuantity(option.variantId, 1, option.available);
+                                        }}
+                                      />
+                                      <span>{size.label}</span>
+                                      {size.disabledReason && <small>{size.disabledReason}</small>}
+                                    </label>
+                                  ))}
+                                </div>
+                                {chosen && (
+                                  <span className="order-issue-exchange-note is-chosen">
+                                    New size: <b>{chosen.label}</b>{chosen.sku ? ` · ${chosen.sku}` : ''}
+                                  </span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="order-issue-exchange-note is-muted">
+                                <AlertCircle size={12} /> {sizeState.message}
+                                {sizeState.status === 'error' && (
+                                  <button type="button" className="order-issue-exchange-retry" onClick={retryExchangeSizes} disabled={exchangeLoading}>
+                                    <RefreshCw size={11} /> Retry
+                                  </button>
+                                )}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })}
@@ -423,7 +544,7 @@ export default function ReportIssueModal({
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={MAX_DESCRIPTION}
                 rows={isPage ? 4 : 5}
-                placeholder="Include what you received, how it was damaged, or what is missing."
+                placeholder={DESCRIPTION_PLACEHOLDERS[type]}
                 disabled={submitting}
                 required
               />
@@ -435,7 +556,12 @@ export default function ReportIssueModal({
 
             <div className="order-issue-fieldset">
               <div className="order-issue-label-row">
-                <span className="order-issue-label">{isPage ? 'Photos (JPEG, PNG or WebP)' : 'Photos'}</span>
+                <span className="order-issue-label">
+                  {isPage ? 'Photos (JPEG, PNG or WebP)' : 'Photos'}
+                  <em className={`order-issue-photo-rule ${photosRequired ? 'is-required' : ''}`}>
+                    {photosRequired ? 'Required' : 'Optional'}
+                  </em>
+                </span>
                 <span className="order-issue-muted">
                   {uploadingPhotos > 0
                     ? `Uploading ${readyPhotos + uploadingPhotos} of ${photos.length}…`
@@ -505,7 +631,8 @@ export default function ReportIssueModal({
             <button
               className="btn primary"
               type="submit"
-              disabled={submitting || reportableOptions.length === 0 || !description.trim() || selectedUnits === 0}
+              disabled={submitting || reportableOptions.length === 0 || !description.trim() || selectedUnits === 0 || (isExchange && exchangeLoading)}
+              aria-busy={submitting || undefined}
             >
               {submitting ? <><Loader2 size={15} className="orders-spinning" /> Submitting…</> : 'Submit report'}
             </button>

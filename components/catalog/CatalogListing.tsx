@@ -42,6 +42,8 @@ interface CatalogListingProps {
   heroImage?: string | null;
 }
 
+// '' = no sort sent: the API then uses relevance for a search, the collection's
+// own order inside a collection, and popularity otherwise.
 const SORT_OPTIONS: Array<{ value: PublicProductSort; label: string }> = [
   { value: 'relevance', label: 'Relevance' },
   { value: 'popular', label: 'Most popular' },
@@ -78,7 +80,7 @@ function catalogQueryFromParams(
   const params = new URLSearchParams(paramsKey);
   const sizeValue = Number(params.get('size') || '12');
   const pageValue = Number(params.get('page') || '0');
-  const sortValue = SORT_OPTIONS.find((option) => option.value === params.get('sort'))?.value || 'relevance';
+  const sortValue = SORT_OPTIONS.find((option) => option.value === params.get('sort'))?.value;
   const vegValue = params.get('veg');
   const inStockValue = params.get('inStock');
 
@@ -94,7 +96,8 @@ function catalogQueryFromParams(
     type: parseProductType(params.get('type')),
     sizes: params.getAll('sizes').filter(Boolean),
     colours: params.getAll('colours').filter(Boolean),
-    fabric: params.getAll('fabric').filter(Boolean),
+    // `fabric` is the old URL key; keep reading it so saved links still work.
+    fabrics: Array.from(new Set([...params.getAll('fabrics'), ...params.getAll('fabric')].filter(Boolean))),
     gender: parseGender(params.get('gender')),
     sort: sortValue,
     page: Number.isFinite(pageValue) && pageValue >= 0 ? Math.floor(pageValue) : 0,
@@ -126,8 +129,8 @@ export default function CatalogListing({
   const veg = vegParam === 'true' || vegParam === 'false' ? vegParam : '';
   const inStock = searchParams.get('inStock') === 'true';
 
-  const sortParam = (searchParams.get('sort') || 'relevance') as PublicProductSort;
-  const sort = SORT_VALUES.includes(sortParam) ? sortParam : 'relevance';
+  const sortParam = (searchParams.get('sort') || '') as PublicProductSort;
+  const sort: PublicProductSort | '' = SORT_VALUES.includes(sortParam) ? sortParam : '';
   const pageRaw = Number(searchParams.get('page') || '0');
   const page = Number.isFinite(pageRaw) && pageRaw >= 0 ? Math.floor(pageRaw) : 0;
   const sizeRaw = Number(searchParams.get('size') || '12');
@@ -203,9 +206,10 @@ export default function CatalogListing({
     [paramsKey, lockedCategory, lockedCollection],
   );
   const isApparel = catalogQuery.type === 'apparel';
+  const isFoodOnly = catalogQuery.type === 'food';
   const sizes = catalogQuery.sizes ?? [];
   const colours = catalogQuery.colours ?? [];
-  const fabrics = catalogQuery.fabric ?? [];
+  const fabrics = catalogQuery.fabrics ?? [];
   const gender = catalogQuery.gender ?? '';
 
   useEffect(() => {
@@ -241,8 +245,10 @@ export default function CatalogListing({
     };
   }, [catalogQuery, reloadKey]);
 
+  // Size / colour / fabric options come from GET /catalog/filters with the same
+  // combined query. Food-only listings have none, so skip the request there.
   useEffect(() => {
-    if (!isApparel) {
+    if (isFoodOnly) {
       setApparelFacets(EMPTY_APPAREL_FACETS);
       setApparelFacetsLoading(false);
       setApparelFacetsError('');
@@ -271,13 +277,14 @@ export default function CatalogListing({
     return () => {
       if (apparelFacetsRequestId.current === id) apparelFacetsRequestId.current += 1;
     };
-  }, [catalogQuery, isApparel, apparelFacetsReloadKey]);
+  }, [catalogQuery, isFoodOnly, apparelFacetsReloadKey]);
 
   const updateParams = useCallback(
     (updates: Record<string, string | string[] | null>, resetPage = true) => {
       const params = new URLSearchParams(searchParams.toString());
       Object.entries(updates).forEach(([key, value]) => {
         params.delete(key);
+        if (key === 'fabrics') params.delete('fabric');
         if (value === null || value === undefined || value === '') return;
         if (Array.isArray(value)) value.forEach((v) => params.append(key, v));
         else params.set(key, String(value));
@@ -292,11 +299,19 @@ export default function CatalogListing({
   const clearAll = useCallback(() => {
     const params = new URLSearchParams();
     if (catalogQuery.type) params.set('type', catalogQuery.type);
-    if (sort !== 'relevance') params.set('sort', sort);
+    if (sort) params.set('sort', sort);
     if (size !== 12) params.set('size', String(size));
     const qs = params.toString();
     router.push(qs ? `${pathname}?${qs}` : pathname);
   }, [catalogQuery.type, sort, size, router, pathname]);
+
+  // Apparel filters show for clothing listings, and for mixed listings (no type
+  // chosen) whenever the current results include clothing options.
+  const hasApparelFacets =
+    apparelFacets.sizes.length > 0 || apparelFacets.colours.length > 0 || apparelFacets.fabrics.length > 0;
+  const showApparelFilters =
+    isApparel || (!isFoodOnly && (hasApparelFacets || sizes.length > 0 || colours.length > 0 || fabrics.length > 0 || Boolean(catalogQuery.gender)));
+  const showDietFilter = !isApparel;
 
   const flatCategories = useMemo(() => flattenCategories(categoriesTree), [categoriesTree]);
 
@@ -376,7 +391,7 @@ export default function CatalogListing({
     chips.push({
       key: `fabric-${value}`,
       label: `Fabric: ${value}`,
-      onRemove: () => updateParams({ fabric: fabrics.filter((fabricValue) => fabricValue !== value) }),
+      onRemove: () => updateParams({ fabrics: fabrics.filter((fabricValue) => fabricValue !== value) }),
     });
   });
   if (gender) {
@@ -406,7 +421,7 @@ export default function CatalogListing({
     type: catalogQuery.type ?? '',
     sizes,
     colours,
-    fabric: fabrics,
+    fabrics,
     gender,
   };
 
@@ -473,8 +488,9 @@ export default function CatalogListing({
             </button>
             <label className="sort-control">
               <span>Sort</span>
-              <select value={sort} onChange={(e) => updateParams({ sort: e.target.value })}>
-                {SORT_OPTIONS.map((opt) => (
+              <select value={sort} onChange={(e) => updateParams({ sort: e.target.value || null })}>
+                <option value="">Recommended</option>
+                {SORT_OPTIONS.filter((opt) => opt.value !== 'relevance' || isSearch || sort === 'relevance').map((opt) => (
                   <option key={opt.value} value={opt.value}>{opt.label}</option>
                 ))}
               </select>
@@ -517,7 +533,8 @@ export default function CatalogListing({
               collections={collectionOptions}
               availableTags={knownTags}
               values={filterValues}
-              isApparel={isApparel}
+              showApparelFilters={showApparelFilters}
+              showDietFilter={showDietFilter}
               apparelFacets={apparelFacets}
               apparelFacetsLoading={apparelFacetsLoading}
               apparelFacetsError={apparelFacetsError}
@@ -536,6 +553,14 @@ export default function CatalogListing({
                 }
               }}
               onCollectionChange={(slug) => updateParams({ collection: slug || null })}
+              onTypeChange={(value) => {
+                // Drop filters that cannot apply to the new type so they do not
+                // silently empty the results.
+                const updates: Record<string, string | string[] | null> = { type: value || null };
+                if (value === 'food') Object.assign(updates, { sizes: null, colours: null, fabrics: null, gender: null });
+                if (value === 'apparel') updates.veg = null;
+                updateParams(updates);
+              }}
               onPriceApply={(min, max) => updateParams({ minPrice: min || null, maxPrice: max || null })}
               onVegChange={(value) => updateParams({ veg: value || null })}
               onInStockChange={(value) => updateParams({ inStock: value ? 'true' : null })}
@@ -557,7 +582,7 @@ export default function CatalogListing({
                 const next = fabrics.includes(value)
                   ? fabrics.filter((fabricValue) => fabricValue !== value)
                   : [...fabrics, value];
-                updateParams({ fabric: next.length ? next : null });
+                updateParams({ fabrics: next.length ? next : null });
               }}
               onGenderChange={(value) => updateParams({ gender: value || null })}
               onRetryApparelFacets={() => setApparelFacetsReloadKey((key) => key + 1)}

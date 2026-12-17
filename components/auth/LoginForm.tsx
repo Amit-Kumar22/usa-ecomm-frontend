@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import type { ApiError } from '../../lib/api';
@@ -13,11 +13,14 @@ export default function LoginForm({ onSuccess }: { onSuccess?: (session?: AuthSe
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const submittingRef = useRef(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submittingRef.current || loading) return;
     setError('');
     if (!email || !password) { setError('Email and password are required'); return; }
+    submittingRef.current = true;
     setLoading(true);
     try {
       const session = await login({ email: email.trim(), password });
@@ -29,6 +32,7 @@ export default function LoginForm({ onSuccess }: { onSuccess?: (session?: AuthSe
       else setError(e2?.message || 'Unable to sign in. Please try again.');
     } finally {
       setLoading(false);
+      submittingRef.current = false;
     }
   };
 

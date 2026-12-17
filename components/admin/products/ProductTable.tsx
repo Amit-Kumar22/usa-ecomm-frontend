@@ -10,6 +10,8 @@ import {
   Eye,
   Image as ImageIcon,
   Layers,
+  Loader2,
+  RotateCcw,
   Trash2,
 } from 'lucide-react';
 import type { AdminProductSummary } from '../../../types/product.types';
@@ -30,6 +32,7 @@ interface ProductTableProps {
   onManageImages: (product: AdminProductSummary) => void;
   onPublish: (product: AdminProductSummary) => void;
   onArchive: (product: AdminProductSummary) => void;
+  onMoveToDraft?: (product: AdminProductSummary) => void;
   onDelete: (product: AdminProductSummary) => void;
   actionLoadingId?: string | null;
 }
@@ -60,6 +63,7 @@ export default function ProductTable({
   onManageImages,
   onPublish,
   onArchive,
+  onMoveToDraft,
   onDelete,
   actionLoadingId,
 }: ProductTableProps) {
@@ -71,7 +75,8 @@ export default function ProductTable({
             <tr>
               <th>Image</th>
               <th>Product</th>
-              <th>Slug / SKU</th>
+              <th>Type</th>
+              <th>Slug</th>
               <th>Category</th>
               <th>Min Price</th>
               <th>Variants</th>
@@ -83,13 +88,13 @@ export default function ProductTable({
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={9} className="muted" style={{ textAlign: 'center', padding: '28px 12px' }}>
+                <td colSpan={10} className="muted" style={{ textAlign: 'center', padding: '28px 12px' }}>
                   Loading products...
                 </td>
               </tr>
             ) : products.length === 0 ? (
               <tr>
-                <td colSpan={9} className="muted" style={{ textAlign: 'center', padding: '32px 12px' }}>
+                <td colSpan={10} className="muted" style={{ textAlign: 'center', padding: '32px 12px' }}>
                   No products match your current filters.
                 </td>
               </tr>
@@ -117,11 +122,23 @@ export default function ProductTable({
                       )}
                     </td>
                     <td>
-                      <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{p.name}</div>
+                      <button
+                        type="button"
+                        className="product-name-link"
+                        onClick={() => onView(p)}
+                        title="View details"
+                      >
+                        {p.name}
+                      </button>
+                    </td>
+                    <td>
+                      <span className="badge" style={{ fontSize: 11 }}>
+                        {p.productType === 'APPAREL' ? 'Apparel' : 'Food'}
+                      </span>
                     </td>
                     <td>
                       <div style={{ fontSize: 12, color: 'var(--muted)', fontFamily: 'monospace' }}>
-                        {p.sku || p.slug}
+                        {p.slug}
                       </div>
                     </td>
                     <td>{p.categoryName || '—'}</td>
@@ -147,7 +164,7 @@ export default function ProductTable({
                       {formatUpdatedAt(p.updatedAt)}
                     </td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                      <div className="row-actions product-row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
                         <button
                           type="button"
                           className="icon-btn"
@@ -191,9 +208,10 @@ export default function ProductTable({
                             style={{ background: '#e8f5ee', color: 'var(--green-dark)' }}
                             onClick={() => onPublish(p)}
                             title="Publish product"
+                            aria-label={`Publish ${p.name}`}
                             disabled={isBusy}
                           >
-                            <CheckCircle2 size={14} />
+                            {isBusy ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />}
                           </button>
                         ) : (
                           <button
@@ -204,7 +222,19 @@ export default function ProductTable({
                             title="Archive product"
                             disabled={isBusy}
                           >
-                            <Archive size={14} />
+                            {isBusy ? <Loader2 size={14} className="spin" /> : <Archive size={14} />}
+                          </button>
+                        )}
+                        {p.status === 'ARCHIVED' && onMoveToDraft && (
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => onMoveToDraft(p)}
+                            title="Move back to draft"
+                            aria-label={`Move ${p.name} back to draft`}
+                            disabled={isBusy}
+                          >
+                            <RotateCcw size={14} />
                           </button>
                         )}
                         <button

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
+import { formatMoney } from '../../../../lib/payments';
 import { adjustmentService } from '../../../../services/inventory/adjustment.service';
 import { batchService } from '../../../../services/inventory/batch.service';
 import { createWarehouseStockAdjustment, refreshWarehouseStockForSkus } from '../../../../services/warehouse.service';
@@ -422,60 +423,6 @@ function AdjustmentApprovalsInner() {
               </div>
             )}
 
-            {requestOpen && (
-              <div className="modal-backdrop" onClick={() => !requesting && setRequestOpen(false)}>
-                <form className="modal" onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); setRequestError(''); setRequestConfirmOpen(true); }} style={{ maxWidth: 520 }}>
-                  <h3>Request Stock Adjustment</h3>
-                  {requestError && <div className="auth-error" role="alert" style={{ marginBottom: 12 }}>{requestError}</div>}
-                  {batchError && <div className="auth-error" role="alert" style={{ marginBottom: 12 }}>{batchError}</div>}
-                  <label className="field">Batch *
-                    <select required value={batchId} onChange={(event) => setBatchId(event.target.value)} disabled={batchesLoading || requesting}>
-                      <option value="">{batchesLoading ? 'Loading batches…' : 'Select a batch'}</option>
-                      {batches.map((batch) => <option key={batch.publicId} value={batch.publicId}>
-                        {batch.batchNo} · {batch.productName || batch.sku || 'Product'} · free {batch.qtyFree ?? batch.qtyAvailable ?? '—'} · QC {batch.qcStatus || '—'}
-                      </option>)}
-                    </select>
-                  </label>
-                  {selectedBatch && (
-                    <div className="warehouse-receipt-order-summary">
-                      <span>Product: {selectedBatch.productName || '—'}</span>
-                      <span>SKU: {selectedBatch.sku || '—'}</span>
-                      <span>Available: {selectedBatch.qtyAvailable ?? '—'}</span>
-                      <span>Free: {selectedBatch.qtyFree ?? '—'}</span>
-                      <span>Unit cost: {selectedBatch.unitCost ?? '—'}</span>
-                    </div>
-                  )}
-                  <label className="field">Quantity change *
-                    <input type="number" step="1" value={quantityDelta} onChange={(event) => setQuantityDelta(event.target.value)} required disabled={requesting} placeholder="Positive to add, negative to remove" />
-                  </label>
-                  <label className="field">Reason *
-                    <textarea rows={3} value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} required maxLength={1000} disabled={requesting} />
-                  </label>
-                  <p className="warehouse-note">Some adjustments are applied immediately; others require ADMIN approval. The backend response determines the status.</p>
-                  <div className="modal-actions">
-                    <button type="button" className="btn ghost" onClick={() => setRequestOpen(false)} disabled={requesting}>Cancel</button>
-                    <button type="submit" className="btn primary" disabled={!selectedBatch || !quantityDelta || !adjustmentReason.trim() || requesting}>Review adjustment</button>
-                  </div>
-                </form>
-              </div>
-            )}
-
-            {requestConfirmOpen && selectedBatch && (
-              <div className="modal-backdrop" onClick={() => !requesting && setRequestConfirmOpen(false)} style={{ zIndex: 130 }}>
-                <section className="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-adjustment-title" onClick={(event) => event.stopPropagation()} style={{ maxWidth: 440 }}>
-                  <h3 id="confirm-adjustment-title">Confirm stock adjustment</h3>
-                  <p>Apply a quantity change of <strong>{quantityDelta}</strong> to batch <strong>{selectedBatch.batchNo}</strong>?</p>
-                  <p className="muted">{adjustmentReason}</p>
-                  {requestError && <div className="auth-error" role="alert">{requestError}</div>}
-                  <div className="modal-actions">
-                    <button type="button" className="btn ghost" onClick={() => setRequestConfirmOpen(false)} disabled={requesting}>Back</button>
-                    <button type="button" className="btn primary" onClick={() => void submitAdjustment()} disabled={requesting}>
-                      {requesting ? 'Submitting…' : 'Confirm adjustment'}
-                    </button>
-                  </div>
-                </section>
-              </div>
-            )}
             <label className="field">
               Decision Note *
               <textarea
@@ -497,6 +444,70 @@ function AdjustmentApprovalsInner() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {requestOpen && (
+        <div className="modal-backdrop" onClick={() => !requesting && setRequestOpen(false)}>
+          <form
+            className="modal"
+            onClick={(event) => event.stopPropagation()}
+            onSubmit={(event) => {
+              event.preventDefault();
+              setRequestError('');
+              setRequestConfirmOpen(true);
+            }}
+            style={{ maxWidth: 520 }}
+          >
+            <h3>Request Stock Adjustment</h3>
+            {requestError && <div className="auth-error" role="alert" style={{ marginBottom: 12 }}>{requestError}</div>}
+            {batchError && <div className="auth-error" role="alert" style={{ marginBottom: 12 }}>{batchError}</div>}
+            <label className="field">Batch *
+              <select required value={batchId} onChange={(event) => setBatchId(event.target.value)} disabled={batchesLoading || requesting}>
+                <option value="">{batchesLoading ? 'Loading batches…' : 'Select a batch'}</option>
+                {batches.map((batch) => <option key={batch.publicId} value={batch.publicId}>
+                  {batch.batchNo} · {batch.productName || batch.sku || 'Product'} · free {batch.qtyFree ?? batch.qtyAvailable ?? '—'} · QC {batch.qcStatus || '—'}
+                </option>)}
+              </select>
+            </label>
+            {selectedBatch && (
+              <div className="warehouse-receipt-order-summary">
+                <span>Product: {selectedBatch.productName || '—'}</span>
+                <span>SKU: {selectedBatch.sku || '—'}</span>
+                <span>Available: {selectedBatch.qtyAvailable ?? '—'}</span>
+                <span>Free: {selectedBatch.qtyFree ?? '—'}</span>
+                <span>Unit cost: {formatMoney(selectedBatch.unitCost)}</span>
+              </div>
+            )}
+            <label className="field">Quantity change *
+              <input type="number" step="1" value={quantityDelta} onChange={(event) => setQuantityDelta(event.target.value)} required disabled={requesting} placeholder="Positive to add, negative to remove" />
+            </label>
+            <label className="field">Reason *
+              <textarea rows={3} value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} required maxLength={1000} disabled={requesting} />
+            </label>
+            <p className="warehouse-note">Some adjustments are applied immediately; others require ADMIN approval. The backend response determines the status.</p>
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={() => setRequestOpen(false)} disabled={requesting}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={!selectedBatch || !quantityDelta || !adjustmentReason.trim() || requesting}>Review adjustment</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {requestConfirmOpen && selectedBatch && (
+        <div className="modal-backdrop" onClick={() => !requesting && setRequestConfirmOpen(false)} style={{ zIndex: 130 }}>
+          <section className="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-adjustment-title" onClick={(event) => event.stopPropagation()} style={{ maxWidth: 440 }}>
+            <h3 id="confirm-adjustment-title">Confirm stock adjustment</h3>
+            <p>Apply a quantity change of <strong>{quantityDelta}</strong> to batch <strong>{selectedBatch.batchNo}</strong>?</p>
+            <p className="muted">{adjustmentReason}</p>
+            {requestError && <div className="auth-error" role="alert">{requestError}</div>}
+            <div className="modal-actions">
+              <button type="button" className="btn ghost" onClick={() => setRequestConfirmOpen(false)} disabled={requesting}>Back</button>
+              <button type="button" className="btn primary" onClick={() => void submitAdjustment()} disabled={requesting}>
+                {requesting ? 'Submitting…' : 'Confirm adjustment'}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </>

@@ -1,6 +1,7 @@
 import type {
   AdminIssue,
   Issue,
+  IssueExchange,
   IssueItem,
   IssuePage,
   IssueStatus,
@@ -17,8 +18,24 @@ export function unwrapIssueData(value: unknown): unknown {
   return value;
 }
 
+function optionalText(value: unknown): string {
+  return value === null || value === undefined ? '' : String(value);
+}
+
+/** Missing, null or empty exchange objects all become null so the UI never shows blanks. */
+export function normalizeIssueExchange(raw: any): IssueExchange | null {
+  if (!isRecord(raw)) return null;
+  const exchange: IssueExchange = {
+    sku: optionalText(raw.sku),
+    variantId: optionalText(raw.variantId),
+    variantName: optionalText(raw.variantName),
+  };
+  return exchange.sku || exchange.variantId || exchange.variantName ? exchange : null;
+}
+
 export function normalizeIssueItem(raw: any): IssueItem {
   return {
+    exchange: normalizeIssueExchange(raw?.exchange),
     productName: String(raw?.productName ?? ''),
     quantity: Number(raw?.quantity ?? 0),
     sku: String(raw?.sku ?? ''),

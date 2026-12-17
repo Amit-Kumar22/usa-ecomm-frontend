@@ -1,25 +1,36 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Archive,
   CheckCircle2,
   Edit3,
+  Loader2,
+  RotateCcw,
   X,
 } from 'lucide-react';
 import { adminProductService } from '../../../services/admin/admin-product.service';
-import type { AdminCategory } from '../../../types/category.types';
+import { toAdminError, type AdminErrorInfo } from '../../../lib/admin-api-errors';
+import type { AdminCategory, CategoryProductType } from '../../../types/category.types';
 import {
   ALLERGEN_OPTIONS,
+  APPAREL_GENDER_OPTIONS,
+  STITCH_TYPE_OPTIONS,
   type AdminProduct,
   type Allergen,
   type NutritionFacts,
   type ProductRequest,
   type ProductStatus,
+  type ProductType,
+  type SizeChart,
+  type SizeChartRow,
 } from '../../../types/product.types';
 import ProductStatusBadge from './ProductStatusBadge';
 import ProductVariants from './ProductVariants';
 import ProductImages from './ProductImages';
+import ProductDetailsView from './ProductDetailsView';
+import AdminErrorAlert from './AdminErrorAlert';
 
 export type ProductModalTab =
   | 'basic'
@@ -27,6 +38,7 @@ export type ProductModalTab =
   | 'ingredients'
   | 'nutrition'
   | 'storage'
+  | 'apparel'
   | 'seo'
   | 'variants'
   | 'images';
@@ -37,6 +49,8 @@ interface ProductFormProps {
   initialTab?: ProductModalTab;
   productId?: string | null;
   categories: AdminCategory[];
+  categoriesLoading?: boolean;
+  categoriesError?: string;
   token: string | null;
   onClose: () => void;
   onSaved: () => void;
@@ -45,6 +59,7 @@ interface ProductFormProps {
 interface FormState {
   name: string;
   slug: string;
+  productType: ProductType | '';
   brand: string;
   categoryId: string;
   shortDescription: string;
@@ -62,6 +77,18 @@ interface FormState {
   storageInstructions: string;
   seoTitle: string;
   seoDescription: string;
+  fabric: string;
+  fabricComposition: string;
+  gender: string;
+  stitchType: string;
+  workType: string;
+  setContents: string;
+  careInstructions: string;
+  sizeChart: {
+    unit: 'IN' | 'CM';
+    columns: string[];
+    rows: Array<{ size: string; values: string[] }>;
+  };
   nutrition: {
     servingSize: string;
     servingsPerContainer: string;
@@ -78,6 +105,12 @@ interface FormState {
     proteinMg: string;
   };
 }
+
+const emptySizeChart = {
+  unit: 'CM' as const,
+  columns: [] as string[],
+  rows: [] as Array<{ size: string; values: string[] }>,
+};
 
 const emptyNutrition = {
   servingSize: '',
@@ -98,6 +131,7 @@ const emptyNutrition = {
 const emptyState: FormState = {
   name: '',
   slug: '',
+  productType: '',
   brand: '',
   categoryId: '',
   shortDescription: '',
@@ -115,6 +149,14 @@ const emptyState: FormState = {
   storageInstructions: '',
   seoTitle: '',
   seoDescription: '',
+  fabric: '',
+  fabricComposition: '',
+  gender: '',
+  stitchType: '',
+  workType: '',
+  setContents: '',
+  careInstructions: '',
+  sizeChart: { ...emptySizeChart },
   nutrition: { ...emptyNutrition },
 };
 
@@ -123,9 +165,11 @@ function strNum(v?: number | null): string {
 }
 
 function toFormState(p: AdminProduct): FormState {
+  const apparelSizeChart = p.apparel?.sizeChart ?? p.sizeChart;
   return {
     name: p.name ?? '',
     slug: p.slug ?? '',
+    productType: p.productType ?? '',
     brand: p.brand ?? '',
     categoryId: p.categoryId ?? '',
     shortDescription: p.shortDescription ?? '',
@@ -143,6 +187,27 @@ function toFormState(p: AdminProduct): FormState {
     storageInstructions: p.storageInstructions ?? '',
     seoTitle: p.seoTitle ?? '',
     seoDescription: p.seoDescription ?? '',
+    fabric: p.apparel?.fabric ?? p.fabric ?? '',
+    fabricComposition: p.apparel?.fabricComposition ?? p.fabricComposition ?? '',
+    gender: p.apparel?.gender ?? p.gender ?? '',
+    stitchType: p.apparel?.stitchType ?? p.stitchType ?? '',
+    workType: p.apparel?.workType ?? p.workType ?? '',
+    setContents: p.apparel?.setContents ?? p.setContents ?? '',
+    careInstructions: p.apparel?.careInstructions ?? p.careInstructions ?? '',
+    sizeChart: apparelSizeChart
+      ? {
+          unit: apparelSizeChart.unit,
+          columns: Array.isArray(apparelSizeChart.columns)
+            ? apparelSizeChart.columns
+            : [],
+          rows: Array.isArray(apparelSizeChart.rows)
+            ? apparelSizeChart.rows.map((r) => ({
+                size: r.size ?? '',
+                values: Array.isArray(r.values) ? r.values : [],
+              }))
+            : [],
+        }
+      : { ...emptySizeChart },
     nutrition: {
       servingSize: p.nutrition?.servingSize ?? '',
       servingsPerContainer: p.nutrition?.servingsPerContainer ?? '',
@@ -170,6 +235,51 @@ function slugify(input: string): string {
     .slice(0, 80);
 }
 
+function normalizeCategoryProductType(value?: CategoryProductType | null): ProductType | null {
+  if (value === 'FOOD') return 'FOOD';
+  if (value === 'APPAREL' || value === 'CLOTHING') return 'APPAREL';
+  return null;
+}
+
+function getCategoryProductType(
+  category: AdminCategory,
+  categories: AdminCategory[],
+): ProductType | null {
+  let current: AdminCategory | undefined = category;
+  const visited = new Set<string>();
+
+  while (current && !visited.has(current.publicId)) {
+    visited.add(current.publicId);
+    const mappedType = normalizeCategoryProductType(current.productType);
+    if (mappedType) return mappedType;
+    current = current.parentId
+      ? categories.find((candidate) => candidate.publicId === current?.parentId)
+      : undefined;
+  }
+
+  return null;
+}
+
+function categoryPath(
+  category: AdminCategory,
+  categories: AdminCategory[],
+): string {
+  const productType = getCategoryProductType(category, categories);
+  const path = [category.name];
+  let current: AdminCategory | undefined = category;
+  const visited = new Set<string>([category.publicId]);
+
+  while (current?.parentId) {
+    const parent = categories.find((candidate) => candidate.publicId === current?.parentId);
+    if (!parent || visited.has(parent.publicId) || !productType || getCategoryProductType(parent, categories) !== productType) break;
+    visited.add(parent.publicId);
+    path.unshift(parent.name);
+    current = parent;
+  }
+
+  return path.join(' / ');
+}
+
 export function getPublishChecklistErrors(
   product: AdminProduct | null,
   categories: AdminCategory[],
@@ -178,10 +288,13 @@ export function getPublishChecklistErrors(
   const missing: string[] = [];
 
   const cat = categories.find((c) => c.publicId === product.categoryId);
+  const categoryType = cat ? getCategoryProductType(cat, categories) : null;
   if (!product.categoryId) {
     missing.push('Category is required.');
   } else if (cat && cat.active === false) {
     missing.push(`Category "${cat.name}" is inactive; select an active category.`);
+  } else if (categoryType && categoryType !== product.productType) {
+    missing.push(`Category "${cat?.name ?? product.categoryId}" is not mapped to ${product.productType}.`);
   }
 
   const activeVariants = (product.variants || []).filter((v) => v.active);
@@ -193,44 +306,53 @@ export function getPublishChecklistErrors(
     missing.push('At least one product image is required.');
   }
 
-  if (!product.ingredients?.trim()) {
-    missing.push('Ingredients are required.');
-  }
-
-  if (!product.shelfLifeDays || product.shelfLifeDays <= 0) {
-    missing.push('Shelf life (days) is required.');
-  }
-
   if (!product.hsCode?.trim()) {
     missing.push('HS Code is required.');
   }
 
-  const n = product.nutrition;
-  const requiredNutritionKeys: Array<[keyof NutritionFacts, string]> = [
-    ['servingSize', 'Serving Size'],
-    ['servingsPerContainer', 'Servings Per Container'],
-    ['caloriesKcal', 'Calories'],
-    ['totalFatMg', 'Total Fat'],
-    ['saturatedFatMg', 'Saturated Fat'],
-    ['transFatMg', 'Trans Fat'],
-    ['cholesterolMg', 'Cholesterol'],
-    ['sodiumMg', 'Sodium'],
-    ['totalCarbohydrateMg', 'Total Carbohydrates'],
-    ['dietaryFiberMg', 'Dietary Fiber'],
-    ['totalSugarsMg', 'Total Sugars'],
-    ['addedSugarsMg', 'Added Sugars'],
-    ['proteinMg', 'Protein'],
-  ];
+  if (product.productType === 'FOOD' && !product.ingredients?.trim()) {
+    missing.push('Ingredients are required.');
+  }
 
-  const missingNutrition = requiredNutritionKeys
-    .filter(([key]) => {
-      const val = n?.[key];
-      return val === null || val === undefined || val === '';
-    })
-    .map(([, label]) => label);
+  if (product.productType === 'FOOD' && (!product.shelfLifeDays || product.shelfLifeDays <= 0)) {
+    missing.push('Shelf life (days) is required.');
+  }
 
-  if (missingNutrition.length > 0) {
-    missing.push(`Complete Nutrition Facts required (missing: ${missingNutrition.join(', ')}).`);
+  if (product.productType === 'APPAREL' && !(product.apparel?.fabricComposition ?? product.fabricComposition)?.trim()) {
+    missing.push('Fabric composition is required for clothing labels and customs.');
+  }
+
+  if (product.productType === 'APPAREL' && !(product.apparel?.careInstructions ?? product.careInstructions)?.trim()) {
+    missing.push('Care instructions are required for clothing.');
+  }
+
+  if (product.productType === 'FOOD') {
+    const requiredNutritionKeys: Array<[keyof NutritionFacts, string]> = [
+      ['servingSize', 'Serving Size'],
+      ['servingsPerContainer', 'Servings Per Container'],
+      ['caloriesKcal', 'Calories'],
+      ['totalFatMg', 'Total Fat'],
+      ['saturatedFatMg', 'Saturated Fat'],
+      ['transFatMg', 'Trans Fat'],
+      ['cholesterolMg', 'Cholesterol'],
+      ['sodiumMg', 'Sodium'],
+      ['totalCarbohydrateMg', 'Total Carbohydrates'],
+      ['dietaryFiberMg', 'Dietary Fiber'],
+      ['totalSugarsMg', 'Total Sugars'],
+      ['addedSugarsMg', 'Added Sugars'],
+      ['proteinMg', 'Protein'],
+    ];
+
+    const missingNutrition = requiredNutritionKeys
+      .filter(([key]) => {
+        const val = product.nutrition?.[key];
+        return val === null || val === undefined || val === '';
+      })
+      .map(([, label]) => label);
+
+    if (missingNutrition.length > 0) {
+      missing.push(`Complete Nutrition Facts required (missing: ${missingNutrition.join(', ')}).`);
+    }
   }
 
   return missing;
@@ -242,6 +364,8 @@ export default function ProductForm({
   initialTab = 'basic',
   productId,
   categories,
+  categoriesLoading = false,
+  categoriesError = '',
   token,
   onClose,
   onSaved,
@@ -253,21 +377,37 @@ export default function ProductForm({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
-  const [error, setError] = useState('');
+  const [publishBlocked, setPublishBlocked] = useState(false);
+  const [error, setErrorInfo] = useState<AdminErrorInfo | null>(null);
   const [success, setSuccess] = useState('');
   const [slugTouched, setSlugTouched] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [pendingStatus, setPendingStatus] = useState<ProductStatus | null>(null);
+  const busyRef = useRef(false);
+  /** Plain-text error (client-side validation). API errors go through setErrorInfo(toAdminError(...)). */
+  const setError = (message: string) => setErrorInfo(message ? { message, details: [] } : null);
+  const categoryOptions = useMemo(
+    () => categories.filter((category) => {
+      if (!form.productType) return false;
+      const categoryType = getCategoryProductType(category, categories);
+      if (categoryType) return categoryType === form.productType;
+      return true;
+    }),
+    [categories, form.productType],
+  );
 
-  const loadProduct = async (id: string) => {
-    setLoading(true);
-    setError('');
+  const loadProduct = async (id: string, { quiet = false }: { quiet?: boolean } = {}) => {
+    if (!quiet) setLoading(true);
     try {
       const data = await adminProductService.get(id, token);
       setProduct(data);
       setForm(toFormState(data));
+      setLoadFailed(false);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load product details');
+      setErrorInfo(toAdminError(err, 'Failed to load product details.', 'Product'));
+      if (!quiet) setLoadFailed(true);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   };
 
@@ -277,15 +417,17 @@ export default function ProductForm({
     setTab(initialTab);
     setError('');
     setSuccess('');
+    setPublishBlocked(false);
+    setPendingStatus(null);
+    setLoadFailed(false);
     setSlugTouched(initialMode !== 'create');
 
     if (initialMode === 'create') {
       setProduct(null);
-      setForm({
-        ...emptyState,
-        categoryId: categories.find((c) => c.active !== false)?.publicId ?? categories[0]?.publicId ?? '',
-      });
+      setForm({ ...emptyState });
     } else if (productId) {
+      setProduct(null);
+      setForm({ ...emptyState });
       loadProduct(productId);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -310,7 +452,50 @@ export default function ProductForm({
     }));
   };
 
+  const changeProductType = (productType: ProductType) => {
+    if (isReadOnly) return;
+    setForm((previous) => {
+      if (previous.productType === productType) return previous;
+      const currentCategory = categories.find((category) => category.publicId === previous.categoryId);
+      const currentCategoryType = currentCategory
+        ? getCategoryProductType(currentCategory, categories)
+        : null;
+      const categoryId = currentCategory
+        && (currentCategoryType === productType || !currentCategoryType)
+        ? previous.categoryId
+        : '';
+      return {
+        ...previous,
+        productType,
+        categoryId,
+        ...(productType === 'APPAREL'
+          ? {
+              ingredients: '',
+              allergens: [],
+              shelfLifeDays: '',
+              storageInstructions: '',
+              nutrition: { ...emptyNutrition },
+              veg: true,
+            }
+          : {
+              fabric: '',
+              fabricComposition: '',
+              gender: '',
+              stitchType: '',
+              workType: '',
+              setContents: '',
+              careInstructions: '',
+              sizeChart: { ...emptySizeChart },
+            }),
+      };
+    });
+    setError('');
+  };
+
   const buildPayload = (): ProductRequest => {
+    if (form.productType !== 'FOOD' && form.productType !== 'APPAREL') {
+      throw new Error('Select FOOD or CLOTHING before saving the product.');
+    }
     const n = form.nutrition;
     const nutritionObj: NutritionFacts = {};
     if (n.servingSize.trim()) nutritionObj.servingSize = n.servingSize.trim();
@@ -338,10 +523,9 @@ export default function ProductForm({
 
     const payload: ProductRequest = {
       name: form.name.trim(),
+      productType: form.productType,
       categoryId: form.categoryId,
-      allergens: form.allergens,
       tags,
-      veg: form.veg,
       fragile: form.fragile,
     };
 
@@ -349,22 +533,70 @@ export default function ProductForm({
     if (form.brand.trim()) payload.brand = form.brand.trim();
     if (form.shortDescription.trim()) payload.shortDescription = form.shortDescription.trim();
     if (form.description.trim()) payload.description = form.description.trim();
-    if (form.ingredients.trim()) payload.ingredients = form.ingredients.trim();
     if (form.originPlace.trim()) payload.originPlace = form.originPlace.trim();
     if (form.originStory.trim()) payload.originStory = form.originStory.trim();
-    if (form.shelfLifeDays !== '') payload.shelfLifeDays = Number(form.shelfLifeDays);
     if (form.hsCode.trim()) payload.hsCode = form.hsCode.trim();
-    if (form.storageInstructions.trim()) payload.storageInstructions = form.storageInstructions.trim();
     if (form.seoTitle.trim()) payload.seoTitle = form.seoTitle.trim();
     if (form.seoDescription.trim()) payload.seoDescription = form.seoDescription.trim();
-    if (Object.keys(nutritionObj).length > 0) payload.nutrition = nutritionObj;
+    if (form.productType === 'FOOD') {
+      payload.allergens = form.allergens;
+      payload.veg = form.veg;
+      if (form.ingredients.trim()) payload.ingredients = form.ingredients.trim();
+      if (form.shelfLifeDays !== '') payload.shelfLifeDays = Number(form.shelfLifeDays);
+      if (form.storageInstructions.trim()) payload.storageInstructions = form.storageInstructions.trim();
+      if (Object.keys(nutritionObj).length > 0) payload.nutrition = nutritionObj;
+    } else {
+      const apparel: NonNullable<ProductRequest['apparel']> = {};
+      if (form.fabric.trim()) apparel.fabric = form.fabric.trim();
+      if (form.fabricComposition.trim()) apparel.fabricComposition = form.fabricComposition.trim();
+      if (form.gender.trim()) apparel.gender = form.gender.trim();
+      if (form.stitchType.trim()) apparel.stitchType = form.stitchType.trim();
+      if (form.workType.trim()) apparel.workType = form.workType.trim();
+      if (form.setContents.trim()) apparel.setContents = form.setContents.trim();
+      if (form.careInstructions.trim()) apparel.careInstructions = form.careInstructions.trim();
+      if (form.sizeChart.columns.length > 0 && form.sizeChart.rows.length > 0) {
+        apparel.sizeChart = {
+          unit: form.sizeChart.unit,
+          columns: form.sizeChart.columns.map((c) => c.trim()),
+          rows: form.sizeChart.rows.map((r) => ({
+            size: r.size.trim(),
+            values: form.sizeChart.columns.map((_, i) => (r.values[i] ?? '').trim()),
+          })),
+        };
+      }
+      if (Object.keys(apparel).length > 0) payload.apparel = apparel;
+    }
 
     return payload;
   };
 
+  const sizeChartProblem = (): string | null => {
+    const chart = form.sizeChart;
+    if (form.productType !== 'APPAREL' || (chart.columns.length === 0 && chart.rows.length === 0)) return null;
+    if (chart.columns.some((c) => !c.trim())) return 'Size chart: every column needs a label (e.g. Chest, Length).';
+    if (chart.rows.length === 0) return 'Size chart: add at least one size row, or remove the columns.';
+    if (chart.columns.length === 0) return 'Size chart: add at least one measurement column, or remove the rows.';
+    const sizes = chart.rows.map((r) => r.size.trim());
+    if (sizes.some((sz) => !sz)) return 'Size chart: every row needs a size (e.g. S, M, L).';
+    if (sizes.some((sz) => sz.length > 20)) return 'Size chart: sizes can be at most 20 characters.';
+    if (new Set(sizes.map((sz) => sz.toUpperCase())).size !== sizes.length) return 'Size chart: each size can appear only once.';
+    return null;
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnly) return;
+    if (isReadOnly || busyRef.current) return;
+    if (mode !== 'create' && !product) {
+      // Never fall back to "create" when the product we were editing failed to load.
+      setError('This product could not be loaded, so changes cannot be saved. Close and reopen it to try again.');
+      return;
+    }
+    setPublishBlocked(false);
+    if (!form.productType) {
+      setError('Select FOOD or CLOTHING before saving the product.');
+      setTab('basic');
+      return;
+    }
     if (!form.name.trim()) {
       setError('Product Name is required.');
       setTab('basic');
@@ -375,7 +607,34 @@ export default function ProductForm({
       setTab('basic');
       return;
     }
+    const selectedCategory = categories.find((category) => category.publicId === form.categoryId);
+    const categoryType = selectedCategory
+      ? getCategoryProductType(selectedCategory, categories)
+      : null;
+    const preservesExistingCategory = mode !== 'create'
+      && product?.categoryId === form.categoryId
+      && product.productType === form.productType;
+    const categoryTypeIsValid = categoryType === form.productType
+      || !categoryType
+      || preservesExistingCategory;
+    if (!selectedCategory || !categoryTypeIsValid) {
+      setError(`Select a category available for ${form.productType}.`);
+      setTab('basic');
+      return;
+    }
+    if (form.hsCode.trim() && !/^\d{4}\.?\d{2}(\.?\d{2}){0,2}$/.test(form.hsCode.trim())) {
+      setError('HS Code must be 6–10 digits, dots allowed (e.g. 1905.90).');
+      setTab('details');
+      return;
+    }
+    const chartProblem = sizeChartProblem();
+    if (chartProblem) {
+      setError(chartProblem);
+      setTab('apparel');
+      return;
+    }
 
+    busyRef.current = true;
     setSaving(true);
     setError('');
     setSuccess('');
@@ -395,52 +654,83 @@ export default function ProductForm({
       setForm(toFormState(saved));
       onSaved();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to save product');
+      setErrorInfo(toAdminError(err, 'Failed to save product.', 'Product'));
     } finally {
+      busyRef.current = false;
       setSaving(false);
     }
   };
 
-  const handleStatusChange = async (newStatus: ProductStatus) => {
-    if (!product?.publicId) return;
+  const isDirty = Boolean(product) && JSON.stringify(form) !== JSON.stringify(toFormState(product as AdminProduct));
+
+  /** First click asks for confirmation (except publish); the confirm button calls this with confirmed=true. */
+  const handleStatusChange = async (newStatus: ProductStatus, confirmed = false) => {
+    if (!product?.publicId || busyRef.current) return;
     setError('');
     setSuccess('');
+    setPublishBlocked(false);
 
-    if (newStatus === 'ACTIVE' && publishErrors.length > 0) {
-      setError(`Cannot publish yet: ${publishErrors.join(' ')}`);
+    if (newStatus === 'ACTIVE') {
+      if (isDirty && !isReadOnly) {
+        setError('You have unsaved changes. Save them before publishing so the checks use the latest details.');
+        return;
+      }
+      if (publishErrors.length > 0) {
+        setPublishBlocked(true);
+        return;
+      }
+    } else if (!confirmed) {
+      setPendingStatus(newStatus);
       return;
     }
 
+    setPendingStatus(null);
+    busyRef.current = true;
     setPublishing(true);
     try {
       const updated = await adminProductService.updateStatus(product.publicId, newStatus, token);
       setProduct(updated);
+      if (isReadOnly || !isDirty) setForm(toFormState(updated));
       setSuccess(
         newStatus === 'ACTIVE'
-          ? 'Product published! It is now live on the public website.'
-          : `Product status changed to ${newStatus}.`,
+          ? 'Product published. It is now live on the storefront.'
+          : newStatus === 'ARCHIVED'
+            ? 'Product archived. It is hidden from the storefront.'
+            : 'Product moved back to Draft. It is hidden from the storefront.',
       );
       onSaved();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to change product status');
+      setErrorInfo(toAdminError(err, 'Failed to change product status.', 'Product'));
+      // The server is the source of truth for publish rules: refresh so the checklist matches it.
+      void loadProduct(product.publicId, { quiet: true });
     } finally {
+      busyRef.current = false;
       setPublishing(false);
     }
   };
 
+  const isFood = form.productType === 'FOOD';
+  const isApparel = form.productType === 'APPAREL';
+
   const tabs: Array<{ id: ProductModalTab; label: string }> = [
     { id: 'basic', label: 'Basic Info' },
     { id: 'details', label: 'Details' },
-    { id: 'ingredients', label: 'Ingredients & Allergens' },
-    { id: 'nutrition', label: 'Nutrition Facts' },
-    { id: 'storage', label: 'Storage' },
+    ...(isFood
+      ? [
+          { id: 'ingredients' as ProductModalTab, label: 'Ingredients & Allergens' },
+          { id: 'nutrition' as ProductModalTab, label: 'Nutrition Facts' },
+          { id: 'storage' as ProductModalTab, label: 'Storage' },
+        ]
+      : isApparel
+        ? [{ id: 'apparel' as ProductModalTab, label: 'Apparel' }]
+        : []),
     { id: 'seo', label: 'SEO' },
     { id: 'variants', label: `Variants (${product?.variants?.length ?? 0})` },
     { id: 'images', label: `Images (${product?.images?.length ?? 0})` },
   ];
 
   return (
-    <div className="modal-backdrop" onClick={() => !saving && !publishing && onClose()}>
+    <div className="modal-backdrop product-edit-modal-backdrop" onClick={() => !saving && !publishing && onClose()}>
       <div
         className="modal product-edit-modal"
         style={{ maxWidth: 880, width: '100%', padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
@@ -473,7 +763,7 @@ export default function ProductForm({
             {product?.status && <ProductStatusBadge status={product.status} />}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {!isReadOnly && tab !== 'variants' && tab !== 'images' && (
+            {!isReadOnly && !loadFailed && tab !== 'variants' && tab !== 'images' && (
               <button
                 type="submit"
                 form="product-crud-form"
@@ -492,6 +782,7 @@ export default function ProductForm({
               type="button"
               className="icon-btn"
               onClick={onClose}
+              disabled={saving || publishing}
               aria-label="Close modal"
               style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}
             >
@@ -500,8 +791,71 @@ export default function ProductForm({
           </div>
         </div>
 
-        {/* Tabs */}
+        {!isReadOnly && !loadFailed && (
         <div
+          className="product-edit-type-selector"
+          role="group"
+          aria-label="Product type"
+          style={{
+            padding: '12px 24px',
+            borderBottom: '1px solid var(--line)',
+            background: '#fffdf8',
+          }}
+        >
+          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Product type *</div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
+            {([
+              { value: 'FOOD' as const, label: 'FOOD', description: 'Food and grocery products' },
+              { value: 'APPAREL' as const, label: 'CLOTHING', description: 'Clothing and apparel products' },
+            ]).map((option) => {
+              const selected = form.productType === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={selected}
+                  disabled={isReadOnly || loading || saving}
+                  onClick={() => changeProductType(option.value)}
+                  style={{
+                    minWidth: 0,
+                    minHeight: 64,
+                    padding: '10px 14px',
+                    border: `1px solid ${selected ? 'var(--green)' : 'var(--line)'}`,
+                    borderLeft: `4px solid ${selected ? 'var(--green)' : 'transparent'}`,
+                    borderRadius: 10,
+                    background: selected ? '#e8f5ee' : '#fff',
+                    color: 'var(--ink)',
+                    textAlign: 'left',
+                    cursor: isReadOnly || loading || saving ? 'default' : 'pointer',
+                    opacity: isReadOnly || loading || saving ? 0.8 : 1,
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                    <strong style={{ fontSize: 14 }}>{option.label}</strong>
+                    {selected && <CheckCircle2 size={16} color="var(--green-dark)" aria-hidden="true" />}
+                  </span>
+                  <span className="muted" style={{ display: 'block', marginTop: 3, fontSize: 12 }}>
+                    {option.description}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {!form.productType && (
+            <small className="field-hint">Choose FOOD or CLOTHING before saving.</small>
+          )}
+          {mode !== 'create' && product && form.productType !== product.productType && (
+            <small className="field-hint" role="status">
+              Changing the type clears the {product.productType === 'FOOD' ? 'food' : 'clothing'} details when you save.
+            </small>
+          )}
+        </div>
+        )}
+
+        {/* Tabs */}
+        {!isReadOnly && !loadFailed && (
+        <div
+          className="product-edit-tabs"
           style={{
             display: 'flex',
             gap: 4,
@@ -531,18 +885,20 @@ export default function ProductForm({
             </button>
           ))}
         </div>
+        )}
 
         {/* Body */}
-        <div style={{ padding: 24, overflowY: 'auto', maxHeight: 'calc(90vh - 180px)' }}>
+        <div className="product-edit-body" style={{ padding: 24, overflowY: 'auto' }}>
           {loading ? (
             <div className="muted" style={{ padding: 40, textAlign: 'center' }}>
               Loading product details...
             </div>
           ) : (
             <>
-              {error && (
-                <div className="auth-error" style={{ marginBottom: 14 }}>
-                  {error}
+              <AdminErrorAlert error={error} />
+              {categoriesError && (
+                <div className="auth-error" role="alert" style={{ marginBottom: 14 }}>
+                  Unable to load categories: {categoriesError}
                 </div>
               )}
               {success && (
@@ -551,7 +907,7 @@ export default function ProductForm({
                 </div>
               )}
 
-              {product && product.status !== 'ACTIVE' && (
+              {!loadFailed && product && product.status !== 'ACTIVE' && (
                 <div
                   style={{
                     border: '1px solid var(--line)',
@@ -582,9 +938,18 @@ export default function ProductForm({
                       ))}
                     </ul>
                   )}
+                  {publishBlocked && publishErrors.length > 0 && (
+                    <p role="status" style={{ margin: '8px 0 0', color: '#7a4b0b' }}>
+                      Not published yet. Complete the items above, save, then click Publish again.
+                    </p>
+                  )}
                 </div>
               )}
 
+              {loadFailed ? null : isReadOnly ? (
+                product && <ProductDetailsView product={product} categories={categories} token={token} />
+              ) : (
+              <>
               <form id="product-crud-form" onSubmit={handleSave}>
                 {tab === 'basic' && (
                   <div className="product-edit-layout">
@@ -631,17 +996,41 @@ export default function ProductForm({
                             Category *
                             <select
                               value={form.categoryId}
-                              disabled={isReadOnly}
+                              disabled={isReadOnly || !form.productType || categoriesLoading || Boolean(categoriesError)}
                               onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
                               required
                             >
-                              <option value="">Select category...</option>
-                              {categories.map((c) => (
+                              <option value="">
+                                {categoriesLoading
+                                  ? 'Loading categories...'
+                                  : categoriesError
+                                    ? 'Categories unavailable'
+                                    : form.productType
+                                      ? 'Select category...'
+                                      : 'Select a product type first'}
+                              </option>
+                              {categoryOptions.map((c) => (
                                 <option key={c.publicId} value={c.publicId}>
-                                  {c.name} {c.active === false ? '(Inactive)' : ''}
+                                  {categoryPath(c, categories)} {c.active === false ? '(Inactive)' : ''}
                                 </option>
                               ))}
                             </select>
+                            {form.productType && !categoriesLoading && !categoriesError && categoryOptions.length === 0 && (
+                              <small className="muted" role="status">
+                                {categories.length === 0
+                                  ? 'No categories were returned by the category API.'
+                                  : 'No categories are available for this product type.'}
+                              </small>
+                            )}
+                          </label>
+                          <label className="field" style={{ gridColumn: '1 / -1' }}>
+                            Tags (comma-separated)
+                            <input
+                              value={form.tagsText}
+                              disabled={isReadOnly}
+                              onChange={(e) => setForm({ ...form, tagsText: e.target.value })}
+                              placeholder="organic, handmade, gift"
+                            />
                           </label>
                           <label className="field" style={{ gridColumn: '1 / -1' }}>
                             Short description
@@ -669,36 +1058,36 @@ export default function ProductForm({
                           <div className="panel-head">
                             <h4>Variants</h4>
                             <button type="button" className="btn ghost small" onClick={() => setTab('variants')}>
-                              + Add variant
+                              Manage variants
                             </button>
                           </div>
                           <div className="table-wrap">
                             <table className="data-table">
                               <thead>
                                 <tr>
+                                  <th>Variant</th>
                                   <th>SKU</th>
-                                  <th>Size</th>
                                   <th>Price (USD)</th>
-                                  <th>Weight g</th>
-                                  <th>Gross/H/L/H</th>
-                                  <th>Low stock at</th>
-                                  <th>Actions</th>
+                                  <th>Net / Ship (g)</th>
+                                  <th>Status</th>
                                 </tr>
                               </thead>
                               <tbody>
                                 {(product.variants || []).map((variant) => (
                                   <tr key={variant.publicId}>
-                                    <td>{variant.sku}</td>
-                                    <td>{variant.name}</td>
+                                    <td>{variant.name || variant.size || '—'}</td>
+                                    <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{variant.sku}</td>
                                     <td>${Number(variant.price?.amount ?? 0).toFixed(2)}</td>
-                                    <td>{variant.netWeightG}</td>
-                                    <td>{variant.shippingWeightG || '—'}</td>
-                                    <td>{variant.maxQtyPerOrder ?? '—'}</td>
-                                    <td><button type="button" className="icon-btn" onClick={() => setTab('variants')}>Manage</button></td>
+                                    <td>{variant.netWeightG} / {variant.shippingWeightG}</td>
+                                    <td>
+                                      <span className={`badge ${variant.active ? 'green' : 'red'}`}>
+                                        {variant.active ? 'Active' : 'Inactive'}
+                                      </span>
+                                    </td>
                                   </tr>
                                 ))}
                                 {(product.variants || []).length === 0 && (
-                                  <tr><td colSpan={7} className="muted" style={{ textAlign: 'center' }}>No variants added yet.</td></tr>
+                                  <tr><td colSpan={5} className="muted" style={{ textAlign: 'center' }}>No variants added yet.</td></tr>
                                 )}
                               </tbody>
                             </table>
@@ -735,32 +1124,45 @@ export default function ProductForm({
                               </button>
                             ))}
                           </div>
-                          <small className="muted">Drag images or click to upload JPG, PNG, WebP</small>
+                          <small className="muted">Click a photo to upload or manage images (JPG, PNG, WebP).</small>
                         </section>
                       )}
                       <section className="product-edit-card product-stock-card">
-                        <h4>Stock (read only)</h4>
-                        <div className="stock-read-row"><span>Shelf life</span><strong>{form.shelfLifeDays ? `${form.shelfLifeDays} days` : '—'}</strong></div>
-                        <div className="stock-read-row"><span>HS code</span><strong>{form.hsCode || '—'}</strong></div>
-                        <div className="stock-read-row"><span>Dietary type</span><strong>{form.veg ? 'Vegetarian' : 'Non-vegetarian'}</strong></div>
-                        <label className="field">
-                          Shelf life (days)
-                          <input
-                            type="number"
-                            min="1"
-                            value={form.shelfLifeDays}
-                            disabled={isReadOnly}
-                            onChange={(e) => setForm({ ...form, shelfLifeDays: e.target.value })}
-                          />
-                        </label>
+                        <h4>Publishing essentials</h4>
+                        {isFood && (
+                          <label className="field">
+                            Shelf life (days)
+                            <input
+                              type="number"
+                              min="1"
+                              value={form.shelfLifeDays}
+                              disabled={isReadOnly}
+                              onChange={(e) => setForm({ ...form, shelfLifeDays: e.target.value })}
+                            />
+                          </label>
+                        )}
                         <label className="field">
                           HS code
                           <input
                             value={form.hsCode}
                             disabled={isReadOnly}
                             onChange={(e) => setForm({ ...form, hsCode: e.target.value })}
+                            placeholder="1905.90"
                           />
                         </label>
+                        {isFood && (
+                          <label className="field">
+                            Dietary type
+                            <select
+                              value={form.veg ? 'true' : 'false'}
+                              disabled={isReadOnly}
+                              onChange={(e) => setForm({ ...form, veg: e.target.value === 'true' })}
+                            >
+                              <option value="true">Vegetarian</option>
+                              <option value="false">Non-vegetarian</option>
+                            </select>
+                          </label>
+                        )}
                       </section>
                     </aside>
                   </div>
@@ -771,9 +1173,10 @@ export default function ProductForm({
                     <label className="field">
                       Country of Origin
                       <input
-                        value={form.countryOfOrigin}
+                        value={mode === 'create' ? '' : form.countryOfOrigin}
+                        placeholder="Set by the backend"
                         disabled
-                        title="Managed by backend"
+                        title="Read-only: the product API does not accept this field"
                       />
                     </label>
 
@@ -798,18 +1201,20 @@ export default function ProductForm({
                       />
                     </label>
 
-                    <label className="field">
-                      Shelf Life (Days)
-                      <input
-                        type="number"
-                        min="1"
-                        max="3650"
-                        value={form.shelfLifeDays}
-                        disabled={isReadOnly}
-                        onChange={(e) => setForm({ ...form, shelfLifeDays: e.target.value })}
-                        placeholder="60"
-                      />
-                    </label>
+                    {isFood && (
+                      <label className="field">
+                        Shelf Life (Days)
+                        <input
+                          type="number"
+                          min="1"
+                          max="3650"
+                          value={form.shelfLifeDays}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, shelfLifeDays: e.target.value })}
+                          placeholder="60"
+                        />
+                      </label>
+                    )}
 
                     <label className="field">
                       HS Code (Required to publish)
@@ -823,17 +1228,19 @@ export default function ProductForm({
                       />
                     </label>
 
-                    <label className="field">
-                      Dietary Type
-                      <select
-                        value={form.veg ? 'true' : 'false'}
-                        disabled={isReadOnly}
-                        onChange={(e) => setForm({ ...form, veg: e.target.value === 'true' })}
-                      >
-                        <option value="true">Vegetarian (Veg)</option>
-                        <option value="false">Non-Vegetarian (Non-Veg)</option>
-                      </select>
-                    </label>
+                    {isFood && (
+                      <label className="field">
+                        Dietary Type
+                        <select
+                          value={form.veg ? 'true' : 'false'}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, veg: e.target.value === 'true' })}
+                        >
+                          <option value="true">Vegetarian (Veg)</option>
+                          <option value="false">Non-Vegetarian (Non-Veg)</option>
+                        </select>
+                      </label>
+                    )}
 
                     <label
                       className="field"
@@ -1128,6 +1535,261 @@ export default function ProductForm({
                   </label>
                 )}
 
+                {tab === 'apparel' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div className="modal-grid">
+                      <label className="field">
+                        Fabric
+                        <input
+                          value={form.fabric}
+                          maxLength={80}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, fabric: e.target.value })}
+                          placeholder="e.g. Cotton, Silk, Khadi"
+                        />
+                      </label>
+                      <label className="field">
+                        Fabric Composition *
+                        <input
+                          value={form.fabricComposition}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, fabricComposition: e.target.value })}
+                          maxLength={200}
+                          placeholder="e.g. 100% Cotton"
+                        />
+                      </label>
+                      <label className="field">
+                        Gender
+                        <select
+                          value={form.gender}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                        >
+                          <option value="">Not specified</option>
+                          {APPAREL_GENDER_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>{o.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        Stitch Type
+                        <select
+                          value={form.stitchType}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, stitchType: e.target.value })}
+                        >
+                          <option value="">Not specified</option>
+                          {STITCH_TYPE_OPTIONS.map((o) => (
+                            <option key={o.value} value={o.value}>{o.label}</option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="field">
+                        Work Type
+                        <input
+                          value={form.workType}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, workType: e.target.value })}
+                          placeholder="e.g. Embroidery, Print, Plain"
+                        />
+                      </label>
+                      <label className="field" style={{ gridColumn: '1 / -1' }}>
+                        Set Contents
+                        <input
+                          value={form.setContents}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, setContents: e.target.value })}
+                          placeholder="e.g. 1 Kurta + 1 Pant"
+                        />
+                      </label>
+                      <label className="field" style={{ gridColumn: '1 / -1' }}>
+                        Care Instructions *
+                        <textarea
+                          rows={3}
+                          value={form.careInstructions}
+                          disabled={isReadOnly}
+                          onChange={(e) => setForm({ ...form, careInstructions: e.target.value })}
+                          placeholder="e.g. Machine wash cold, do not bleach"
+                        />
+                        <small className="muted">Required before publishing this clothing product.</small>
+                      </label>
+                    </div>
+
+                    <div style={{ border: '1px solid var(--line)', borderRadius: 12, padding: 14, background: '#fdfbf6' }}>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                        <h4 style={{ margin: 0, fontSize: 14 }}>Size Chart</h4>
+                        <span className="muted" style={{ fontSize: 12 }}>(Unit: {form.sizeChart.unit === 'IN' ? 'Inches' : 'Centimeters'})</span>
+                      </div>
+                      <div className="modal-grid">
+                        <label className="field">
+                          Unit
+                          <select
+                            value={form.sizeChart.unit}
+                            disabled={isReadOnly}
+                            onChange={(e) =>
+                              setForm({
+                                ...form,
+                                sizeChart: { ...form.sizeChart, unit: e.target.value as 'IN' | 'CM' },
+                              })
+                            }
+                          >
+                            <option value="CM">Centimeters (CM)</option>
+                            <option value="IN">Inches (IN)</option>
+                          </select>
+                        </label>
+<div className="field" style={{ gridColumn: '1 / -1' }}>
+                          Measurement columns
+                          <div className="size-chart-columns">
+                            {form.sizeChart.columns.map((col, ci) => (
+                              <span key={ci} className="size-chart-column">
+                                <input
+                                  value={col}
+                                  disabled={isReadOnly}
+                                  aria-label={`Column ${ci + 1} label`}
+                                  placeholder="e.g. Chest"
+                                  onChange={(e) => {
+                                    const columns = [...form.sizeChart.columns];
+                                    columns[ci] = e.target.value;
+                                    setForm({ ...form, sizeChart: { ...form.sizeChart, columns } });
+                                  }}
+                                />
+                                {!isReadOnly && (
+                                  <button
+                                    type="button"
+                                    className="icon-btn danger"
+                                    aria-label={`Remove column ${col || ci + 1}`}
+                                    title="Remove column"
+                                    onClick={() => {
+                                      const columns = form.sizeChart.columns.filter((_, i) => i !== ci);
+                                      const rows = form.sizeChart.rows.map((r) => ({ ...r, values: r.values.filter((_, i) => i !== ci) }));
+                                      setForm({ ...form, sizeChart: { ...form.sizeChart, columns, rows } });
+                                    }}
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                )}
+                              </span>
+                            ))}
+                            {form.sizeChart.columns.length === 0 && (
+                              <span className="muted" style={{ fontSize: 12 }}>No columns yet — add e.g. Chest, Waist, Length.</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div style={{ marginTop: 10 }}>
+                        <div style={{ fontWeight: 600, fontSize: 13, marginBottom: 8 }}>Rows (one per size)</div>
+                        <div style={{ border: '1px solid var(--line)', borderRadius: 8, overflowX: 'auto', background: '#fff' }}>
+                          <table className="size-chart-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
+                            <thead>
+                              <tr style={{ background: '#f5f3ea' }}>
+                                <th style={{ textAlign: 'left', padding: 8, borderBottom: '1px solid var(--line)' }}>Size</th>
+                                {form.sizeChart.columns.map((col, i) => (
+                                  <th key={i} style={{ textAlign: 'center', padding: 8, borderBottom: '1px solid var(--line)' }}>
+                                    {col}
+                                  </th>
+                                ))}
+                                {!isReadOnly && <th style={{ padding: 8, borderBottom: '1px solid var(--line)' }}>&nbsp;</th>}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {form.sizeChart.rows.map((row, ri) => (
+                                <tr key={ri}>
+                                  <td style={{ padding: 8, borderBottom: '1px solid var(--line)', fontWeight: 500 }}>
+                                    <input
+                                      value={row.size}
+                                      disabled={isReadOnly}
+                                      onChange={(e) => {
+                                        const rows = [...form.sizeChart.rows];
+                                        rows[ri] = { ...rows[ri], size: e.target.value };
+                                        setForm({ ...form, sizeChart: { ...form.sizeChart, rows } });
+                                      }}
+                                      placeholder="M"
+                                      maxLength={20}
+                                      aria-label={`Row ${ri + 1} size`}
+                                    />
+                                  </td>
+                                  {form.sizeChart.columns.map((_, vi) => (
+                                    <td key={vi} style={{ padding: 8, borderBottom: '1px solid var(--line)', textAlign: 'center' }}>
+                                      <input
+                                        value={row.values[vi] ?? ''}
+                                        aria-label={`${row.size || 'Row ' + (ri + 1)} ${form.sizeChart.columns[vi] || 'value'}`}
+                                        disabled={isReadOnly}
+                                        onChange={(e) => {
+                                          const rows = [...form.sizeChart.rows];
+                                          const values = form.sizeChart.columns.map((__, i) => rows[ri].values[i] ?? '');
+                                          values[vi] = e.target.value;
+                                          rows[ri] = { ...rows[ri], values };
+                                          setForm({ ...form, sizeChart: { ...form.sizeChart, rows } });
+                                        }}
+                                        placeholder="0"
+                                      />
+                                    </td>
+                                  ))}
+                                  {!isReadOnly && (
+                                    <td style={{ padding: 8, borderBottom: '1px solid var(--line)' }}>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          const rows = [...form.sizeChart.rows];
+                                          rows.splice(ri, 1);
+                                          setForm({ ...form, sizeChart: { ...form.sizeChart, rows } });
+                                        }}
+                                        className="icon-btn danger"
+                                        style={{ padding: 2 }}
+                                        title="Remove row"
+                                      >
+                                        ✕
+                                      </button>
+                                    </td>
+                                  )}
+                                </tr>
+                              ))}
+                              {form.sizeChart.rows.length === 0 && (
+                                <tr>
+                                  <td colSpan={form.sizeChart.columns.length + (isReadOnly ? 1 : 2)} className="muted" style={{ textAlign: 'center', padding: 12 }}>
+                                    No size rows added yet.
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                        {!isReadOnly && (
+                          <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+                            <button
+                              type="button"
+                              className="btn ghost small"
+                              onClick={() => {
+                                const cols = form.sizeChart.columns;
+                                const rows = [...form.sizeChart.rows, { size: '', values: cols.map(() => '') }];
+                                setForm({ ...form, sizeChart: { ...form.sizeChart, rows } });
+                              }}
+                              disabled={form.sizeChart.columns.length === 0}
+                            >
+                              + Add Row
+                            </button>
+                            <button
+                              type="button"
+                              className="btn ghost small"
+                              onClick={() => {
+                                const columns = [...form.sizeChart.columns, ''];
+                                const rows = form.sizeChart.rows.map((r) => ({ ...r, values: [...r.values, ''] }));
+                                setForm({
+                                  ...form,
+                                  sizeChart: { unit: form.sizeChart.unit, columns, rows },
+                                });
+                              }}
+                            >
+                              + Add Column
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {tab === 'seo' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <label className="field">
@@ -1159,13 +1821,15 @@ export default function ProductForm({
                 product?.publicId ? (
                   <ProductVariants
                     productId={product.publicId}
+                    productType={product.productType}
                     variants={product.variants || []}
                     token={token}
                     readOnly={isReadOnly}
                     onUpdated={async () => {
-                      await loadProduct(product.publicId);
+                      await loadProduct(product.publicId, { quiet: true });
                       onSaved();
                     }}
+                    onNotify={setSuccess}
                   />
                 ) : (
                   <div className="empty-state">
@@ -1179,14 +1843,16 @@ export default function ProductForm({
                   <ProductImages
                     productId={product.publicId}
                     productName={product.name}
+                    productStatus={product.status}
                     images={product.images || []}
                     variants={product.variants || []}
                     token={token}
                     readOnly={isReadOnly}
                     onUpdated={async () => {
-                      await loadProduct(product.publicId);
+                      await loadProduct(product.publicId, { quiet: true });
                       onSaved();
                     }}
+                    onNotify={setSuccess}
                   />
                 ) : (
                   <div className="empty-state">
@@ -1194,12 +1860,15 @@ export default function ProductForm({
                   </div>
                 )
               )}
+              </>
+              )}
             </>
           )}
         </div>
 
         {/* Footer */}
         <div
+          className="product-edit-footer"
           style={{
             padding: '14px 24px',
             borderTop: '1px solid var(--line)',
@@ -1211,28 +1880,59 @@ export default function ProductForm({
             flexWrap: 'wrap',
           }}
         >
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {product?.publicId && product.status !== 'ACTIVE' && (
-              <button
-                type="button"
-                className="btn dark small"
-                disabled={publishing || saving}
-                onClick={() => handleStatusChange('ACTIVE')}
-              >
-                {publishing ? 'Publishing...' : 'Publish Product'}
+          {pendingStatus && product ? (
+            <div className="product-status-confirm" role="alertdialog" aria-live="polite">
+              <span>
+                {pendingStatus === 'ARCHIVED'
+                  ? `Archive "${product.name}"? It will be hidden from the storefront.`
+                  : `Move "${product.name}" back to Draft?${product.status === 'ACTIVE' ? ' It will be hidden from the storefront.' : ''}`}
+              </span>
+              <button type="button" className="btn ghost small" onClick={() => setPendingStatus(null)} disabled={publishing}>
+                Cancel
               </button>
-            )}
-            {product?.publicId && product.status === 'ACTIVE' && (
-              <button
-                type="button"
-                className="btn ghost small"
-                disabled={publishing || saving}
-                onClick={() => handleStatusChange('ARCHIVED')}
-              >
-                {publishing ? 'Archiving...' : 'Archive Product'}
+              <button type="button" className="btn dark small" onClick={() => handleStatusChange(pendingStatus, true)} disabled={publishing}>
+                {publishing ? 'Updating...' : pendingStatus === 'ARCHIVED' ? 'Archive' : 'Move to Draft'}
               </button>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div className="product-status-actions">
+              {product?.publicId && !loadFailed && (
+                <>
+                  {product.status !== 'ACTIVE' && (
+                    <button
+                      type="button"
+                      className="btn dark small"
+                      disabled={publishing || saving}
+                      onClick={() => handleStatusChange('ACTIVE')}
+                      title={publishErrors.length ? 'Complete the publish checklist first' : 'Make this product live'}
+                    >
+                      {publishing ? <><Loader2 size={14} className="spin" /> Publishing...</> : <><CheckCircle2 size={14} /> Publish</>}
+                    </button>
+                  )}
+                  {product.status !== 'DRAFT' && (
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      disabled={publishing || saving}
+                      onClick={() => handleStatusChange('DRAFT')}
+                    >
+                      <RotateCcw size={14} /> Move to Draft
+                    </button>
+                  )}
+                  {product.status !== 'ARCHIVED' && (
+                    <button
+                      type="button"
+                      className="btn ghost small"
+                      disabled={publishing || saving}
+                      onClick={() => handleStatusChange('ARCHIVED')}
+                    >
+                      <Archive size={14} /> Archive
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           <div style={{ display: 'flex', gap: 10 }}>
             <button
@@ -1243,7 +1943,7 @@ export default function ProductForm({
             >
               Close
             </button>
-            {!isReadOnly && tab !== 'variants' && tab !== 'images' && (
+            {!isReadOnly && !loadFailed && tab !== 'variants' && tab !== 'images' && (
               <button
                 type="submit"
                 form="product-crud-form"

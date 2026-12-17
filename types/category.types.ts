@@ -4,10 +4,13 @@ export interface Money {
   currency: string;
 }
 
+export type CategoryProductType = 'FOOD' | 'APPAREL' | 'CLOTHING';
+
 export interface AdminCategory {
   publicId: string;
   name: string;
   slug: string;
+  productType?: CategoryProductType | null;
   description?: string;
   parentId?: string | null;
   sortOrder?: number;

@@ -22,18 +22,28 @@ import ProductTable from '../../../components/admin/products/ProductTable';
 import ProductForm, { type ProductModalTab } from '../../../components/admin/products/ProductForm';
 import DeleteProductDialog from '../../../components/admin/products/DeleteProductDialog';
 import ImportCsvDialog from '../../../components/admin/products/ImportCsvDialog';
+import AdminErrorAlert from '../../../components/admin/products/AdminErrorAlert';
+import { toAdminError, type AdminErrorInfo } from '../../../lib/admin-api-errors';
 
 function ProductsInner() {
   const { accessToken } = useAuth();
   const [rows, setRows] = useState<AdminProductSummary[]>([]);
   const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState('');
   const [catalogCounts, setCatalogCounts] = useState({
     categories: 0,
     collections: 0,
   });
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setErrorInfo] = useState<AdminErrorInfo | null>(null);
+  const [errorProduct, setErrorProduct] = useState<AdminProductSummary | null>(null);
   const [toast, setToast] = useState('');
+  const setError = (message: string) => {
+    setErrorInfo(message ? { message, details: [] } : null);
+    setErrorProduct(null);
+  };
+  const busyRef = useRef(false);
 
   // Server-side query state
   const [query, setQuery] = useState('');
@@ -57,16 +67,22 @@ function ProductsInner() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<AdminProductSummary | null>(null);
 
   // CSV import / export state
   const [exporting, setExporting] = useState(false);
   const exportingRef = useRef(false);
   const [importOpen, setImportOpen] = useState(false);
 
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(''), 4000);
   };
+  useEffect(() => () => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
 
   // Debounce search input
   useEffect(() => {
@@ -79,16 +95,27 @@ function ProductsInner() {
 
   // Load categories once
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken) {
+      setCategoriesLoading(false);
+      return;
+    }
+    let active = true;
+    setCategoriesLoading(true);
+    setCategoriesError('');
     adminCategoryService
       .list(accessToken)
       .then((list) => {
-        const categoryList = Array.isArray(list) ? list : [];
-        setCategories(categoryList);
-        setCatalogCounts((current) => ({ ...current, categories: categoryList.length }));
+        if (!active) return;
+        setCategories(list);
+        setCatalogCounts((current) => ({ ...current, categories: list.length }));
       })
-      .catch(() => {
-        /* ignore category fetch error here; product table still works */
+      .catch((cause: unknown) => {
+        if (!active) return;
+        setCategories([]);
+        setCategoriesError(toAdminError(cause, 'Failed to load categories.', 'Category').message);
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false);
       });
     adminCollectionService
       .list(accessToken)
@@ -99,6 +126,9 @@ function ProductsInner() {
           collections: Array.isArray(collections) ? collections.length : 0,
         }));
       });
+    return () => {
+      active = false;
+    };
   }, [accessToken]);
 
   const loadProducts = useCallback(async () => {
@@ -117,11 +147,20 @@ function ProductsInner() {
         },
         accessToken,
       );
-      setRows(res?.content ?? []);
+      const content = res?.content ?? [];
+      const pages = res?.totalPages ?? 0;
+      // e.g. after deleting the last product on the last page: step back instead of showing an empty page.
+      if (content.length === 0 && page > 0 && page >= pages) {
+        setPage(Math.max(0, pages - 1));
+        return;
+      }
+      setRows(content);
       setTotalElements(res?.totalElements ?? 0);
-      setTotalPages(res?.totalPages ?? 0);
+      setTotalPages(pages);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load products');
+      setRows([]);
+      setErrorInfo(toAdminError(err, 'Failed to load products.', 'Product'));
+      setErrorProduct(null);
     } finally {
       setLoading(false);
     }
@@ -140,6 +179,7 @@ function ProductsInner() {
     productId: string | null = null,
     tab: ProductModalTab = 'basic',
   ) => {
+    setError('');
     setModalMode(mode);
     setSelectedProductId(productId);
     setModalTab(tab);
@@ -147,6 +187,8 @@ function ProductsInner() {
   };
 
   const handleStatusUpdate = async (p: AdminProductSummary, targetStatus: ProductStatus) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
     setActionLoadingId(p.publicId);
     setError('');
     try {
@@ -154,22 +196,30 @@ function ProductsInner() {
       showToast(
         targetStatus === 'ACTIVE'
           ? `"${p.name}" published to the storefront.`
-          : `"${p.name}" archived.`,
+          : targetStatus === 'ARCHIVED'
+            ? `"${p.name}" archived.`
+            : `"${p.name}" moved back to Draft.`,
       );
       refreshAll();
     } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : `Failed to change status for "${p.name}".`,
+      const info = toAdminError(err, `Failed to change status for "${p.name}".`, 'Product');
+      setErrorInfo(
+        info.code === 'PRODUCT_NOT_PUBLISHABLE'
+          ? { ...info, message: `"${p.name}" cannot be published yet. Complete the following:` }
+          : info,
       );
+      // Offer a shortcut to fix publish problems in the editor.
+      setErrorProduct(info.code === 'PRODUCT_NOT_PUBLISHABLE' ? p : null);
+      if (info.status === 404) refreshAll();
     } finally {
+      busyRef.current = false;
       setActionLoadingId(null);
     }
   };
 
   const handleConfirmDelete = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || busyRef.current) return;
+    busyRef.current = true;
     setDeleting(true);
     setDeleteError('');
     try {
@@ -179,8 +229,11 @@ function ProductsInner() {
       showToast(`"${deletedName}" deleted.`);
       refreshAll();
     } catch (err: unknown) {
-      setDeleteError(err instanceof Error ? err.message : 'Failed to delete product');
+      const info = toAdminError(err, 'Failed to delete product.', 'Product');
+      setDeleteError([info.message, ...info.details].join(' '));
+      if (info.status === 404) refreshAll();
     } finally {
+      busyRef.current = false;
       setDeleting(false);
     }
   };
@@ -256,14 +309,26 @@ function ProductsInner() {
         </Link>
       </nav>
 
-      {error && (
-        <div className="auth-error" style={{ marginBottom: 16 }}>
-          {error}
-        </div>
-      )}
+      <AdminErrorAlert
+        error={error}
+        style={{ marginBottom: 16 }}
+        action={errorProduct && (
+          <button
+            type="button"
+            className="btn ghost small"
+            onClick={() => {
+              const target = errorProduct;
+              setError('');
+              openModal('edit', target.publicId, 'basic');
+            }}
+          >
+            Open “{errorProduct.name}” to fix
+          </button>
+        )}
+      />
 
       {toast && (
-        <div className="auth-success" style={{ marginBottom: 16 }}>
+        <div className="auth-success" role="status" style={{ marginBottom: 16 }}>
           {toast}
         </div>
       )}
@@ -313,11 +378,12 @@ function ProductsInner() {
             setPage(0);
           }}
           onView={(p) => openModal('view', p.publicId, 'basic')}
+          onMoveToDraft={(p) => handleStatusUpdate(p, 'DRAFT')}
           onEdit={(p) => openModal('edit', p.publicId, 'basic')}
           onManageVariants={(p) => openModal('edit', p.publicId, 'variants')}
           onManageImages={(p) => openModal('edit', p.publicId, 'images')}
           onPublish={(p) => handleStatusUpdate(p, 'ACTIVE')}
-          onArchive={(p) => handleStatusUpdate(p, 'ARCHIVED')}
+          onArchive={(p) => setArchiveTarget(p)}
           onDelete={(p) => {
             setDeleteError('');
             setDeleteTarget(p);
@@ -332,10 +398,39 @@ function ProductsInner() {
         initialTab={modalTab}
         productId={selectedProductId}
         categories={categories}
+        categoriesLoading={categoriesLoading}
+        categoriesError={categoriesError}
         token={accessToken}
         onClose={() => setModalOpen(false)}
         onSaved={refreshAll}
       />
+
+      {archiveTarget && (
+        <div className="modal-backdrop" onClick={() => setArchiveTarget(null)}>
+          <div className="confirm-box" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h3>Archive product?</h3>
+            <p className="muted">
+              “{archiveTarget.name}” will be hidden from the storefront. You can publish it again later.
+            </p>
+            <div className="btn-row">
+              <button type="button" className="btn ghost" onClick={() => setArchiveTarget(null)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn dark"
+                onClick={() => {
+                  const target = archiveTarget;
+                  setArchiveTarget(null);
+                  void handleStatusUpdate(target, 'ARCHIVED');
+                }}
+              >
+                Archive
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <DeleteProductDialog
         product={deleteTarget}

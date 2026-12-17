@@ -21,6 +21,8 @@ function countForStatus(status: IssueStatusFilter, counts: IssueSummaryCounts): 
       return counts.refundApproved;
     case 'RESHIP_APPROVED':
       return counts.reshipApproved;
+    case 'EXCHANGE_APPROVED':
+      return counts.exchangeApproved;
     case 'REJECTED':
       return counts.rejected;
     default:

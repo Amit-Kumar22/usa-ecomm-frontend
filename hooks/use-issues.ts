@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { errorMessage } from '../lib/issues';
+import { adminIssueErrorMessage, errorMessage } from '../lib/issues';
 import { adminIssueService } from '../services/admin/admin-issue.service';
 import { adminOrdersService } from '../services/admin/admin-orders.service';
 import type {
@@ -204,6 +204,7 @@ export interface IssueSummaryCounts {
   approved: number;
   refundApproved: number;
   reshipApproved: number;
+  exchangeApproved: number;
   rejected: number;
   resolved: number;
 }
@@ -215,6 +216,7 @@ export const EMPTY_ISSUE_SUMMARY: IssueSummaryCounts = {
   approved: 0,
   refundApproved: 0,
   reshipApproved: 0,
+  exchangeApproved: 0,
   rejected: 0,
   resolved: 0,
 };
@@ -286,7 +288,7 @@ export function useIssues(
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return;
         setData({ ...EMPTY_ISSUE_PAGE, page, size });
-        setError(errorMessage(cause, 'Failed to load issue reports.'));
+        setError(adminIssueErrorMessage(cause, 'Failed to load issue reports.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -325,6 +327,7 @@ export function useIssueSummary(refreshKey = 0) {
       'OPEN',
       'REFUND_APPROVED',
       'RESHIP_APPROVED',
+      'EXCHANGE_APPROVED',
       'REJECTED',
     ];
 
@@ -335,9 +338,9 @@ export function useIssueSummary(refreshKey = 0) {
         controller.signal,
       )),
     )
-      .then(([all, open, refund, reship, rejected]) => {
+      .then(([all, open, refund, reship, exchange, rejected]) => {
         if (!active) return;
-        const approved = refund.totalElements + reship.totalElements;
+        const approved = refund.totalElements + reship.totalElements + exchange.totalElements;
         setSummary({
           total: all.totalElements,
           open: open.totalElements,
@@ -345,13 +348,14 @@ export function useIssueSummary(refreshKey = 0) {
           approved,
           refundApproved: refund.totalElements,
           reshipApproved: reship.totalElements,
+          exchangeApproved: exchange.totalElements,
           rejected: rejected.totalElements,
           resolved: approved + rejected.totalElements,
         });
       })
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return;
-        setError(errorMessage(cause, 'Summary counts are unavailable.'));
+        setError(adminIssueErrorMessage(cause, 'Summary counts are unavailable.'));
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -398,7 +402,7 @@ export function useIssueDetail(issueId: string | null, refreshKey = 0) {
       })
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return;
-        setError(errorMessage(cause, 'Failed to load issue details.'));
+        setError(adminIssueErrorMessage(cause, 'Failed to load issue details.'));
       })
       .finally(() => {
         if (active) setLoading(false);

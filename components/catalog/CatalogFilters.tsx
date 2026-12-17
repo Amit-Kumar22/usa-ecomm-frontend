@@ -18,6 +18,12 @@ const PRICE_RANGES = [
   { label: '$50+', min: '50', max: '' },
 ];
 
+const TYPE_OPTIONS: Array<{ value: PublicProductType | ''; label: string }> = [
+  { value: '', label: 'All' },
+  { value: 'food', label: 'Food' },
+  { value: 'apparel', label: 'Clothing' },
+];
+
 const DIET_OPTIONS = [
   { value: '', label: 'All' },
   { value: 'true', label: 'Veg' },
@@ -41,7 +47,7 @@ export interface CatalogFilterValues {
   type: PublicProductType | '';
   sizes: string[];
   colours: string[];
-  fabric: string[];
+  fabrics: string[];
   gender: PublicProductGender | '';
 }
 
@@ -51,7 +57,10 @@ interface CatalogFiltersProps {
   collections: CatalogCollectionOption[];
   availableTags: string[];
   values: CatalogFilterValues;
-  isApparel: boolean;
+  /** Sizes, colours, fabrics and gender. */
+  showApparelFilters: boolean;
+  /** Veg / non-veg. */
+  showDietFilter: boolean;
   apparelFacets: PublicCatalogFilters;
   apparelFacetsLoading: boolean;
   apparelFacetsError: string;
@@ -59,6 +68,7 @@ interface CatalogFiltersProps {
   onSearch: (q: string) => void;
   onCategoryChange: (slug: string) => void;
   onCollectionChange: (slug: string) => void;
+  onTypeChange: (type: PublicProductType | '') => void;
   onPriceApply: (min: string, max: string) => void;
   onVegChange: (value: string) => void;
   onInStockChange: (value: boolean) => void;
@@ -89,12 +99,19 @@ function ApparelFacetGroup({
   swatches?: boolean;
   onToggle: (value: string) => void;
 }) {
+  // The facet counts follow the current filters, so a value the customer has
+  // already ticked can drop out of the list. Keep it visible so it can be unticked.
+  const known = new Set(options.map((option) => option.value));
+  const shown: Array<PublicCatalogFilterOption & { stale?: boolean }> = [
+    ...options,
+    ...selected.filter((value) => !known.has(value)).map((value) => ({ value, count: 0, stale: true })),
+  ];
   return (
     <div className="filter-block apparel-facet-group">
       <div className="filter-block-head"><span>{title}</span></div>
-      {options.length > 0 ? (
+      {shown.length > 0 ? (
         <div className="apparel-facet-list">
-          {options.map((option) => (
+          {shown.map((option) => (
             <label className="apparel-facet-option" key={option.value}>
               <input
                 type="checkbox"
@@ -109,7 +126,7 @@ function ApparelFacetGroup({
                 />
               )}
               <span className="apparel-facet-value">{option.value}</span>
-              <span className="apparel-facet-count">{option.count}</span>
+              {!option.stale && <span className="apparel-facet-count">{option.count}</span>}
             </label>
           ))}
         </div>
@@ -128,7 +145,8 @@ export default function CatalogFilters({
   collections,
   availableTags,
   values,
-  isApparel,
+  showApparelFilters,
+  showDietFilter,
   apparelFacets,
   apparelFacetsLoading,
   apparelFacetsError,
@@ -136,6 +154,7 @@ export default function CatalogFilters({
   onSearch,
   onCategoryChange,
   onCollectionChange,
+  onTypeChange,
   onPriceApply,
   onVegChange,
   onInStockChange,
@@ -261,6 +280,25 @@ export default function CatalogFilters({
         </div>
       )}
 
+      <div className="filter-block">
+        <div className="filter-block-head">
+          <span>Product type</span>
+        </div>
+        <div className="filter-segment" role="group" aria-label="Product type">
+          {TYPE_OPTIONS.map((option) => (
+            <button
+              key={option.label}
+              type="button"
+              className={values.type === option.value ? 'active' : ''}
+              aria-pressed={values.type === option.value}
+              onClick={() => onTypeChange(option.value)}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="filter-block filter-price-block">
         <div className="filter-block-head">
           <span>Price</span>
@@ -317,7 +355,7 @@ export default function CatalogFilters({
         </div>
       </div>
 
-      {isApparel ? (
+      {showApparelFilters && (
         <>
           <div className="filter-block apparel-gender-group">
             <div className="filter-block-head"><span>Gender</span></div>
@@ -373,13 +411,14 @@ export default function CatalogFilters({
           <ApparelFacetGroup
             title="Fabric"
             options={apparelFacets.fabrics}
-            selected={values.fabric}
+            selected={values.fabrics}
             loading={apparelFacetsLoading}
             error={apparelFacetsError}
             onToggle={onToggleFabric}
           />
         </>
-      ) : (
+      )}
+      {showDietFilter && (
         <div className="filter-block">
           <div className="filter-block-head">
             <span>Dietary preference</span>

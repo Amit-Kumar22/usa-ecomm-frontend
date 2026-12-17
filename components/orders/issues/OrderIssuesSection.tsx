@@ -3,6 +3,7 @@
 import React from 'react';
 import {
   AlertCircle,
+  ArrowRight,
   CheckCircle2,
   Clock3,
   LifeBuoy,
@@ -14,13 +15,59 @@ import OrderIssuePhotoGallery from './OrderIssuePhotoGallery';
 import { useOrderIssues } from '../../../hooks/use-order-issues';
 import {
   formatDateTime,
+  issueExchangeLabel,
   issueStatusLabel,
   issueStatusTone,
+  issueTypeLabel,
+  issueTypeTone,
 } from '../../../lib/issues';
 import type { Issue } from '../../../types/issue.types';
 
 interface OrderIssuesSectionProps {
   orderId: string;
+}
+
+/** What the decision means for the customer, shown under the status in the timeline. */
+function decisionSummary(issue: Issue): string {
+  switch (issue.status) {
+    case 'EXCHANGE_APPROVED':
+      return 'Exchange approved. Your new size will be packed and shipped to you.';
+    case 'RESHIP_APPROVED':
+      return 'Replacement approved. A new parcel will be shipped to you.';
+    case 'REFUND_APPROVED':
+      return 'Refund approved to your original payment method.';
+    case 'REJECTED':
+      return 'Report rejected. You can report these units again while the reporting window is open.';
+    default:
+      return '';
+  }
+}
+
+function IssueItemRow({ item, issue }: { item: Issue['items'][number]; issue: Issue }) {
+  const original = [item.variantName, item.sku ? `SKU ${item.sku}` : ''].filter(Boolean).join(' · ');
+  const exchange = issueExchangeLabel(item.exchange);
+  const showExchange = issue.type === 'SIZE_EXCHANGE' || Boolean(item.exchange);
+  return (
+    <li className={showExchange ? 'has-exchange' : undefined}>
+      <div>
+        <strong>{item.productName || 'Unknown product'}</strong>
+        <span>
+          {showExchange && <em>Ordered: </em>}
+          {original || 'Variant details unavailable'}
+        </span>
+        {showExchange && (
+          <span className="order-issue-item-exchange">
+            <ArrowRight size={10} aria-hidden="true" />
+            <em>{issue.status === 'EXCHANGE_APPROVED' ? 'Approved size: ' : 'Requested size: '}</em>
+            {exchange
+              ? <>{item.exchange?.variantName || exchange}{item.exchange?.sku && item.exchange?.variantName ? <> · SKU {item.exchange.sku}</> : null}</>
+              : 'Not specified'}
+          </span>
+        )}
+      </div>
+      <b>×{item.quantity}</b>
+    </li>
+  );
 }
 
 function IssueTimeline({ issue }: { issue: Issue }) {
@@ -40,6 +87,7 @@ function IssueTimeline({ issue }: { issue: Issue }) {
         </span>
         <div>
           <strong>{issue.status === 'OPEN' ? 'Awaiting review' : issueStatusLabel(issue.status)}</strong>
+          {decisionSummary(issue) && <span className="order-issue-timeline-note">{decisionSummary(issue)}</span>}
           <time>
             {issue.decidedAt
               ? `Decision date: ${formatDateTime(issue.decidedAt)}`
@@ -52,15 +100,35 @@ function IssueTimeline({ issue }: { issue: Issue }) {
 }
 
 function IssueCard({ issue, orderId }: { issue: Issue; orderId: string }) {
+  const exchanges = issue.items.filter((item) => item.exchange);
   return (
-    <article className="order-issue-card">
+    <article className={`order-issue-card is-${issue.status.toLowerCase().replace(/_/g, '-')}`}>
       <header className="order-issue-card-head">
         <div className="order-issue-card-summary">
           <h3>Problem report <span className="mono">#{issue.publicId || '—'}</span></h3>
+          <span className={`badge ${issueTypeTone(issue.type)}`}>{issueTypeLabel(issue.type)}</span>
           <span className={`badge ${issueStatusTone(issue.status)}`}>{issueStatusLabel(issue.status)}</span>
         </div>
-        <time className="order-issue-card-date">{formatDateTime(issue.createdAt)}</time>
+        <div className="order-issue-card-date order-issue-card-dates">
+          <time dateTime={issue.createdAt || undefined}>Reported {formatDateTime(issue.createdAt)}</time>
+          {issue.decidedAt && <time dateTime={issue.decidedAt}>Decided {formatDateTime(issue.decidedAt)}</time>}
+        </div>
       </header>
+      {issue.status === 'EXCHANGE_APPROVED' && exchanges.length > 0 && (
+        <p className="order-issue-exchange-banner">
+          <CheckCircle2 size={13} aria-hidden="true" />
+          <span>
+            Exchange approved:{' '}
+            {exchanges.map((item, index) => (
+              <React.Fragment key={`${item.variantId}-${index}`}>
+                {index > 0 && '; '}
+                {item.productName || 'Item'} {item.variantName ? `${item.variantName} ` : ''}→ <b>{item.exchange?.variantName || item.exchange?.sku || 'new size'}</b>
+                {item.quantity > 1 ? ` ×${item.quantity}` : ''}
+              </React.Fragment>
+            ))}
+          </span>
+        </p>
+      )}
 
       <p className="order-issue-summary-line">{issue.description || issue.resolutionNote || 'Report submitted.'}</p>
       {issue.resolutionNote && issue.description && (
@@ -74,13 +142,7 @@ function IssueCard({ issue, orderId }: { issue: Issue; orderId: string }) {
             {issue.items.length ? (
               <ul className="order-issue-product-summary">
                 {issue.items.map((item, index) => (
-                  <li key={`${item.variantId || item.sku || 'item'}-${index}`}>
-                    <div>
-                      <strong>{item.productName || 'Unknown product'}</strong>
-                      <span>{[item.variantName, item.sku].filter(Boolean).join(' · ') || 'Variant details unavailable'}</span>
-                    </div>
-                    <b>×{item.quantity}</b>
-                  </li>
+                  <IssueItemRow item={item} issue={issue} key={`${item.variantId || item.sku || 'item'}-${index}`} />
                 ))}
               </ul>
             ) : <p className="order-issue-muted">No product line items were listed.</p>}

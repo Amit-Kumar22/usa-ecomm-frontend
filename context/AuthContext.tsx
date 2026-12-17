@@ -62,6 +62,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profileLoading, setProfileLoading] = useState(false);
   const pendingActionRef = useRef<PendingAction | null>(null);
   const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+  const loginSubmittingRef = useRef(false);
+  const initializedRef = useRef(false);
+  const [initialized, setInitialized] = useState(false);
   const router = useRouter();
 
   const applySession = useCallback((session: AuthSession | null) => {
@@ -127,9 +130,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
     if (rt) {
-      refreshSession().finally(() => setLoading(false));
+      refreshSession().finally(() => {
+        setLoading(false);
+        if (!initializedRef.current) {
+          initializedRef.current = true;
+          setInitialized(true);
+        }
+      });
     } else {
       setLoading(false);
+      if (!initializedRef.current) {
+        initializedRef.current = true;
+        setInitialized(true);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -146,17 +159,35 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = useCallback(async (data: LoginRequest) => {
-    const raw = await authService.login(data, getCartToken());
-    const session = normalizeAuthResponse(raw, { email: data.email });
-    if (!session) throw new Error('Invalid login response');
-    const hadPending = !!pendingActionRef.current;
-    applySession(session);
-    await runPending();
-    const landing = staffLandingPath(session.user.role);
-    if (landing) {
-      router.push(landing);
+    if (loginSubmittingRef.current) {
+      return null;
     }
-    return session;
+    loginSubmittingRef.current = true;
+    try {
+      const raw = await authService.login(data, getCartToken());
+      const session = normalizeAuthResponse(raw, { email: data.email });
+      if (!session) throw new Error('Invalid login response');
+
+      const role = session.user.role;
+      if (!role || (role !== 'CUSTOMER' && !isAdminRole(role) && !isSuperAdminRole(role))) {
+        throw new Error('Unauthorized role. Please contact support.');
+      }
+
+      const hadPending = !!pendingActionRef.current;
+      applySession(session);
+      await runPending();
+
+      if (isAdminRole(role) || isSuperAdminRole(role)) {
+        router.push('/admin/dashboard');
+      } else {
+        router.push('/');
+      }
+      return session;
+    } catch (err) {
+      throw err;
+    } finally {
+      loginSubmittingRef.current = false;
+    }
   }, [applySession, runPending, router]);
 
   const register = useCallback(async (data: RegisterRequest) => {

@@ -170,22 +170,24 @@ export default function StoreHeader({
 
         <div className="actions">
           <button type="button" className="action-icon" aria-label="Wishlist" onClick={() => requireAuth(() => router.push('/account/wishlist'))}>
-            <Heart size={20} />
+            <Heart size={18} />
             <span>Wishlist</span>
           </button>
           <NotificationBell />
           {isAuthenticated ? <AuthNavbarLink /> : (
-            <button type="button" className="action-icon" aria-label="Account" onClick={() => router.push('/login')}>
-              <User size={20} />
-              <span>Account</span>
-            </button>
+            <div className="navbar-auth-actions">
+              <button type="button" className="account-link action-icon" aria-label="Account" onClick={() => router.push('/login')}>
+                <User size={18} />
+                <span>Account</span>
+              </button>
+            </div>
           )}
           <Link className="bag action-icon" href="/cart" aria-label="Shopping cart">
             <span className="bag-icon-wrap">
-              <ShoppingBag size={20} />
+              <ShoppingBag size={18} />
               <i>{cartCount}</i>
             </span>
-            <span>Cart</span>
+            <span className="bag-label">Cart</span>
           </Link>
         </div>
       </div>

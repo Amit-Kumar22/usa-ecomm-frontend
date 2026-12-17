@@ -1,3 +1,5 @@
+import type { Money } from './category.types';
+
 export type WarehouseOrderStatus =
   | 'PENDING_PAYMENT'
   | 'PAYMENT_PENDING_REVIEW'
@@ -71,7 +73,8 @@ export interface ShipmentCostRequest {
 
 export interface WarehouseGoodsReceiptLineRequest {
   batchNo: string;
-  expiryDate: string;
+  /** Required for food; leave out for clothing. */
+  expiryDate?: string;
   manufacturingDate: string;
   purchaseOrderItemId: string;
   quantity: number;
@@ -84,27 +87,25 @@ export interface WarehouseGoodsReceiptRequest {
 }
 
 export interface WarehouseGoodsReceipt {
-  publicId?: string;
+  batches?: WarehouseStockBatch[];
   grnNumber?: string;
+  notes?: string | null;
+  poNumber?: string;
+  publicId?: string;
   purchaseOrderId?: string;
+  purchaseOrderStatus?: string;
   receivedAt?: string;
-  lines?: Array<{
-    batchId?: string;
-    batchNo?: string;
-    quantity?: number;
-    qcStatus?: string;
-  }>;
 }
 
 export interface WarehouseQcRequest {
-  notes: string;
+  notes?: string;
   result: 'PASSED' | 'FAILED';
 }
 
 export interface WarehouseWriteOffRequest {
   quantity: number;
   reason: string;
-  type: 'DAMAGE';
+  type: 'DAMAGE' | 'EXPIRED';
 }
 
 export interface WarehouseStockAdjustmentRequest {
@@ -119,52 +120,49 @@ export interface WarehouseStockLookupQuery {
 }
 
 export interface WarehouseStockBatch {
-  publicId?: string;
-  batchId?: string;
   batchNo?: string;
+  createdAt?: string;
+  daysToExpiry?: number | null;
+  expiryDate?: string | null;
+  manufacturingDate?: string | null;
   productName?: string;
-  sku?: string;
-  variantName?: string;
-  manufacturingDate?: string;
-  expiryDate?: string;
-  daysToExpiry?: number;
-  qtyReceived?: number;
-  qtyAvailable?: number;
-  qtyFree?: number;
-  qtyReserved?: number;
-  qtyDamaged?: number;
+  publicId?: string;
+  qcCheckedAt?: string | null;
+  qcNotes?: string | null;
   qcStatus?: string;
-  sellable?: boolean | string | number;
-  sellableStatus?: string;
+  qtyAvailable?: number;
+  qtyDamaged?: number;
+  qtyFree?: number;
+  qtyReceived?: number;
+  qtyReserved?: number;
+  sellable?: boolean;
+  sku?: string;
   status?: string;
+  unitCost?: Money | null;
+  variantId?: string;
+  variantName?: string;
   warehouseCode?: string;
-  unitCost?: number | string;
 }
 
 export interface WarehouseStockSummary {
-  variantId?: string;
-  barcode?: string;
-  productName?: string;
-  sku?: string;
-  variantName?: string;
-  onHand?: number;
-  totalOnHand?: number;
-  sellable?: number;
-  totalSellable?: number;
-  reserved?: number;
-  reservedStock?: number;
   damaged?: number;
-  damagedStock?: number;
-  stockStatus?: string;
-  nextExpiry?: string;
   lowStockThreshold?: number;
-  batches?: WarehouseStockBatch[];
+  nextExpiry?: string | null;
+  onHand?: number;
+  productName?: string;
+  reserved?: number;
+  sellable?: number;
+  sku?: string;
+  stockStatus?: string;
+  variantId?: string;
+  variantName?: string;
 }
 
-export type WarehouseStockLookupResult =
-  | WarehouseStockSummary
-  | WarehouseStockSummary[]
-  | { content?: WarehouseStockSummary[] };
+export interface WarehouseStockLookup {
+  barcode?: string | null;
+  batches: WarehouseStockBatch[];
+  summary: WarehouseStockSummary | null;
+}
 
 export interface Fulfilment {
   boxName?: string | null;

@@ -2,10 +2,9 @@
 
 import React from 'react';
 import { CalendarDays, Filter, Search, X } from 'lucide-react';
-import { ISSUE_TYPE_LABELS } from '../../../lib/issues';
+import { ISSUE_TYPE_LABELS, ISSUE_TYPES } from '../../../lib/issues';
 import type { IssueFilterValues, IssueType } from '../../../types/issue.types';
 
-const ISSUE_TYPES: IssueType[] = ['DAMAGED', 'WRONG_ITEM', 'MISSING_ITEM'];
 
 interface IssueFiltersProps {
   hasActiveFilters: boolean;

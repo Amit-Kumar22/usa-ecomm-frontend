@@ -1,3 +1,5 @@
+import type { Money } from './category.types';
+
 export interface PageResponse<T> {
   content: T[];
   page: number;
@@ -22,24 +24,28 @@ export interface InventoryStockItem {
 
 export interface InventoryBatch {
   batchNo: string;
-  createdAt?: string;
-  daysToExpiry?: number;
-  expiryDate?: string;
-  manufacturingDate?: string;
+  createdAt?: string | null;
+  /** Days from today (warehouse time) to expiry; null when the goods do not expire. */
+  daysToExpiry?: number | null;
+  /** yyyy-MM-dd; null when the goods do not expire. */
+  expiryDate?: string | null;
+  manufacturingDate?: string | null;
   productName?: string;
   publicId: string;
-  qcCheckedAt?: string;
-  qcNotes?: string;
+  qcCheckedAt?: string | null;
+  qcNotes?: string | null;
   qcStatus?: string;
   qtyAvailable?: number;
   qtyDamaged?: number;
   qtyFree?: number;
   qtyReceived?: number;
   qtyReserved?: number;
-  sellable?: number;
+  /** QC passed, active and enough shelf life at delivery. */
+  sellable?: boolean;
   sku?: string;
   status?: string;
-  unitCost?: number;
+  /** INR. */
+  unitCost?: Money | null;
   variantId?: string;
   variantName?: string;
   warehouseCode?: string;

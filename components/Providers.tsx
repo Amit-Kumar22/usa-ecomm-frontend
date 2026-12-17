@@ -25,14 +25,18 @@ export default function Providers({
   const isAdminRoute = pathname?.startsWith('/admin') ?? false;
   const isAuthPage = pathname === '/login' || pathname === '/register';
   const isPaymentRoute = pathname?.startsWith('/payment') ?? false;
+  const isPublicInfoPage = pathname?.startsWith('/pages/') ?? false;
   const showStoreFooter = !isAdminRoute && !isAuthPage && !isPaymentRoute;
+  const storefrontClassName = isAdminRoute
+    ? undefined
+    : `storefront-theme${isPaymentRoute ? ' payment-flow-theme' : ''}${isPublicInfoPage ? ' policy-pages-route' : ''}`;
 
   return (
     <AuthProvider>
       <NotificationProvider>
         <CartProvider>
           <WishlistProvider>
-            <div className={isAdminRoute ? undefined : `storefront-theme${isPaymentRoute ? ' payment-flow-theme' : ''}`}>
+            <div className={storefrontClassName}>
               {children}
               {showStoreFooter && (
                 <StoreFooter

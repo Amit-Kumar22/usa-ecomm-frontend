@@ -87,6 +87,20 @@ export const adminIssueService = {
     return unwrapAdminIssue(raw);
   },
 
+  /** SIZE_EXCHANGE reports only: holds stock for the requested sizes and re-queues the order. */
+  async approveIssueExchange(
+    issueId: string,
+    payload: IssueDecisionRequest,
+    token?: string | null,
+  ): Promise<AdminIssue> {
+    const raw = await apiFetch<any>(
+      `${BASE}/${encodeURIComponent(issueId)}/exchange`,
+      { method: 'POST', body: JSON.stringify(payload) },
+      token ?? undefined,
+    );
+    return unwrapAdminIssue(raw);
+  },
+
   async approveIssueReship(
     issueId: string,
     payload: IssueDecisionRequest,

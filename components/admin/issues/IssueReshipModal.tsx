@@ -3,9 +3,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, PackageCheck, X } from 'lucide-react';
 import IssueResolutionContext from './IssueResolutionContext';
+import { useAuth } from '../../../context/AuthContext';
 import { adminIssueService } from '../../../services/admin/admin-issue.service';
 import {
-  errorMessage,
+  adminIssueErrorMessage,
+  errorStatus,
+  isIssueAlreadyDecided,
   issueResolutionMessage,
   MAX_ISSUE_NOTE_LENGTH,
   validateIssueNote,
@@ -17,6 +20,8 @@ interface IssueReshipModalProps {
   token: string | null;
   onClose: () => void;
   onResolved: (updated: AdminIssue, message: string) => void;
+  /** Called when the report was decided meanwhile, so the list and details reload. */
+  onStale?: () => void;
 }
 
 export default function IssueReshipModal({
@@ -24,7 +29,9 @@ export default function IssueReshipModal({
   token,
   onClose,
   onResolved,
+  onStale,
 }: IssueReshipModalProps) {
+  const { logout } = useAuth();
   const [note, setNote] = useState('');
   const [step, setStep] = useState<'form' | 'confirm'>('form');
   const [noteError, setNoteError] = useState('');
@@ -68,6 +75,11 @@ export default function IssueReshipModal({
 
   const submit = async () => {
     if (savingRef.current) return;
+    // The backend refuses /reship for size exchanges (409 ISSUE_NOT_ALLOWED); never send one.
+    if (issue.issue.type === 'SIZE_EXCHANGE') {
+      setError('Size exchange reports cannot be reshipped. Use Approve Exchange instead.');
+      return;
+    }
     const validation = validateIssueNote(note);
     if (validation) {
       setNoteError(validation);
@@ -91,7 +103,9 @@ export default function IssueReshipModal({
       );
       onResolved(updated, issueResolutionMessage(updated, 'reship'));
     } catch (cause: unknown) {
-      setError(errorMessage(cause, 'Failed to approve the reshipment.'));
+      setError(adminIssueErrorMessage(cause, 'Failed to approve the reshipment.'));
+      if (errorStatus(cause) === 401) logout();
+      else if (isIssueAlreadyDecided(cause)) onStale?.();
     } finally {
       savingRef.current = false;
       setSubmitting(false);

@@ -3,6 +3,9 @@
 import React, { useEffect } from 'react';
 import {
   AlertCircle,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   FileText,
   History,
   Image as ImageIcon,
@@ -11,6 +14,7 @@ import {
   PackageCheck,
   ReceiptText,
   RefreshCw,
+  Repeat2,
   ShieldCheck,
   Undo2,
   UserCheck,
@@ -23,12 +27,50 @@ import OrderTimeline from '../../orders/OrderTimeline';
 import { useAdminOrderDetail } from '../../../hooks/use-admin-orders';
 import {
   formatDateTime,
+  ISSUE_STATUS_TABS,
+  issueActionsFor,
+  issueSortNote,
   issueStatusLabel,
   issueStatusTone,
   issueTypeLabel,
   issueTypeTone,
 } from '../../../lib/issues';
-import type { AdminIssue, IssueAction } from '../../../types/issue.types';
+import type { AdminIssue, IssueAction, IssueStatusFilter } from '../../../types/issue.types';
+
+/** Server-side page of the report list shown beside the details. */
+export interface IssueListPaging {
+  page: number;
+  totalPages: number;
+  totalElements: number;
+  onPageChange: (page: number) => void;
+}
+
+const ACTION_CARDS: Record<IssueAction, { className: string; icon: React.ReactNode; title: string; help: string }> = {
+  exchange: {
+    className: 'is-exchange',
+    icon: <Repeat2 size={18} />,
+    title: 'Approve Exchange',
+    help: 'Hold stock for the requested sizes and send them.',
+  },
+  refund: {
+    className: 'is-refund',
+    icon: <Undo2 size={18} />,
+    title: 'Approve Refund',
+    help: 'Issue a full or partial PayPal refund.',
+  },
+  reship: {
+    className: 'is-reship',
+    icon: <PackageCheck size={18} />,
+    title: 'Approve Reshipment',
+    help: 'Send replacement items through the warehouse workflow.',
+  },
+  reject: {
+    className: 'is-reject',
+    icon: <XCircle size={18} />,
+    title: 'Reject Issue',
+    help: 'Close the report with a customer-visible note.',
+  },
+};
 
 interface IssueDetailsDrawerProps {
   issueId: string | null;
@@ -39,6 +81,11 @@ interface IssueDetailsDrawerProps {
   escapeDisabled?: boolean;
   issues?: AdminIssue[];
   issuesLoading?: boolean;
+  /** Status filter of the list, used to describe the backend sort order. */
+  listStatus?: IssueStatusFilter;
+  /** Switches the list's status filter; the page owns the routing. */
+  onStatusChange?: (status: IssueStatusFilter) => void;
+  paging?: IssueListPaging;
   onSelect?: (issue: AdminIssue) => void;
   onClose: () => void;
   onReload: () => void;
@@ -64,6 +111,9 @@ export default function IssueDetailsDrawer({
   escapeDisabled = false,
   issues = [],
   issuesLoading = false,
+  listStatus = null,
+  onStatusChange,
+  paging,
   onSelect,
   onClose,
   onReload,
@@ -87,6 +137,8 @@ export default function IssueDetailsDrawer({
   const open = report?.status === 'OPEN';
   const photoIds = report?.photoIds ?? [];
   const items = report?.items ?? [];
+  const hasExchange = items.some((item) => item.exchange) || report?.type === 'SIZE_EXCHANGE';
+  const actions = issueActionsFor(report);
 
   return (
     <div className="payment-drawer-backdrop" onClick={onClose}>
@@ -120,8 +172,21 @@ export default function IssueDetailsDrawer({
           <aside className="issue-report-list" aria-label="Problem reports">
             <div className="issue-report-list-head">
               <span>Problem reports</span>
-              <b>{issues.length}</b>
+              <b title={paging ? `${paging.totalElements} in total` : undefined}>{paging ? paging.totalElements : issues.length}</b>
             </div>
+            {onStatusChange && (
+              <select
+                className="issue-report-list-status"
+                value={listStatus ?? ''}
+                onChange={(event) => onStatusChange((event.target.value || null) as IssueStatusFilter)}
+                aria-label="Filter by status"
+              >
+                {ISSUE_STATUS_TABS.map((tab) => (
+                  <option value={tab.status ?? ''} key={tab.href}>{tab.status ? tab.label : 'All statuses'}</option>
+                ))}
+              </select>
+            )}
+            <small className="issue-report-list-sort">{issueSortNote(listStatus)}</small>
             {issuesLoading ? (
               <div className="issue-report-list-empty">Loading reports...</div>
             ) : issues.length === 0 ? (
@@ -144,6 +209,29 @@ export default function IssueDetailsDrawer({
                 </button>
               );
             })}
+            {paging && paging.totalPages > 1 && (
+              <nav className="issue-report-list-pager" aria-label="Report pages">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  disabled={paging.page <= 0 || issuesLoading}
+                  onClick={() => paging.onPageChange(paging.page - 1)}
+                  aria-label="Previous page of reports"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <span>Page {paging.page + 1} of {paging.totalPages}</span>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  disabled={paging.page + 1 >= paging.totalPages || issuesLoading}
+                  onClick={() => paging.onPageChange(paging.page + 1)}
+                  aria-label="Next page of reports"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </nav>
+            )}
           </aside>
 
           <div className="payment-drawer-body issue-detail-body">
@@ -218,6 +306,9 @@ export default function IssueDetailsDrawer({
               <section className="payment-section">
                 <h4><FileText size={15} /> Issue Information</h4>
                 <div className="payment-kv">
+                  <Field label="Order Number">{issue.orderNumber || '—'}</Field>
+                  <Field label="Order ID" mono>{issue.orderId || '—'}</Field>
+                  <Field label="Issue Report ID" mono>{report.publicId || '—'}</Field>
                   <Field label="Issue Type">
                     <span className={`badge ${issueTypeTone(report.type)}`}>{issueTypeLabel(report.type)}</span>
                   </Field>
@@ -246,8 +337,10 @@ export default function IssueDetailsDrawer({
                       <thead>
                         <tr>
                           <th>Product Name</th>
-                          <th>Variant Name</th>
-                          <th>SKU</th>
+                          <th>{hasExchange ? 'Original Variant' : 'Variant Name'}</th>
+                          <th>{hasExchange ? 'Original SKU' : 'SKU'}</th>
+                          {hasExchange && <th>Exchange Variant</th>}
+                          {hasExchange && <th>Exchange SKU</th>}
                           <th>Variant ID</th>
                           <th className="text-right">Quantity</th>
                         </tr>
@@ -258,6 +351,12 @@ export default function IssueDetailsDrawer({
                             <td>{item.productName || '—'}</td>
                             <td>{item.variantName || '—'}</td>
                             <td><span className="mono">{item.sku || '—'}</span></td>
+                            {hasExchange && (
+                              <td className="issue-exchange-cell">
+                                {item.exchange?.variantName || (item.exchange ? '—' : 'Not specified')}
+                              </td>
+                            )}
+                            {hasExchange && <td><span className="mono">{item.exchange?.sku || '—'}</span></td>}
                             <td><span className="mono" title={item.variantId || undefined}>{item.variantId || '—'}</span></td>
                             <td className="text-right issue-qty">{item.quantity}</td>
                           </tr>
@@ -282,6 +381,27 @@ export default function IssueDetailsDrawer({
                   <Field label="Decision Date">{formatDateTime(report.decidedAt)}</Field>
                   <Field label="Decided By">{issue.decidedBy || '—'}</Field>
                 </div>
+                {report.status === 'EXCHANGE_APPROVED' && (
+                  <div className="issue-approved-exchange">
+                    <span><Repeat2 size={13} /> Approved exchange</span>
+                    {items.filter((item) => item.exchange).length === 0 ? (
+                      <p className="muted">The replacement sizes were not included in the response.</p>
+                    ) : (
+                      <ul>
+                        {items.filter((item) => item.exchange).map((item, index) => (
+                          <li key={`${item.variantId}-${index}`}>
+                            <b>{item.quantity}× {item.productName || 'Item'}</b>
+                            <span>
+                              {item.variantName || '—'}{item.sku ? ` (${item.sku})` : ''}
+                              <ArrowRight size={12} aria-hidden="true" />
+                              <strong>{item.exchange?.variantName || '—'}</strong>{item.exchange?.sku ? ` (${item.exchange.sku})` : ''}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
                 <div className="issue-resolution-note">
                   <span><UserCheck size={13} /> Resolution Note</span>
                   <p>{report.resolutionNote || (open ? 'No decision has been made yet.' : 'No resolution note was provided.')}</p>
@@ -295,48 +415,32 @@ export default function IssueDetailsDrawer({
 
               <section className="payment-section">
                 <h4><PackageCheck size={15} /> Available Actions</h4>
-                {open && canDecide ? (
+                {open && canDecide && actions.length > 0 ? (
                   <div className="issue-action-grid">
-                    <button
-                      type="button"
-                      className="issue-action-card is-refund"
-                      onClick={() => onAction(issue, 'refund')}
-                    >
-                      <span className="issue-action-card-icon"><Undo2 size={18} /></span>
-                      <span>
-                        <b>Approve Refund</b>
-                        <small>Issue a full or partial PayPal refund.</small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="issue-action-card is-reship"
-                      onClick={() => onAction(issue, 'reship')}
-                    >
-                      <span className="issue-action-card-icon"><PackageCheck size={18} /></span>
-                      <span>
-                        <b>Approve Reshipment</b>
-                        <small>Send replacement items through the warehouse workflow.</small>
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className="issue-action-card is-reject"
-                      onClick={() => onAction(issue, 'reject')}
-                    >
-                      <span className="issue-action-card-icon"><XCircle size={18} /></span>
-                      <span>
-                        <b>Reject Issue</b>
-                        <small>Close the report with a customer-visible note.</small>
-                      </span>
-                    </button>
+                    {actions.map((action) => {
+                      const card = ACTION_CARDS[action];
+                      return (
+                        <button
+                          type="button"
+                          key={action}
+                          className={`issue-action-card ${card.className}`}
+                          onClick={() => onAction(issue, action)}
+                        >
+                          <span className="issue-action-card-icon">{card.icon}</span>
+                          <span>
+                            <b>{card.title}</b>
+                            <small>{card.help}</small>
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
                 ) : open ? (
                   <div className="issue-support-note">
                     <ShieldCheck size={17} />
                     <div>
                       <b>Read-only support access</b>
-                      <span>Refund, reshipment, and rejection decisions require ADMIN or SUPER_ADMIN.</span>
+                      <span>Refund, reshipment, exchange, and rejection decisions require ADMIN or SUPER_ADMIN.</span>
                     </div>
                   </div>
                 ) : (

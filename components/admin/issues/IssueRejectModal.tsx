@@ -3,9 +3,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, Loader2, X, XCircle } from 'lucide-react';
 import IssueResolutionContext from './IssueResolutionContext';
+import { useAuth } from '../../../context/AuthContext';
 import { adminIssueService } from '../../../services/admin/admin-issue.service';
 import {
-  errorMessage,
+  adminIssueErrorMessage,
+  errorStatus,
+  isIssueAlreadyDecided,
   issueResolutionMessage,
   MAX_ISSUE_NOTE_LENGTH,
   validateIssueNote,
@@ -17,6 +20,8 @@ interface IssueRejectModalProps {
   token: string | null;
   onClose: () => void;
   onResolved: (updated: AdminIssue, message: string) => void;
+  /** Called when the report was decided meanwhile, so the list and details reload. */
+  onStale?: () => void;
 }
 
 export default function IssueRejectModal({
@@ -24,7 +29,9 @@ export default function IssueRejectModal({
   token,
   onClose,
   onResolved,
+  onStale,
 }: IssueRejectModalProps) {
+  const { logout } = useAuth();
   const [note, setNote] = useState('');
   const [step, setStep] = useState<'form' | 'confirm'>('form');
   const [noteError, setNoteError] = useState('');
@@ -91,7 +98,9 @@ export default function IssueRejectModal({
       );
       onResolved(updated, issueResolutionMessage(updated, 'reject'));
     } catch (cause: unknown) {
-      setError(errorMessage(cause, 'Failed to reject this issue.'));
+      setError(adminIssueErrorMessage(cause, 'Failed to reject this issue.'));
+      if (errorStatus(cause) === 401) logout();
+      else if (isIssueAlreadyDecided(cause)) onStale?.();
     } finally {
       savingRef.current = false;
       setSubmitting(false);

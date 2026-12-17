@@ -1,20 +1,32 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
+import { formatDateTime, formatMoney } from '../../../../lib/payments';
+import { formatDateOnly } from '../../../../lib/procurement';
+import { errorStatus } from '../../../../lib/warehouse';
+import {
+  BATCH_QC_STATUSES,
+  BATCH_SORT_OPTIONS,
+  BATCH_STATUSES,
+  daysToExpiryTone,
+  formatDaysToExpiry,
+  formatExpiryDate,
+  formatQty,
+  inventoryErrorMessage,
+  qcTone,
+} from '../../../../lib/inventory-batches';
 import { batchService } from '../../../../services/inventory/batch.service';
 import { createBatchWriteOff, refreshWarehouseStockForSkus, submitBatchQC } from '../../../../services/warehouse.service';
 import type { InventoryBatch } from '../../../../types/inventory.types';
 import type { WarehouseQcRequest, WarehouseWriteOffRequest } from '../../../../types/warehouse.types';
 
-const QC_STATUSES = ['PENDING', 'PASSED', 'FAILED'];
-const BATCH_STATUSES = ['ACTIVE', 'EXPIRED'];
 
 function BatchesInner() {
-  const { accessToken } = useAuth();
+  const { accessToken, logout } = useAuth();
   const [rows, setRows] = useState<InventoryBatch[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -25,8 +37,11 @@ function BatchesInner() {
   const [qcStatus, setQcStatus] = useState('');
   const [status, setStatus] = useState('');
   const [warehouse, setWarehouse] = useState('');
+  const [debouncedWarehouse, setDebouncedWarehouse] = useState('');
   const [expiringBefore, setExpiringBefore] = useState('');
-  const [sort, setSort] = useState('expiryDate,ASC');
+  // Primary and optional secondary sort; both are sent as repeated `sort` params.
+  const [sort, setSort] = useState('expiryDate,asc');
+  const [thenSort, setThenSort] = useState('batchNo,asc');
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(10);
   const [totalElements, setTotalElements] = useState(0);
@@ -49,16 +64,28 @@ function BatchesInner() {
     setTimeout(() => setToast(''), 3000);
   };
 
+  // Text filters wait for typing to pause; every filter change returns to page 1.
   useEffect(() => {
     const t = setTimeout(() => {
-      setDebouncedSku(sku);
+      const nextSku = sku.trim();
+      const nextWarehouse = warehouse.trim();
+      if (nextSku === debouncedSku && nextWarehouse === debouncedWarehouse) return;
+      setDebouncedSku(nextSku);
+      setDebouncedWarehouse(nextWarehouse);
       setPage(0);
-    }, 300);
+    }, 350);
     return () => clearTimeout(t);
-  }, [sku]);
+  }, [sku, warehouse, debouncedSku, debouncedWarehouse]);
 
+  const requestId = useRef(0);
   const load = useCallback(async () => {
-    if (!accessToken) return;
+    const id = ++requestId.current;
+    if (!accessToken) {
+      setLoading(false);
+      setRows([]);
+      setError('Your session has expired. Please sign in again.');
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -67,38 +94,59 @@ function BatchesInner() {
           sku: debouncedSku,
           qcStatus,
           status,
-          warehouse,
+          warehouse: debouncedWarehouse,
           expiringBefore: expiringBefore || undefined,
           page,
           size,
-          sort,
+          sort: thenSort && thenSort.split(',')[0] !== sort.split(',')[0] ? [sort, thenSort] : [sort],
         },
         accessToken,
       );
-      setRows(res?.content ?? []);
-      setTotalElements(res?.totalElements ?? 0);
-      setTotalPages(res?.totalPages ?? 0);
+      if (id !== requestId.current) return; // a newer request has started
+      const content = Array.isArray(res?.content) ? res.content : [];
+      const pages = res?.totalPages ?? 0;
+      // A filter or a deletion elsewhere can leave us past the last page.
+      if (content.length === 0 && page > 0 && page >= pages) {
+        setPage(Math.max(0, pages - 1));
+        return;
+      }
+      setRows(content);
+      setTotalElements(res?.totalElements ?? content.length);
+      setTotalPages(pages);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load batches');
+      if (id !== requestId.current) return;
+      const { message, unauthenticated } = inventoryErrorMessage(err, 'inventory batches');
+      setRows([]);
+      setTotalElements(0);
+      setTotalPages(0);
+      setError(message);
+      if (unauthenticated) logout();
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
-  }, [accessToken, debouncedSku, qcStatus, status, warehouse, expiringBefore, page, size, sort, reloadKey]);
+    // reloadKey forces a refetch from the Refresh button.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accessToken, debouncedSku, qcStatus, status, debouncedWarehouse, expiringBefore, page, size, sort, thenSort, reloadKey, logout]);
+
+  const hasFilters = Boolean(sku.trim() || qcStatus || status || warehouse.trim() || expiringBefore);
+  const clearFilters = () => {
+    setSku('');
+    setWarehouse('');
+    setDebouncedSku('');
+    setDebouncedWarehouse('');
+    setQcStatus('');
+    setStatus('');
+    setExpiringBefore('');
+    setPage(0);
+  };
 
   useEffect(() => {
     load();
   }, [load]);
 
-  const isNearExpiry = (b: InventoryBatch) => {
-    if (b.daysToExpiry !== undefined && b.daysToExpiry !== null) {
-      return b.daysToExpiry <= 30;
-    }
-    if (b.expiryDate) {
-      const days = Math.ceil((new Date(b.expiryDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24));
-      return days <= 30;
-    }
-    return false;
-  };
+  // Highlight only batches the API says expire within 30 days; no expiry → no highlight.
+  const isNearExpiry = (b: InventoryBatch) =>
+    typeof b.daysToExpiry === 'number' && Number.isFinite(b.daysToExpiry) && b.daysToExpiry <= 30 && b.status !== 'EXPIRED';
 
   const openAction = (batch: InventoryBatch, type: 'qc' | 'writeoff') => {
     setActionTarget(batch);
@@ -115,7 +163,7 @@ function BatchesInner() {
 
   const submitAction = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!actionTarget || !accessToken) return;
+    if (!actionTarget || !accessToken || submittingAction) return;
     setActionError('');
     if (actionType === 'qc' && !actionNotes.trim()) {
       setActionError('Inspection notes are required.');
@@ -157,6 +205,7 @@ function BatchesInner() {
         setError(`Warehouse action succeeded, but stock could not be refreshed: ${stockRefreshError}`);
       }
     } catch (cause: unknown) {
+      if (errorStatus(cause) === 401) logout();
       setActionError(cause instanceof Error ? cause.message : 'Warehouse action failed.');
     } finally {
       setSubmittingAction(false);
@@ -180,47 +229,65 @@ function BatchesInner() {
         </div>
       </div>
 
-      {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
+      {error && (
+        <div className="auth-error" role="alert" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+          <span>{error}</span>
+          <button type="button" className="btn ghost small" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>Try again</button>
+        </div>
+      )}
       {toast && <div className="auth-success" style={{ marginBottom: 16 }}>{toast}</div>}
 
       <div className="panel">
         <div className="panel-head">
           <h3>Batches ({totalElements})</h3>
-          <div className="panel-actions" style={{ gap: 8 }}>
-            <input
-              placeholder="Filter by SKU..."
-              value={sku}
-              onChange={(e) => setSku(e.target.value)}
-              style={{ minWidth: 150 }}
-            />
-            <select value={qcStatus} onChange={(e) => { setQcStatus(e.target.value); setPage(0); }}>
-              <option value="">All QC</option>
-              {QC_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+        </div>
+        <div className="batch-filters" role="search" aria-label="Filter batches">
+          <label className="batch-filter">
+            <span>SKU</span>
+            <input placeholder="e.g. THK-500G" value={sku} maxLength={40} onChange={(e) => setSku(e.target.value)} aria-label="Filter by SKU" />
+          </label>
+          <label className="batch-filter">
+            <span>Warehouse</span>
+            <input placeholder="Code, e.g. PAT-01" value={warehouse} maxLength={32} onChange={(e) => setWarehouse(e.target.value)} aria-label="Filter by warehouse code" />
+          </label>
+          <label className="batch-filter">
+            <span>QC status</span>
+            <select value={qcStatus} onChange={(e) => { setQcStatus(e.target.value); setPage(0); }} aria-label="Filter by QC status">
+              <option value="">All</option>
+              {BATCH_QC_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }}>
-              <option value="">All Status</option>
+          </label>
+          <label className="batch-filter">
+            <span>Batch status</span>
+            <select value={status} onChange={(e) => { setStatus(e.target.value); setPage(0); }} aria-label="Filter by batch status">
+              <option value="">All</option>
               {BATCH_STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
-            <input
-              placeholder="Warehouse code"
-              value={warehouse}
-              onChange={(e) => setWarehouse(e.target.value)}
-              style={{ minWidth: 130 }}
-            />
-            <input
-              type="date"
-              value={expiringBefore}
-              onChange={(e) => { setExpiringBefore(e.target.value); setPage(0); }}
-              title="Expiring before"
-            />
-            <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(0); }}>
-              <option value="expiryDate,ASC">Expiry (Soonest)</option>
-              <option value="expiryDate,DESC">Expiry (Latest)</option>
-              <option value="createdAt,DESC">Created (Newest)</option>
-              <option value="createdAt,ASC">Created (Oldest)</option>
-              <option value="batchNo,ASC">Batch No (A-Z)</option>
+          </label>
+          <label className="batch-filter">
+            <span>Expiring on or before</span>
+            <input type="date" value={expiringBefore} onChange={(e) => { setExpiringBefore(e.target.value); setPage(0); }} aria-label="Expiring on or before" />
+          </label>
+          <label className="batch-filter">
+            <span>Sort by</span>
+            <select value={sort} onChange={(e) => { setSort(e.target.value); setPage(0); }} aria-label="Sort by">
+              {BATCH_SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
-          </div>
+          </label>
+          <label className="batch-filter">
+            <span>Then by</span>
+            <select value={thenSort} onChange={(e) => { setThenSort(e.target.value); setPage(0); }} aria-label="Then sort by">
+              <option value="">—</option>
+              {BATCH_SORT_OPTIONS.filter((o) => o.value.split(',')[0] !== sort.split(',')[0]).map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </select>
+          </label>
+          {hasFilters && (
+            <button type="button" className="btn ghost small batch-filter-clear" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
         </div>
 
         <div className="table-wrap">
@@ -228,44 +295,66 @@ function BatchesInner() {
             <thead>
               <tr>
                 <th>Batch No</th>
-                <th>Product</th>
+                <th>Product / Variant</th>
                 <th>SKU</th>
                 <th>Warehouse</th>
-                <th>Received</th>
-                <th>Available</th>
-                <th>Reserved</th>
-                <th>Free</th>
-                <th>Damaged</th>
+                <th>Mfg date</th>
                 <th>Expiry</th>
-                <th>Days</th>
+                <th>Days to expiry</th>
                 <th>QC</th>
-                <th>Sellable</th>
+                <th className="text-right" title="Received">Recv</th>
+                <th className="text-right" title="Available (good stock incl. reserved)">Avail</th>
+                <th className="text-right" title="Reserved">Resv</th>
+                <th className="text-right" title="Free = available − reserved">Free</th>
+                <th className="text-right" title="Damaged">Dmg</th>
+                <th className="text-right">Unit cost</th>
                 <th>Status</th>
+                <th>Sellable</th>
                 <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={15} className="muted" style={{ textAlign: 'center', padding: 28 }}>Loading batches...</td></tr>
+                <tr><td colSpan={17} className="muted" style={{ textAlign: 'center', padding: 28 }}>Loading batches...</td></tr>
+              ) : error ? (
+                <tr><td colSpan={17} className="muted" style={{ textAlign: 'center', padding: 32 }}>Batches could not be loaded.</td></tr>
               ) : rows.length === 0 ? (
-                <tr><td colSpan={15} className="muted" style={{ textAlign: 'center', padding: 32 }}>No batches found.</td></tr>
+                <tr><td colSpan={17} className="muted" style={{ textAlign: 'center', padding: 32 }}>
+                  {hasFilters ? 'No batches match these filters.' : 'No batches found.'}
+                  {hasFilters && <> <button type="button" className="btn ghost small" onClick={clearFilters} style={{ marginLeft: 8 }}>Clear filters</button></>}
+                </td></tr>
               ) : (
                 rows.map((b) => (
-                  <tr key={b.publicId} style={isNearExpiry(b) ? { background: '#fff7ed' } : undefined}>
-                    <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{b.batchNo}</td>
-                    <td style={{ fontWeight: 600 }}>{b.productName || '—'}</td>
-                    <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{b.sku || '—'}</td>
+                  <tr key={b.publicId} className="batch-row" style={isNearExpiry(b) ? { background: '#fff7ed' } : undefined}>
+                    <td className="batch-mono">{b.batchNo || '—'}</td>
+                    <td className="batch-product">
+                      <b>{b.productName || '—'}</b>
+                      {b.variantName && <small>{b.variantName}</small>}
+                    </td>
+                    <td className="batch-mono">{b.sku || '—'}</td>
                     <td>{b.warehouseCode || '—'}</td>
-                    <td>{b.qtyReceived ?? 0}</td>
-                    <td>{b.qtyAvailable ?? 0}</td>
-                    <td>{b.qtyReserved ?? 0}</td>
-                    <td>{b.qtyFree ?? 0}</td>
-                    <td>{b.qtyDamaged ?? 0}</td>
-                    <td>{b.expiryDate ? new Date(b.expiryDate).toLocaleDateString() : '—'}</td>
-                    <td>{b.daysToExpiry ?? '—'}</td>
-                    <td><span className={`badge ${b.qcStatus === 'PASSED' ? 'green' : b.qcStatus === 'FAILED' ? 'red' : 'saffron'}`}>{b.qcStatus || '—'}</span></td>
-                    <td><span className={`badge ${b.qcStatus === 'PASSED' ? 'green' : 'saffron'}`}>{b.qcStatus === 'PASSED' ? 'SELLABLE' : 'NOT SELLABLE'}</span></td>
-                    <td><span className={`badge ${b.status === 'EXPIRED' ? 'red' : 'green'}`}>{b.status || '—'}</span></td>
+                    <td className="batch-nowrap">{b.manufacturingDate ? formatDateOnly(b.manufacturingDate) : '—'}</td>
+                    <td className={`batch-nowrap${b.expiryDate ? '' : ' muted'}`}>{formatExpiryDate(b.expiryDate)}</td>
+                    <td>
+                      <span className={`badge ${daysToExpiryTone(b.daysToExpiry)}`}>{formatDaysToExpiry(b.daysToExpiry)}</span>
+                    </td>
+                    <td className="batch-qc">
+                      <span className={`badge ${qcTone(b.qcStatus)}`}>{b.qcStatus || '—'}</span>
+                      {b.qcCheckedAt && <small>{formatDateTime(b.qcCheckedAt)}</small>}
+                      {b.qcNotes && <small className="batch-qc-notes" title={b.qcNotes}>{b.qcNotes}</small>}
+                    </td>
+                    <td className="text-right">{formatQty(b.qtyReceived)}</td>
+                    <td className="text-right">{formatQty(b.qtyAvailable)}</td>
+                    <td className="text-right">{formatQty(b.qtyReserved)}</td>
+                    <td className="text-right"><b>{formatQty(b.qtyFree)}</b></td>
+                    <td className="text-right">{formatQty(b.qtyDamaged)}</td>
+                    <td className="text-right batch-nowrap">{formatMoney(b.unitCost)}</td>
+                    <td><span className={`badge ${b.status === 'EXPIRED' ? 'red' : b.status ? 'green' : 'gray'}`}>{b.status || '—'}</span></td>
+                    <td>
+                      {b.sellable === undefined || b.sellable === null
+                        ? <span className="muted">—</span>
+                        : <span className={`badge ${b.sellable ? 'green' : 'saffron'}`}>{b.sellable ? 'Sellable' : 'Not sellable'}</span>}
+                    </td>
                     <td>
                       <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
                         <button type="button" className="icon-btn" onClick={() => setViewTarget(b)} title="View details">
@@ -283,7 +372,7 @@ function BatchesInner() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, flexWrap: 'wrap', fontSize: 13, color: 'var(--muted)' }}>
-          <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+          <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements.toLocaleString()} total)</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '6px 10px' }}>
               <option value={10}>10 / page</option>
@@ -303,25 +392,26 @@ function BatchesInner() {
             <div className="modal-grid">
               {Object.entries({
                 'Batch No': viewTarget.batchNo,
+                'Batch ID': viewTarget.publicId,
                 'Product': viewTarget.productName,
                 'SKU': viewTarget.sku,
                 'Variant': viewTarget.variantName,
                 'Warehouse': viewTarget.warehouseCode,
                 'Status': viewTarget.status,
                 'QC Status': viewTarget.qcStatus,
-                'QC Checked At': viewTarget.qcCheckedAt ? new Date(viewTarget.qcCheckedAt).toLocaleString() : undefined,
+                'QC Checked At': formatDateTime(viewTarget.qcCheckedAt),
                 'QC Notes': viewTarget.qcNotes,
-                'Manufacturing Date': viewTarget.manufacturingDate ? new Date(viewTarget.manufacturingDate).toLocaleDateString() : undefined,
-                'Expiry Date': viewTarget.expiryDate ? new Date(viewTarget.expiryDate).toLocaleDateString() : undefined,
-                'Days to Expiry': viewTarget.daysToExpiry,
+                'Manufacturing Date': formatDateOnly(viewTarget.manufacturingDate),
+                'Expiry Date': formatExpiryDate(viewTarget.expiryDate),
+                'Days to Expiry': formatDaysToExpiry(viewTarget.daysToExpiry),
                 'Received': viewTarget.qtyReceived,
                 'Available': viewTarget.qtyAvailable,
                 'Reserved': viewTarget.qtyReserved,
                 'Free': viewTarget.qtyFree,
                 'Damaged': viewTarget.qtyDamaged,
-                'Sellable': viewTarget.sellable,
-                'Unit Cost': viewTarget.unitCost,
-                'Created At': viewTarget.createdAt ? new Date(viewTarget.createdAt).toLocaleString() : undefined,
+                'Sellable': viewTarget.sellable === undefined || viewTarget.sellable === null ? undefined : viewTarget.sellable ? 'Yes' : 'No',
+                'Unit Cost': formatMoney(viewTarget.unitCost),
+                'Created At': formatDateTime(viewTarget.createdAt),
               }).map(([k, v]) => (
                 <div key={k} className="field">
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>{k}</span>
@@ -369,6 +459,7 @@ function BatchesInner() {
                 <label className="field">Write-off type *
                   <select value={writeOffType} onChange={(event) => setWriteOffType(event.target.value as WarehouseWriteOffRequest['type'])} disabled={submittingAction}>
                     <option value="DAMAGE">DAMAGE</option>
+                    <option value="EXPIRED">EXPIRED</option>
                   </select>
                 </label>
                 <p className="warehouse-note">This action updates the batch and inventory immediately and cannot be undone.</p>

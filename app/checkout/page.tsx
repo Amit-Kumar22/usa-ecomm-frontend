@@ -348,11 +348,11 @@ function CheckoutPageInner() {
             <div className="checkout-success-meta">
               <div>
                 <small>Order number</small>
-                <b>{order.orderNumber || 'ΓÇö'}</b>
+                <b>{order.orderNumber || '—'}</b>
               </div>
               <div>
                 <small>Status</small>
-                <b>{order.status || 'ΓÇö'}</b>
+                <b>{order.status || '—'}</b>
               </div>
               <div>
                 <small>Total</small>
@@ -548,7 +548,7 @@ function CheckoutPageInner() {
                         <b>{opt.title}</b>
                         <small>{ship?.deliveryEstimate?.label || opt.description}</small>
                       </span>
-                      <span className="delivery-price">{ship?.fee ? formatMoney(ship.fee) : 'ΓÇö'}</span>
+                      <span className="delivery-price">{ship?.fee ? formatMoney(ship.fee) : '—'}</span>
                       <span className="delivery-radio">{active && <Check size={13} />}</span>
                     </button>
                   );
@@ -631,7 +631,7 @@ function CheckoutPageInner() {
                     <span className="checkout-item-thumb"><Package size={18} /></span>
                     <span className="checkout-item-body">
                       <b>{it.productName}</b>
-                      <small>{it.variantName}{it.quantity ? ` ┬╖ Qty ${it.quantity}` : ''}</small>
+                      <small>{it.variantName}{it.quantity ? ` · Qty ${it.quantity}` : ''}</small>
                     </span>
                     <span className="checkout-item-price">{formatMoney(it.netAmount || it.unitPrice)}</span>
                   </div>

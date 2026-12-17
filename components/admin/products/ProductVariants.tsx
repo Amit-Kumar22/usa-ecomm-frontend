@@ -1,21 +1,29 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Edit3, Plus, Trash2 } from 'lucide-react';
+import React, { useRef, useState } from 'react';
+import { Edit3, Loader2, Plus, Power, Trash2 } from 'lucide-react';
 import { adminVariantService } from '../../../services/admin/admin-variant.service';
+import { toAdminError, type AdminErrorInfo } from '../../../lib/admin-api-errors';
+import type { ProductType } from '../../../types/product.types';
 import type { AdminVariant, VariantRequest } from '../../../types/variant.types';
+import AdminErrorAlert from './AdminErrorAlert';
 
 interface ProductVariantsProps {
   productId: string;
+  productType: ProductType;
   variants: AdminVariant[];
   token: string | null;
   readOnly?: boolean;
   onUpdated: () => Promise<void> | void;
+  onNotify?: (message: string) => void;
 }
 
 interface VariantFormState {
   name: string;
+  size: string;
   sku: string;
+  colour: string;
+  colourHex: string;
   barcode: string;
   price: string;
   compareAtPrice: string;
@@ -30,9 +38,18 @@ interface VariantFormState {
   active: boolean;
 }
 
+// Patterns copied from the VariantRequest schema in the backend OpenAPI spec.
+const SKU_PATTERN = '^[A-Za-z0-9][A-Za-z0-9\\-]{2,39}$';
+const BARCODE_PATTERN = '^[0-9A-Za-z\\-]{6,32}$';
+const SIZE_PATTERN = '^[A-Za-z0-9][A-Za-z0-9 .\\/\\-]{0,19}$';
+const HEX_PATTERN = '^#[0-9A-Fa-f]{6}$';
+
 const emptyForm: VariantFormState = {
   name: '',
+  size: '',
   sku: '',
+  colour: '',
+  colourHex: '',
   barcode: '',
   price: '',
   compareAtPrice: '',
@@ -42,119 +59,213 @@ const emptyForm: VariantFormState = {
   lengthMm: '',
   widthMm: '',
   heightMm: '',
-  maxQtyPerOrder: '10',
+  maxQtyPerOrder: '',
   sortOrder: '0',
   active: true,
 };
 
+const numStr = (v?: number | null) => (v === null || v === undefined ? '' : String(v));
+
 function toFormState(v: AdminVariant): VariantFormState {
   return {
     name: v.name ?? '',
+    size: v.size ?? '',
     sku: v.sku ?? '',
+    colour: v.colour ?? '',
+    colourHex: v.colourHex ?? '',
     barcode: v.barcode ?? '',
     price: v.price?.amount ?? '',
     compareAtPrice: v.compareAtPrice?.amount ?? '',
     costPrice: v.costPrice?.amount ?? '',
-    netWeightG: v.netWeightG != null ? String(v.netWeightG) : '',
-    shippingWeightG: v.shippingWeightG != null ? String(v.shippingWeightG) : '',
-    lengthMm: v.lengthMm != null ? String(v.lengthMm) : '',
-    widthMm: v.widthMm != null ? String(v.widthMm) : '',
-    heightMm: v.heightMm != null ? String(v.heightMm) : '',
-    maxQtyPerOrder: v.maxQtyPerOrder != null ? String(v.maxQtyPerOrder) : '10',
-    sortOrder: v.sortOrder != null ? String(v.sortOrder) : '0',
+    netWeightG: numStr(v.netWeightG),
+    shippingWeightG: numStr(v.shippingWeightG),
+    lengthMm: numStr(v.lengthMm),
+    widthMm: numStr(v.widthMm),
+    heightMm: numStr(v.heightMm),
+    maxQtyPerOrder: numStr(v.maxQtyPerOrder),
+    sortOrder: numStr(v.sortOrder ?? 0),
     active: v.active ?? true,
   };
 }
 
+/** Builds the exact VariantRequest body. `previous` is set when updating. */
+function buildVariantPayload(
+  form: VariantFormState,
+  productType: ProductType,
+  previous: AdminVariant | null,
+): VariantRequest {
+  const isApparel = productType === 'APPAREL';
+  const payload: VariantRequest = {
+    sku: form.sku.trim(),
+    price: Number(form.price),
+    netWeightG: Number(form.netWeightG),
+    shippingWeightG: Number(form.shippingWeightG),
+    sortOrder: form.sortOrder !== '' ? Number(form.sortOrder) : 0,
+    active: form.active,
+  };
+  if (form.name.trim()) payload.name = form.name.trim();
+  if (form.barcode.trim()) payload.barcode = form.barcode.trim();
+  if (form.compareAtPrice !== '') payload.compareAtPrice = Number(form.compareAtPrice);
+  if (form.costPrice !== '') payload.costPrice = Number(form.costPrice);
+  if (form.lengthMm !== '') payload.lengthMm = Number(form.lengthMm);
+  if (form.widthMm !== '') payload.widthMm = Number(form.widthMm);
+  if (form.heightMm !== '') payload.heightMm = Number(form.heightMm);
+  if (form.maxQtyPerOrder !== '') payload.maxQtyPerOrder = Number(form.maxQtyPerOrder);
+
+  if (isApparel) {
+    payload.size = form.size.trim();
+    // Colour fields: omitted = keep current value, "" = clear (per the API contract).
+    if (form.colour.trim()) payload.colour = form.colour.trim();
+    else if (previous?.colour) payload.colour = '';
+    if (form.colourHex.trim()) payload.colourHex = form.colourHex.trim().toUpperCase();
+    else if (previous?.colourHex) payload.colourHex = '';
+  }
+  return payload;
+}
+
+function money(amount?: string | null, symbol = '$') {
+  if (amount === null || amount === undefined || amount === '') return '—';
+  const n = Number(amount);
+  return Number.isFinite(n) ? `${symbol}${n.toFixed(2)}` : '—';
+}
+
+function dims(v: AdminVariant) {
+  if (!v.lengthMm && !v.widthMm && !v.heightMm) return '—';
+  return `${v.lengthMm ?? '–'}×${v.widthMm ?? '–'}×${v.heightMm ?? '–'}`;
+}
+
 export default function ProductVariants({
   productId,
+  productType,
   variants,
   token,
   readOnly = false,
   onUpdated,
+  onNotify,
 }: ProductVariantsProps) {
+  const isApparel = productType === 'APPAREL';
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AdminVariant | null>(null);
   const [form, setForm] = useState<VariantFormState>(emptyForm);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
+  const [formError, setFormError] = useState<AdminErrorInfo | null>(null);
+  const [listError, setListError] = useState<AdminErrorInfo | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<AdminVariant | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const busyRef = useRef(false);
+
+  const sorted = [...variants].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+
+  const set = <K extends keyof VariantFormState>(key: K, value: VariantFormState[K]) =>
+    setForm((prev) => ({ ...prev, [key]: value }));
 
   const openAdd = () => {
     setEditing(null);
     setForm({ ...emptyForm, sortOrder: String(variants.length) });
-    setError('');
+    setFormError(null);
     setModalOpen(true);
   };
 
   const openEdit = (v: AdminVariant) => {
     setEditing(v);
     setForm(toFormState(v));
-    setError('');
+    setFormError(null);
     setModalOpen(true);
+  };
+
+  const validate = (): string | null => {
+    if (!isApparel && !form.name.trim()) return 'Pack name is required for food variants.';
+    if (isApparel && !form.size.trim()) return 'Size is required for clothing variants.';
+    const price = Number(form.price);
+    if (!(price >= 0.01)) return 'Price must be at least $0.01.';
+    if (form.compareAtPrice !== '' && Number(form.compareAtPrice) < price) {
+      return 'Compare-at price (the "was" price) cannot be lower than the selling price. Leave it empty if there is no discount.';
+    }
+    if (Number(form.shippingWeightG) < Number(form.netWeightG)) {
+      return 'Shipping weight is the packed weight, so it cannot be less than the net weight.';
+    }
+    return null;
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
+    const problem = validate();
+    if (problem) {
+      setFormError({ message: problem, details: [] });
+      return;
+    }
+    busyRef.current = true;
     setSaving(true);
-    setError('');
-
+    setFormError(null);
     try {
-      const payload: VariantRequest = {
-        name: form.name.trim(),
-        sku: form.sku.trim(),
-        price: Number(form.price),
-        netWeightG: Number(form.netWeightG),
-        shippingWeightG: Number(form.shippingWeightG),
-        sortOrder: form.sortOrder !== '' ? Number(form.sortOrder) : 0,
-        active: form.active,
-      };
-      if (form.barcode.trim()) payload.barcode = form.barcode.trim();
-      if (form.compareAtPrice !== '') payload.compareAtPrice = Number(form.compareAtPrice);
-      if (form.costPrice !== '') payload.costPrice = Number(form.costPrice);
-      if (form.lengthMm !== '') payload.lengthMm = Number(form.lengthMm);
-      if (form.widthMm !== '') payload.widthMm = Number(form.widthMm);
-      if (form.heightMm !== '') payload.heightMm = Number(form.heightMm);
-      if (form.maxQtyPerOrder !== '') payload.maxQtyPerOrder = Number(form.maxQtyPerOrder);
-
+      const payload = buildVariantPayload(form, productType, editing);
       if (editing) {
         await adminVariantService.update(editing.publicId, payload, token);
+        onNotify?.(`Variant "${payload.name || payload.size || payload.sku}" updated.`);
       } else {
         await adminVariantService.create(productId, payload, token);
+        onNotify?.(`Variant "${payload.name || payload.size || payload.sku}" added.`);
       }
-
       setModalOpen(false);
       await onUpdated();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to save variant');
+      setFormError(toAdminError(err, 'Failed to save variant.', 'Variant'));
     } finally {
+      busyRef.current = false;
       setSaving(false);
     }
   };
 
+  const handleToggleActive = async (v: AdminVariant) => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setTogglingId(v.publicId);
+    setListError(null);
+    try {
+      const payload = buildVariantPayload({ ...toFormState(v), active: !v.active }, productType, v);
+      await adminVariantService.update(v.publicId, payload, token);
+      onNotify?.(`Variant "${v.name || v.sku}" is now ${v.active ? 'inactive' : 'active'}.`);
+      await onUpdated();
+    } catch (err: unknown) {
+      setListError(toAdminError(err, 'Failed to change variant status.', 'Variant'));
+    } finally {
+      busyRef.current = false;
+      setTogglingId(null);
+    }
+  };
+
   const handleDelete = async () => {
-    if (!confirmDelete) return;
+    if (!confirmDelete || busyRef.current) return;
+    busyRef.current = true;
     setDeleting(true);
-    setError('');
+    setListError(null);
     try {
       await adminVariantService.remove(confirmDelete.publicId, token);
+      onNotify?.(`Variant "${confirmDelete.name || confirmDelete.sku}" deleted.`);
       setConfirmDelete(null);
       await onUpdated();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete variant');
+      setListError(toAdminError(err, 'Failed to delete variant.', 'Variant'));
       setConfirmDelete(null);
     } finally {
+      busyRef.current = false;
       setDeleting(false);
     }
   };
 
+  const activeCount = variants.filter((v) => v.active).length;
+  const colSpan = (isApparel ? 10 : 9) - (readOnly ? 1 : 0);
+
   return (
-    <div>
+    <div className="product-variants">
       <div className="panel-head" style={{ marginBottom: 12 }}>
         <div>
-          <h4 style={{ margin: 0 }}>Pack Sizes & Variants ({variants.length})</h4>
-          <small className="muted">At least one active variant is required to publish.</small>
+          <h4 style={{ margin: 0 }}>{isApparel ? 'Sizes & Variants' : 'Pack Sizes & Variants'} ({variants.length})</h4>
+          <small className="muted">
+            {activeCount} active · At least one active variant is required to publish.
+          </small>
         </div>
         {!readOnly && (
           <button type="button" className="btn primary small" onClick={openAdd}>
@@ -163,77 +274,108 @@ export default function ProductVariants({
         )}
       </div>
 
-      {error && !modalOpen && (
-        <div className="auth-error" style={{ marginBottom: 12 }}>
-          {error}
-        </div>
-      )}
+      <AdminErrorAlert error={listError} />
 
       <div className="table-wrap">
-        <table className="data-table">
+        <table className="data-table product-variants-table">
           <thead>
             <tr>
-              <th>Pack Size</th>
+              <th>{isApparel ? 'Variant' : 'Pack'}</th>
               <th>SKU</th>
+              {isApparel && <th>Size / Colour</th>}
               <th>Price (USD)</th>
-              <th>Compare At</th>
+              <th>Compare at</th>
               <th>Cost (INR)</th>
               <th>Net / Ship (g)</th>
+              <th>L×W×H (mm)</th>
               <th>Status</th>
               {!readOnly && <th className="text-right">Actions</th>}
             </tr>
           </thead>
           <tbody>
-            {variants.length === 0 ? (
+            {sorted.length === 0 ? (
               <tr>
-                <td colSpan={readOnly ? 7 : 8} className="muted" style={{ textAlign: 'center', padding: 20 }}>
-                  No variants added yet. Add pack sizes like 250 g, 500 g, or 1 kg.
+                <td colSpan={colSpan} className="muted" style={{ textAlign: 'center', padding: 20 }}>
+                  {isApparel
+                    ? 'No variants yet. Add one per size (and colour).'
+                    : 'No variants yet. Add pack sizes like 250 g, 500 g or 1 kg.'}
                 </td>
               </tr>
             ) : (
-              variants.map((v) => (
-                <tr key={v.publicId}>
-                  <td style={{ fontWeight: 600 }}>{v.name}</td>
-                  <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{v.sku}</td>
-                  <td>${Number(v.price?.amount ?? 0).toFixed(2)}</td>
-                  <td className="muted">
-                    {v.compareAtPrice?.amount ? `$${Number(v.compareAtPrice.amount).toFixed(2)}` : '—'}
-                  </td>
-                  <td className="muted">
-                    {v.costPrice?.amount ? `₹${Number(v.costPrice.amount).toFixed(2)}` : '—'}
-                  </td>
-                  <td className="muted">
-                    {v.netWeightG}g / {v.shippingWeightG}g
-                  </td>
-                  <td>
-                    <span className={`badge ${v.active ? 'green' : 'red'}`}>
-                      {v.active ? 'Active' : 'Inactive'}
-                    </span>
-                  </td>
-                  {!readOnly && (
-                    <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => openEdit(v)}
-                          title="Edit variant"
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn danger"
-                          onClick={() => setConfirmDelete(v)}
-                          title="Delete variant"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+              sorted.map((v) => {
+                const busy = togglingId === v.publicId;
+                return (
+                  <tr key={v.publicId} className={v.active ? undefined : 'is-inactive'}>
+                    <td style={{ fontWeight: 600 }}>
+                      {v.name || '—'}
+                      {v.maxQtyPerOrder ? (
+                        <small className="muted" style={{ display: 'block', fontWeight: 400 }}>
+                          Max {v.maxQtyPerOrder}/order
+                        </small>
+                      ) : null}
                     </td>
-                  )}
-                </tr>
-              ))
+                    <td style={{ fontFamily: 'monospace', fontSize: 12 }}>
+                      {v.sku}
+                      {v.barcode && <small className="muted" style={{ display: 'block' }}>{v.barcode}</small>}
+                    </td>
+                    {isApparel && (
+                      <td style={{ fontSize: 12 }}>
+                        {v.size || '—'}
+                        {v.colour && (
+                          <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: 'var(--muted)' }}>
+                            <span className="variant-swatch" style={{ background: v.colourHex || 'transparent' }} />
+                            {v.colour}
+                          </span>
+                        )}
+                      </td>
+                    )}
+                    <td style={{ fontWeight: 600 }}>{money(v.price?.amount)}</td>
+                    <td className="muted">{money(v.compareAtPrice?.amount)}</td>
+                    <td className="muted">{money(v.costPrice?.amount, '₹')}</td>
+                    <td className="muted">{v.netWeightG} / {v.shippingWeightG}</td>
+                    <td className="muted">{dims(v)}</td>
+                    <td>
+                      <span className={`badge ${v.active ? 'green' : 'red'}`}>{v.active ? 'Active' : 'Inactive'}</span>
+                    </td>
+                    {!readOnly && (
+                      <td>
+                        <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => handleToggleActive(v)}
+                            title={v.active ? 'Deactivate variant' : 'Activate variant'}
+                            aria-label={v.active ? `Deactivate ${v.sku}` : `Activate ${v.sku}`}
+                            disabled={busy || deleting}
+                          >
+                            {busy ? <Loader2 size={14} className="spin" /> : <Power size={14} />}
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            onClick={() => openEdit(v)}
+                            title="Edit variant"
+                            aria-label={`Edit ${v.sku}`}
+                            disabled={busy}
+                          >
+                            <Edit3 size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-btn danger"
+                            onClick={() => setConfirmDelete(v)}
+                            title="Delete variant"
+                            aria-label={`Delete ${v.sku}`}
+                            disabled={busy}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })
             )}
           </tbody>
         </table>
@@ -242,173 +384,147 @@ export default function ProductVariants({
       {modalOpen && (
         <div className="modal-backdrop" style={{ zIndex: 110 }} onClick={() => !saving && setModalOpen(false)}>
           <form
-            className="modal"
-            style={{ maxWidth: 620 }}
+            className="modal product-variant-modal"
+            style={{ maxWidth: 640 }}
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleSave}
+            noValidate={false}
           >
-            <h3>{editing ? `Edit Variant: ${editing.name}` : 'Add Variant'}</h3>
-            {error && (
-              <div className="auth-error" style={{ marginBottom: 14 }}>
-                {error}
-              </div>
-            )}
+            <h3>{editing ? `Edit variant: ${editing.name || editing.sku}` : 'Add variant'}</h3>
+            <AdminErrorAlert error={formError} />
+
+            <div className="product-form-section-title">Identity</div>
             <div className="modal-grid">
               <label className="field">
-                Pack Name *
+                {isApparel ? 'Variant name' : 'Pack name *'}
                 <input
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="e.g. 500 g"
-                  required
+                  onChange={(e) => set('name', e.target.value)}
+                  placeholder={isApparel ? 'Defaults to size + colour' : 'e.g. 500 g'}
+                  maxLength={80}
+                  required={!isApparel}
                 />
               </label>
               <label className="field">
                 SKU *
                 <input
                   value={form.sku}
-                  onChange={(e) => setForm({ ...form, sku: e.target.value })}
+                  onChange={(e) => set('sku', e.target.value)}
                   placeholder="e.g. THK-500G"
-                  pattern="^[A-Za-z0-9][A-Za-z0-9-]{2,39}$"
-                  title="3–40 alphanumeric characters or hyphens, starting with alphanumeric"
+                  pattern={SKU_PATTERN}
+                  title="3–40 letters, digits or hyphens, starting with a letter or digit"
                   required
-                />
-              </label>
-              <label className="field">
-                Price (USD) *
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={form.price}
-                  onChange={(e) => setForm({ ...form, price: e.target.value })}
-                  placeholder="12.99"
-                  required
-                />
-              </label>
-              <label className="field">
-                Compare At Price (USD)
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  value={form.compareAtPrice}
-                  onChange={(e) => setForm({ ...form, compareAtPrice: e.target.value })}
-                  placeholder="15.99"
-                />
-              </label>
-              <label className="field">
-                Cost Price (INR)
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.costPrice}
-                  onChange={(e) => setForm({ ...form, costPrice: e.target.value })}
-                  placeholder="180"
                 />
               </label>
               <label className="field">
                 Barcode
                 <input
                   value={form.barcode}
-                  onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                  onChange={(e) => set('barcode', e.target.value)}
                   placeholder="8901234567890"
+                  pattern={BARCODE_PATTERN}
+                  title="6–32 letters, digits or hyphens"
                 />
               </label>
               <label className="field">
-                Net Weight (g) *
-                <input
-                  type="number"
-                  min="1"
-                  max="100000"
-                  value={form.netWeightG}
-                  onChange={(e) => setForm({ ...form, netWeightG: e.target.value })}
-                  placeholder="500"
-                  required
-                />
+                Sort order
+                <input type="number" step="1" value={form.sortOrder} onChange={(e) => set('sortOrder', e.target.value)} />
+              </label>
+              {isApparel && (
+                <>
+                  <label className="field">
+                    Size *
+                    <input
+                      value={form.size}
+                      onChange={(e) => set('size', e.target.value)}
+                      placeholder="e.g. S, M, XL or 32"
+                      maxLength={20}
+                      pattern={SIZE_PATTERN}
+                      title="Up to 20 characters: letters, digits, spaces, . / -"
+                      required
+                    />
+                  </label>
+                  <label className="field">
+                    Colour
+                    <input value={form.colour} onChange={(e) => set('colour', e.target.value)} placeholder="e.g. Maroon" maxLength={40} />
+                  </label>
+                  <label className="field">
+                    Colour hex
+                    <span className="hex-input">
+                      <input
+                        type="color"
+                        aria-label="Pick colour"
+                        value={/^#[0-9A-Fa-f]{6}$/.test(form.colourHex) ? form.colourHex : '#000000'}
+                        onChange={(e) => set('colourHex', e.target.value.toUpperCase())}
+                      />
+                      <input
+                        value={form.colourHex}
+                        onChange={(e) => set('colourHex', e.target.value)}
+                        placeholder="#7A1F2B"
+                        pattern={HEX_PATTERN}
+                        title="6-digit hex colour, e.g. #7A1F2B"
+                      />
+                    </span>
+                  </label>
+                </>
+              )}
+            </div>
+
+            <div className="product-form-section-title">Pricing</div>
+            <div className="modal-grid">
+              <label className="field">
+                Price (USD) *
+                <input type="number" step="0.01" min="0.01" value={form.price} onChange={(e) => set('price', e.target.value)} placeholder="12.99" required />
               </label>
               <label className="field">
-                Shipping Weight (g) *
-                <input
-                  type="number"
-                  min="1"
-                  max="100000"
-                  value={form.shippingWeightG}
-                  onChange={(e) => setForm({ ...form, shippingWeightG: e.target.value })}
-                  placeholder="560"
-                  required
-                />
+                Compare-at price (USD)
+                <input type="number" step="0.01" min="0.01" value={form.compareAtPrice} onChange={(e) => set('compareAtPrice', e.target.value)} placeholder="15.99" />
+              </label>
+              <label className="field">
+                Cost price (INR, internal)
+                <input type="number" step="0.01" min="0" value={form.costPrice} onChange={(e) => set('costPrice', e.target.value)} placeholder="180" />
+              </label>
+              <label className="field">
+                Max quantity per order
+                <input type="number" step="1" min="1" value={form.maxQtyPerOrder} onChange={(e) => set('maxQtyPerOrder', e.target.value)} placeholder="No limit" />
+              </label>
+            </div>
+
+            <div className="product-form-section-title">Weight &amp; dimensions</div>
+            <div className="modal-grid product-variant-dims">
+              <label className="field">
+                Net weight (g) *
+                <input type="number" step="1" min="1" value={form.netWeightG} onChange={(e) => set('netWeightG', e.target.value)} placeholder="500" required />
+              </label>
+              <label className="field">
+                Shipping weight (g) *
+                <input type="number" step="1" min="1" value={form.shippingWeightG} onChange={(e) => set('shippingWeightG', e.target.value)} placeholder="560" required />
               </label>
               <label className="field">
                 Length (mm)
-                <input
-                  type="number"
-                  min="1"
-                  max="2000"
-                  value={form.lengthMm}
-                  onChange={(e) => setForm({ ...form, lengthMm: e.target.value })}
-                  placeholder="220"
-                />
+                <input type="number" step="1" min="1" value={form.lengthMm} onChange={(e) => set('lengthMm', e.target.value)} placeholder="220" />
               </label>
               <label className="field">
                 Width (mm)
-                <input
-                  type="number"
-                  min="1"
-                  max="2000"
-                  value={form.widthMm}
-                  onChange={(e) => setForm({ ...form, widthMm: e.target.value })}
-                  placeholder="150"
-                />
+                <input type="number" step="1" min="1" value={form.widthMm} onChange={(e) => set('widthMm', e.target.value)} placeholder="150" />
               </label>
               <label className="field">
                 Height (mm)
-                <input
-                  type="number"
-                  min="1"
-                  max="2000"
-                  value={form.heightMm}
-                  onChange={(e) => setForm({ ...form, heightMm: e.target.value })}
-                  placeholder="80"
-                />
-              </label>
-              <label className="field">
-                Max Qty Per Order
-                <input
-                  type="number"
-                  min="1"
-                  max="99"
-                  value={form.maxQtyPerOrder}
-                  onChange={(e) => setForm({ ...form, maxQtyPerOrder: e.target.value })}
-                />
-              </label>
-              <label className="field">
-                Sort Order
-                <input
-                  type="number"
-                  value={form.sortOrder}
-                  onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
-                />
-              </label>
-              <label
-                className="field"
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'end', paddingBottom: 10 }}
-              >
-                <input
-                  type="checkbox"
-                  checked={form.active}
-                  onChange={(e) => setForm({ ...form, active: e.target.checked })}
-                />
-                Active (available for purchase)
+                <input type="number" step="1" min="1" value={form.heightMm} onChange={(e) => set('heightMm', e.target.value)} placeholder="80" />
               </label>
             </div>
+
+            <label className="field product-inline-check">
+              <input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} />
+              Active (available for purchase)
+            </label>
+
             <div className="modal-actions">
               <button type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={saving}>
                 Cancel
               </button>
               <button type="submit" className="btn primary" disabled={saving}>
-                {saving ? 'Saving...' : editing ? 'Update Variant' : 'Add Variant'}
+                {saving ? <><Loader2 size={14} className="spin" /> Saving...</> : editing ? 'Update variant' : 'Add variant'}
               </button>
             </div>
           </form>
@@ -417,10 +533,13 @@ export default function ProductVariants({
 
       {confirmDelete && (
         <div className="modal-backdrop" style={{ zIndex: 120 }} onClick={() => !deleting && setConfirmDelete(null)}>
-          <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
+          <div className="confirm-box" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <h3>Delete variant?</h3>
             <p className="muted">
-              Remove <strong>{confirmDelete.name}</strong> ({confirmDelete.sku})?
+              Remove <strong>{confirmDelete.name || confirmDelete.size}</strong> ({confirmDelete.sku}) from this product?
+              {confirmDelete.active && variants.filter((v) => v.active).length === 1 && (
+                <> This is the only active variant — an ACTIVE product needs at least one.</>
+              )}
             </p>
             <div className="btn-row">
               <button type="button" className="btn ghost" onClick={() => setConfirmDelete(null)} disabled={deleting}>
@@ -433,7 +552,7 @@ export default function ProductVariants({
                 onClick={handleDelete}
                 disabled={deleting}
               >
-                {deleting ? 'Deleting...' : 'Delete'}
+                {deleting ? 'Deleting...' : 'Delete variant'}
               </button>
             </div>
           </div>

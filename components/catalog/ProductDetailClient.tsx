@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, UtensilsCrossed } from 'lucide-react';
+import { ArrowLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star, UtensilsCrossed, Shirt, ShoppingBag as BagIcon } from 'lucide-react';
 import ProductGrid from './ProductGrid';
 import ProductReviewsSection from '../reviews/ProductReviewsSection';
 import CartQuantityControl from '../cart/CartQuantityControl';
@@ -20,20 +20,43 @@ import {
 } from '../../lib/catalog';
 import type { ProductDetail, ProductSummary, NutritionFacts } from '../../types/product.types';
 import type { CategoryRef } from '../../types/category.types';
+import type { ProductVariant } from '../../types/variant.types';
 
-const NUTRITION_FIELDS: Array<{ key: keyof NutritionFacts; label: string; unit: string }> = [
+// FDA Nutrition Facts order. The API sends masses in milligrams (1.5 g = 1500).
+const NUTRITION_FIELDS: Array<{ key: keyof NutritionFacts; label: string; unit: 'kcal' | 'mg' }> = [
   { key: 'caloriesKcal', label: 'Calories', unit: 'kcal' },
-  { key: 'proteinMg', label: 'Protein', unit: 'mg' },
   { key: 'totalFatMg', label: 'Total Fat', unit: 'mg' },
   { key: 'saturatedFatMg', label: 'Saturated Fat', unit: 'mg' },
   { key: 'transFatMg', label: 'Trans Fat', unit: 'mg' },
   { key: 'cholesterolMg', label: 'Cholesterol', unit: 'mg' },
   { key: 'sodiumMg', label: 'Sodium', unit: 'mg' },
-  { key: 'totalCarbohydrateMg', label: 'Carbohydrates', unit: 'mg' },
+  { key: 'totalCarbohydrateMg', label: 'Total Carbohydrate', unit: 'mg' },
   { key: 'dietaryFiberMg', label: 'Dietary Fiber', unit: 'mg' },
   { key: 'totalSugarsMg', label: 'Total Sugars', unit: 'mg' },
   { key: 'addedSugarsMg', label: 'Added Sugars', unit: 'mg' },
+  { key: 'proteinMg', label: 'Protein', unit: 'mg' },
 ];
+
+function formatNutrient(value: number, unit: 'kcal' | 'mg'): string {
+  if (unit === 'kcal') return `${value} kcal`;
+  if (value >= 1000) return `${Number((value / 1000).toFixed(1))} g`;
+  return `${value} mg`;
+}
+
+const SIZE_CHART_UNITS: Record<string, string> = { IN: 'inches', CM: 'cm' };
+
+/** Unique non-empty values in first-seen order (the API lists variants in display order). */
+function uniqueBy<T>(items: T[], key: (item: T) => string | null | undefined): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const k = key(item);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
+const purchasable = (v?: ProductVariant | null) => Boolean(v && v.stockStatus !== 'OUT_OF_STOCK');
 
 function humanizeEnum(value: string): string {
   return value
@@ -62,13 +85,80 @@ function NutritionSection({ nutrition }: { nutrition: NutritionFacts }) {
           {rows.map((field) => (
             <div key={field.key} className="nutrition-row">
               <span>{field.label}</span>
-              <b>{String(nutrition[field.key])} {field.unit}</b>
+              <b>{formatNutrient(Number(nutrition[field.key]), field.unit)}</b>
             </div>
           ))}
         </div>
       ) : (
         <p className="muted">Nutrition details are not available.</p>
       )}
+    </div>
+  );
+}
+
+function SizeChart({ sizeChart }: { sizeChart: { columns: string[]; rows: Array<{ size: string; values: string[] }>; unit: string } }) {
+  if (!sizeChart?.columns?.length || !sizeChart.rows?.length) return null;
+  return (
+    <div className="size-chart-card">
+      <h3>Size Chart</h3>
+      {sizeChart.unit && (
+        <p className="size-chart-unit">Measurements in {SIZE_CHART_UNITS[sizeChart.unit] || sizeChart.unit}</p>
+      )}
+      <div className="size-chart-scroll">
+      <table className="size-chart-table">
+        <thead>
+          <tr>
+            <th>Size</th>
+            {sizeChart.columns.map((col) => (
+              <th key={col}>{col}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {sizeChart.rows.map((row, ri) => (
+            <tr key={ri}>
+              <td><b>{row.size}</b></td>
+              {/* One cell per column, even if a row is short. */}
+              {sizeChart.columns.map((_, vi) => (
+                <td key={vi}>{row.values?.[vi] || '—'}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  );
+}
+
+function ApparelSection({ apparel }: { apparel: NonNullable<ProductDetail['apparel']> }) {
+  return (
+    <div className="apparel-section">
+      <h3>Apparel Details</h3>
+      <div className="apparel-grid">
+        {apparel.fabric && (
+          <div className="spec-row"><b>Fabric</b><span>{apparel.fabric}</span></div>
+        )}
+        {apparel.fabricComposition && (
+          <div className="spec-row"><b>Fabric Composition</b><span>{apparel.fabricComposition}</span></div>
+        )}
+        {apparel.gender && (
+          <div className="spec-row"><b>Gender</b><span>{humanizeEnum(apparel.gender)}</span></div>
+        )}
+        {apparel.stitchType && (
+          <div className="spec-row"><b>Stitch Type</b><span>{humanizeEnum(apparel.stitchType)}</span></div>
+        )}
+        {apparel.workType && (
+          <div className="spec-row"><b>Work Type</b><span>{apparel.workType}</span></div>
+        )}
+        {apparel.setContents && (
+          <div className="spec-row"><b>Set Contents</b><span>{apparel.setContents}</span></div>
+        )}
+        {apparel.careInstructions && (
+          <div className="spec-row"><b>Care Instructions</b><span>{apparel.careInstructions}</span></div>
+        )}
+      </div>
+      {apparel.sizeChart && <SizeChart sizeChart={apparel.sizeChart} />}
     </div>
   );
 }
@@ -86,6 +176,8 @@ export default function ProductDetailClient({
   const wishlisted = isWishlisted(product.publicId);
 
   const variants = useMemo(() => product.variants || [], [product.variants]);
+  const isFood = product.productType === 'FOOD';
+  const isApparel = product.productType === 'APPAREL';
   const images = useMemo(() => (product.images || []).filter((img) => img && img.url), [product.images]);
   const shortDescription = product.shortDescription?.trim();
   const productDescription = product.description?.trim();
@@ -95,21 +187,15 @@ export default function ProductDetailClient({
   const hasProductDetails = Boolean(
     expandedDescription ||
       product.tags?.length ||
-      product.ingredients ||
-      product.allergens?.length ||
+      (!isApparel && (product.ingredients || product.allergens?.length || product.storageInstructions || product.shelfLifeDays || product.nutrition)) ||
       product.countryOfOrigin ||
       product.originPlace ||
       product.originStory ||
-      product.storageInstructions ||
-      product.shelfLifeDays ||
       product.fragile ||
-      product.nutrition,
+      (isApparel && product.apparel),
   );
 
-  const initialVariant = useMemo(
-    () => variants.find((v) => v.stockStatus !== 'OUT_OF_STOCK') || variants[0] || null,
-    [variants],
-  );
+  const initialVariant = useMemo(() => variants.find(purchasable) || variants[0] || null, [variants]);
 
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(initialVariant?.publicId ?? null);
   const [imageIndex, setImageIndex] = useState(0);
@@ -119,6 +205,33 @@ export default function ProductDetailClient({
     () => variants.find((v) => v.publicId === selectedVariantId) ?? null,
     [variants, selectedVariantId],
   );
+
+  // Clothing is chosen as colour + size; each pair is one variant.
+  const colourOptions = useMemo(
+    () => (isApparel ? uniqueBy(variants, (v) => v.colour?.trim()) : []),
+    [isApparel, variants],
+  );
+  const sizeOptions = useMemo(
+    () => (isApparel ? uniqueBy(variants, (v) => v.size?.trim()).map((v) => v.size!.trim()) : []),
+    [isApparel, variants],
+  );
+  const useOptionPickers = isApparel && (colourOptions.length > 0 || sizeOptions.length > 0);
+  const selectedColour = selectedVariant?.colour?.trim() || '';
+  const selectedSize = selectedVariant?.size?.trim() || '';
+  const sameColour = (v: ProductVariant, colour: string) => !colourOptions.length || (v.colour?.trim() || '') === colour;
+  const sameSize = (v: ProductVariant, size: string) => !sizeOptions.length || (v.size?.trim() || '') === size;
+
+  /** Best variant for a colour/size choice: the exact pair if it can be bought, else the closest that can. */
+  const pickVariant = (colour: string, size: string, changed: 'colour' | 'size'): ProductVariant | null => {
+    const exact = variants.find((v) => sameColour(v, colour) && sameSize(v, size));
+    if (purchasable(exact)) return exact!;
+    const keep = variants.filter((v) => (changed === 'colour' ? sameColour(v, colour) : sameSize(v, size)));
+    return keep.find(purchasable) || exact || keep[0] || null;
+  };
+  const colourAvailable = (colour: string) => variants.some((v) => sameColour(v, colour) && purchasable(v));
+  const sizeAvailable = (size: string) =>
+    variants.some((v) => sameSize(v, size) && sameColour(v, selectedColour) && purchasable(v));
+  const sizeExistsAnywhere = (size: string) => variants.some((v) => sameSize(v, size) && purchasable(v));
 
   const stockStatus = selectedVariant?.stockStatus ?? product.stockStatus;
   const outOfStock = stockStatus === 'OUT_OF_STOCK';
@@ -131,6 +244,33 @@ export default function ProductDetailClient({
 
   const mainImage = images[imageIndex] || images[0] || null;
 
+  // Show the selected variant's own photo when there is one; for clothing, a
+  // photo of another size in the same colour is the next best match.
+  useEffect(() => {
+    if (!selectedVariant) return;
+    let index = images.findIndex((img) => img.variantId === selectedVariant.publicId);
+    if (index < 0 && isApparel && selectedVariant.colour) {
+      const colourIds = new Set(
+        variants.filter((v) => v.colour?.trim() === selectedVariant.colour?.trim()).map((v) => v.publicId),
+      );
+      index = images.findIndex((img) => img.variantId && colourIds.has(img.variantId));
+    }
+    if (index >= 0) setImageIndex(index);
+  }, [selectedVariant, images, variants, isApparel]);
+
+  const showImage = (index: number) => {
+    setImageIndex(index);
+    const owner = variants.find((v) => v.publicId === images[index]?.variantId);
+    if (!owner || !purchasable(owner) || owner.publicId === selectedVariantId) return;
+    // A variant photo picks that variant (for clothing: its colour, keeping the size if possible).
+    if (useOptionPickers && owner.colour) {
+      const next = pickVariant(owner.colour.trim(), selectedSize, 'colour');
+      if (next) selectVariant(next.publicId);
+    } else {
+      selectVariant(owner.publicId);
+    }
+  };
+
   const categoryPath: CategoryRef[] = useMemo(() => {
     if (product.breadcrumbs && product.breadcrumbs.length > 0) return product.breadcrumbs;
     return product.category ? [product.category] : [];
@@ -142,6 +282,8 @@ export default function ProductDetailClient({
   };
 
   const selectVariant = (id: string) => {
+    const variant = variants.find((v) => v.publicId === id);
+    if (!variant || (!purchasable(variant) && variants.some(purchasable))) return;
     setSelectedVariantId(id);
     setQty(1);
   };
@@ -182,8 +324,8 @@ export default function ProductDetailClient({
               </div>
             )}
             {discount > 0 && <span className="sale detail-sale">-{discount}%</span>}
-            {product.veg === true && <span className="detail-badge veg-badge">VEG</span>}
-            {product.veg === false && <span className="detail-badge nonveg-badge">NON-VEG</span>}
+            {product.veg === true && isFood && <span className="detail-badge veg-badge">VEG</span>}
+            {product.veg === false && isFood && <span className="detail-badge nonveg-badge">NON-VEG</span>}
           </div>
           {images.length > 1 && (
             <div className="detail-thumbs">
@@ -192,7 +334,7 @@ export default function ProductDetailClient({
                   key={img.publicId || i}
                   type="button"
                   className={`detail-thumb${i === imageIndex ? ' active' : ''}`}
-                  onClick={() => setImageIndex(i)}
+                  onClick={() => showImage(i)}
                   aria-label={`View image ${i + 1}`}
                 >
                   <img src={img.url} alt={img.altText || product.name} />
@@ -203,6 +345,14 @@ export default function ProductDetailClient({
         </div>
 
         <div className="detail-copy">
+          <div className="product-type-row">
+            {product.productType && (
+              <span className="product-type-chip">
+                {product.productType === 'APPAREL' ? <Shirt size={12} /> : <BagIcon size={12} />}
+                {product.productType}
+              </span>
+            )}
+          </div>
           <p className="eyebrow">{product.brand || 'AUTHENTICALLY BIHARI'}</p>
           <h1>{product.name}</h1>
           {visibleDescription && <p className="detail-sub">{visibleDescription}</p>}
@@ -214,7 +364,14 @@ export default function ProductDetailClient({
               </Link>
             )}
             <span className={`badge ${stockTone(stockStatus)}`}>{stockLabel(stockStatus) || 'Availability'}</span>
-            {product.veg !== undefined && (
+            {product.rating?.average != null && product.rating.count > 0 && (
+              <a className="detail-rating" href="#product-reviews-title">
+                <Star size={13} fill="#D4A853" stroke="#D4A853" aria-hidden="true" />
+                {product.rating.average.toFixed(1)}
+                <span>({product.rating.count} review{product.rating.count === 1 ? '' : 's'})</span>
+              </a>
+            )}
+            {product.veg !== undefined && isFood && (
               <span className="detail-diet">
                 <span className={`veg-mark ${product.veg ? 'veg' : 'nonveg'}`} />
                 {product.veg ? 'Vegetarian' : 'Non-vegetarian'}
@@ -230,24 +387,106 @@ export default function ProductDetailClient({
 
           {variants.length > 0 && (
             <div className="variant-block">
-              <div className="option-label"><b>Choose variant</b></div>
-              <div className="pack-options">
-                {variants.map((v) => (
-                  <button
-                    key={v.publicId}
-                    type="button"
-                    className={selectedVariant?.publicId === v.publicId ? 'selected' : ''}
-                    onClick={() => selectVariant(v.publicId)}
-                  >
-                    <span>{v.name}</span>
-                    <small>{formatMoney(v.price)}</small>
-                  </button>
-                ))}
-              </div>
+              {useOptionPickers ? (
+                <>
+                  {colourOptions.length > 0 && (
+                    <>
+                      <div className="option-label">
+                        <b>Colour</b>
+                        {selectedColour && <span>{selectedColour}</span>}
+                      </div>
+                      <div className="pack-options variant-option-row" role="radiogroup" aria-label="Colour">
+                        {colourOptions.map((v) => {
+                          const colour = v.colour!.trim();
+                          const available = colourAvailable(colour);
+                          return (
+                            <button
+                              key={colour}
+                              type="button"
+                              role="radio"
+                              aria-checked={colour === selectedColour}
+                              className={`${colour === selectedColour ? 'selected' : ''}${available ? '' : ' is-unavailable'}`}
+                              disabled={!available}
+                              title={available ? colour : `${colour} – out of stock`}
+                              onClick={() => {
+                                const next = pickVariant(colour, selectedSize, 'colour');
+                                if (next) selectVariant(next.publicId);
+                              }}
+                            >
+                              {v.colourHex && (
+                                <span className="variant-colour-swatch" style={{ backgroundColor: v.colourHex }} aria-hidden="true" />
+                              )}
+                              <span>{colour}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                  {sizeOptions.length > 0 && (
+                    <>
+                      <div className="option-label">
+                        <b>Size</b>
+                        {selectedSize && <span>{selectedSize}</span>}
+                      </div>
+                      <div className="pack-options variant-option-row" role="radiogroup" aria-label="Size">
+                        {sizeOptions.map((size) => {
+                          const inColour = sizeAvailable(size);
+                          const anywhere = sizeExistsAnywhere(size);
+                          return (
+                            <button
+                              key={size}
+                              type="button"
+                              role="radio"
+                              aria-checked={size === selectedSize}
+                              className={`${size === selectedSize ? 'selected' : ''}${inColour ? '' : ' is-unavailable'}`}
+                              disabled={!anywhere}
+                              title={
+                                inColour ? size : anywhere ? `${size} – not available in ${selectedColour}; picks another colour` : `${size} – out of stock`
+                              }
+                              onClick={() => {
+                                const next = pickVariant(selectedColour, size, 'size');
+                                if (next) selectVariant(next.publicId);
+                              }}
+                            >
+                              <span>{size}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div className="option-label"><b>{isFood ? 'Choose pack size' : 'Choose variant'}</b></div>
+                  <div className="pack-options" role="radiogroup" aria-label={isFood ? 'Pack size' : 'Variant'}>
+                    {variants.map((v) => {
+                      const available = purchasable(v) || !variants.some(purchasable);
+                      return (
+                        <button
+                          key={v.publicId}
+                          type="button"
+                          role="radio"
+                          aria-checked={selectedVariant?.publicId === v.publicId}
+                          className={`${selectedVariant?.publicId === v.publicId ? 'selected' : ''}${purchasable(v) ? '' : ' is-unavailable'}`}
+                          disabled={!available}
+                          onClick={() => selectVariant(v.publicId)}
+                        >
+                          <span>{v.name || v.sku}</span>
+                          <small>{purchasable(v) ? formatMoney(v.price) : 'Sold out'}</small>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
               {selectedVariant && (
                 <div className="variant-details">
                   <span><b>SKU:</b> {selectedVariant.sku || '—'}</span>
-                  {selectedVariant.netWeightG ? <span><b>Net weight:</b> {selectedVariant.netWeightG} g</span> : null}
+                  {selectedVariant.size && <span><b>Size:</b> {selectedVariant.size}</span>}
+                  {selectedVariant.colour && <span><b>Colour:</b> {selectedVariant.colour}</span>}
+                  {isFood && selectedVariant.netWeightG ? <span><b>Net weight:</b> {selectedVariant.netWeightG} g</span> : null}
                   {selectedVariant.maxQtyPerOrder ? <span><b>Max per order:</b> {selectedVariant.maxQtyPerOrder}</span> : null}
                   <span className={`badge ${stockTone(selectedVariant.stockStatus)}`}>{stockLabel(selectedVariant.stockStatus)}</span>
                 </div>
@@ -307,10 +546,10 @@ export default function ProductDetailClient({
               )}
 
               <div className="product-specs">
-                {product.ingredients && (
+                {!isApparel && product.ingredients && (
                   <div className="spec-row"><b>Ingredients</b><span>{product.ingredients}</span></div>
                 )}
-                {product.allergens && product.allergens.length > 0 && (
+                {!isApparel && product.allergens && product.allergens.length > 0 && (
                   <div className="spec-row">
                     <b>Allergens</b>
                     <span>{product.allergens.map((a) => humanizeEnum(String(a))).join(', ')}</span>
@@ -325,18 +564,42 @@ export default function ProductDetailClient({
                 {product.originStory && (
                   <div className="spec-row"><b>Origin story</b><span>{product.originStory}</span></div>
                 )}
-                {product.storageInstructions && (
+                {!isApparel && product.storageInstructions && (
                   <div className="spec-row"><b>Storage</b><span>{product.storageInstructions}</span></div>
                 )}
-                {product.shelfLifeDays ? (
+                {!isApparel && product.shelfLifeDays ? (
                   <div className="spec-row"><b>Shelf life</b><span>{product.shelfLifeDays} days</span></div>
                 ) : null}
                 {product.fragile && (
                   <div className="spec-row"><b>Handling</b><span>Fragile — handle with care</span></div>
                 )}
+                {isApparel && product.apparel?.fabric && (
+                  <div className="spec-row"><b>Fabric</b><span>{product.apparel.fabric}</span></div>
+                )}
+                {isApparel && product.apparel?.fabricComposition && (
+                  <div className="spec-row"><b>Fabric Composition</b><span>{product.apparel.fabricComposition}</span></div>
+                )}
+                {isApparel && product.apparel?.gender && (
+                  <div className="spec-row"><b>Gender</b><span>{humanizeEnum(product.apparel.gender)}</span></div>
+                )}
+                {isApparel && product.apparel?.stitchType && (
+                  <div className="spec-row"><b>Stitch Type</b><span>{humanizeEnum(product.apparel.stitchType)}</span></div>
+                )}
+                {isApparel && product.apparel?.workType && (
+                  <div className="spec-row"><b>Work Type</b><span>{product.apparel.workType}</span></div>
+                )}
+                {isApparel && product.apparel?.setContents && (
+                  <div className="spec-row"><b>Set Contents</b><span>{product.apparel.setContents}</span></div>
+                )}
+                {isApparel && product.apparel?.careInstructions && (
+                  <div className="spec-row"><b>Care Instructions</b><span>{product.apparel.careInstructions}</span></div>
+                )}
+                {isApparel && product.apparel?.sizeChart && (
+                  <SizeChart sizeChart={product.apparel.sizeChart} />
+                )}
               </div>
 
-              {product.nutrition && <NutritionSection nutrition={product.nutrition} />}
+              {product.nutrition && isFood && <NutritionSection nutrition={product.nutrition} />}
             </details>
           )}
         </div>
@@ -353,7 +616,7 @@ export default function ProductDetailClient({
             </div>
             <Link className="text-link" href="/shop">View all</Link>
           </div>
-          <ProductGrid products={related} gridClassName="product-grid" />
+          <ProductGrid products={related.slice(0, 8)} gridClassName="product-grid" />
         </section>
       )}
     </main>

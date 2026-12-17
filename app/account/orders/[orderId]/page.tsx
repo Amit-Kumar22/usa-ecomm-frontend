@@ -4,6 +4,7 @@ import React, { type FormEvent, useCallback, useEffect, useMemo, useRef, useStat
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import {
+  AlertCircle,
   ArrowLeft,
   CalendarDays,
   CheckCircle2,
@@ -406,7 +407,13 @@ export default function OrderDetailsPage() {
             {reportingWindow.canReport ? (
               <Link className="btn orders-report-issue-button" href={issueReportHref}>Report a problem</Link>
             ) : (
-              <button className="btn orders-report-issue-button" type="button" disabled title={reportingWindow.label}>
+              <button
+                className="btn orders-report-issue-button"
+                type="button"
+                disabled
+                title={reportingWindow.label}
+                aria-describedby={reportingWindow.expired ? 'order-report-closed' : undefined}
+              >
                 Report a problem
               </button>
             )}
@@ -418,6 +425,11 @@ export default function OrderDetailsPage() {
           </div>
         </div>
         {error && <div className="auth-error orders-inline-error" role="alert">{error}</div>}
+        {reportingWindow.expired && (
+          <p className="orders-report-closed-note" id="order-report-closed" role="note">
+            <AlertCircle size={13} aria-hidden="true" /> {reportingWindow.label}
+          </p>
+        )}
         {cancelNotice && <div className="orders-success-note" role="status"><CheckCircle2 size={17} /> {cancelNotice}</div>}
         {invoiceError && <div className="auth-error orders-inline-error" role="alert">{invoiceError}</div>}
         {invoiceMessage && <div className="orders-success-note" role="status"><CheckCircle2 size={17} /> {invoiceMessage}</div>}

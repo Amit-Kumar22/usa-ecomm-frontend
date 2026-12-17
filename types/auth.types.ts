@@ -6,7 +6,7 @@ export interface AuthUser {
   fullName?: string;
   name?: string;
   phone?: string;
-  role: UserRole;
+  role?: UserRole;
   permissions?: string[];
   [key: string]: unknown;
 }

@@ -54,13 +54,21 @@ async function proxyApiRequest(request: NextRequest): Promise<Response> {
   const body = request.method === 'GET' || request.method === 'HEAD'
     ? undefined
     : await request.arrayBuffer();
-  const upstreamResponse = await fetch(upstreamUrl, {
-    method: request.method,
-    headers,
-    body,
-    cache: 'no-store',
-    signal: request.signal,
-  });
+  let upstreamResponse: Response;
+  try {
+    upstreamResponse = await fetch(upstreamUrl, {
+      method: request.method,
+      headers,
+      body,
+      cache: 'no-store',
+      signal: request.signal,
+    });
+  } catch {
+    return Response.json(
+      { message: 'The API server is unreachable.' },
+      { status: 502 },
+    );
+  }
 
   const responseHeaders = new Headers(upstreamResponse.headers);
   hopByHopHeaders.forEach((header) => responseHeaders.delete(header));

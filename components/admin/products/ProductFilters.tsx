@@ -34,13 +34,14 @@ export default function ProductFilters({
 
   return (
     <div className="panel-actions" style={{ gap: 8 }}>
-      <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+      <div className="product-filter-search" style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
         <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--muted)' }} />
         <input
           placeholder="Search name, slug or SKU..."
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
-          style={{ paddingLeft: 30, minWidth: 210 }}
+          maxLength={100}
+          style={{ paddingLeft: 30, minWidth: 0, width: '100%' }}
           aria-label="Search products"
         />
       </div>
@@ -76,8 +77,14 @@ export default function ProductFilters({
       >
         <option value="updatedAt,DESC">Recently Updated</option>
         <option value="updatedAt,ASC">Oldest Updated</option>
+        <option value="createdAt,DESC">Newest Created</option>
+        <option value="createdAt,ASC">Oldest Created</option>
         <option value="name,ASC">Name (A–Z)</option>
         <option value="name,DESC">Name (Z–A)</option>
+        <option value="status,ASC">Status (ascending)</option>
+        <option value="status,DESC">Status (descending)</option>
+        <option value="publishedAt,DESC">Newly Published</option>
+        <option value="publishedAt,ASC">Oldest Published</option>
       </select>
 
       {hasFilters && (

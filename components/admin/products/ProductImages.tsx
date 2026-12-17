@@ -1,110 +1,143 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Edit3, ImagePlus, Trash2, Upload } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Edit3, ImagePlus, Loader2, Trash2, Upload } from 'lucide-react';
 import { adminMediaService } from '../../../services/admin/admin-media.service';
 import { adminImageService } from '../../../services/admin/admin-image.service';
+import { toAdminError, type AdminErrorInfo } from '../../../lib/admin-api-errors';
 import type { AdminImageResponse } from '../../../types/product.types';
 import type { AdminVariant } from '../../../types/variant.types';
+import AdminErrorAlert from './AdminErrorAlert';
 
 interface ProductImagesProps {
   productId: string;
   productName: string;
+  productStatus?: string;
   images: AdminImageResponse[];
   variants: AdminVariant[];
   token: string | null;
   readOnly?: boolean;
   onUpdated: () => Promise<void> | void;
+  onNotify?: (message: string) => void;
 }
+
+// The media API accepts these types (PresignedUploadRequest.contentType pattern).
+const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export default function ProductImages({
   productId,
   productName,
+  productStatus,
   images,
   variants,
   token,
   readOnly = false,
   onUpdated,
+  onNotify,
 }: ProductImagesProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string>('');
+  const [previewUrl, setPreviewUrl] = useState('');
   const [altText, setAltText] = useState('');
-  const [sortOrder, setSortOrder] = useState('0');
   const [variantId, setVariantId] = useState('');
-  const [uploading, setUploading] = useState(false);
-  const [error, setError] = useState('');
+  const [uploadStep, setUploadStep] = useState('');
+  const [error, setError] = useState<AdminErrorInfo | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [editing, setEditing] = useState<AdminImageResponse | null>(null);
   const [editAltText, setEditAltText] = useState('');
   const [editSortOrder, setEditSortOrder] = useState('0');
   const [editVariantId, setEditVariantId] = useState('');
+  const [editError, setEditError] = useState<AdminErrorInfo | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<AdminImageResponse | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  const busyRef = useRef(false);
+
+  const sorted = [...images].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
+  const uploading = Boolean(uploadStep);
+
+  useEffect(() => () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+  }, [previewUrl]);
+
+  const resetSelection = () => {
+    setSelectedFile(null);
+    setPreviewUrl('');
+    setAltText('');
+    setVariantId('');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] ?? null;
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setSelectedFile(file);
-    setError('');
-    if (file) {
-      setPreviewUrl(URL.createObjectURL(file));
-      if (!altText) setAltText(productName);
-      setSortOrder(String(images.length));
-    } else {
-      setPreviewUrl('');
+    setError(null);
+    if (!file) {
+      resetSelection();
+      return;
     }
+    if (!ACCEPTED_TYPES.includes(file.type)) {
+      setError({ message: 'Only JPEG, PNG or WebP images can be uploaded.', details: [] });
+      e.target.value = '';
+      return;
+    }
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    if (!altText) setAltText(productName);
   };
 
   const handleUploadAndAttach = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (busyRef.current) return;
     if (!selectedFile) {
-      setError('Please choose an image file first.');
+      setError({ message: 'Choose an image file first.', details: [] });
       return;
     }
     if (!altText.trim()) {
-      setError('Alt text is required.');
+      setError({ message: 'Alt text is required.', details: [] });
       return;
     }
-
-    setUploading(true);
-    setError('');
+    busyRef.current = true;
+    setError(null);
     try {
-      // 1. Upload binary to /api/v1/admin/media to get mediaAssetId
+      // 1. Upload the file to the media API (POST /api/v1/admin/media).
+      setUploadStep('Uploading...');
       const media = await adminMediaService.upload(selectedFile, token);
-      if (!media?.publicId) {
-        throw new Error('Media upload succeeded but no mediaAssetId was returned.');
+      if (!media?.publicId) throw new Error('The media upload did not return an asset ID.');
+
+      // 2. Make sure the asset is READY (POST /api/v1/admin/media/{assetId}/complete).
+      let assetId = media.publicId;
+      if (media.status !== 'READY') {
+        setUploadStep('Processing...');
+        const completed = await adminMediaService.complete(media.publicId, token);
+        if (completed?.status && completed.status !== 'READY') {
+          throw new Error('The uploaded image is still being processed. Try attaching it again in a moment.');
+        }
+        assetId = completed?.publicId || assetId;
       }
 
-      // 2. Verify upload and mark asset READY
-      const completed = await adminMediaService.complete(media.publicId, token);
-      if (completed?.status && completed.status !== 'READY') {
-        throw new Error('Media asset is not READY yet.');
-      }
-
-      // 3. Attach mediaAssetId to product
+      // 3. Attach the READY asset to the product (POST /products/{productId}/images).
+      setUploadStep('Attaching...');
+      const nextOrder = sorted.length ? Math.max(...sorted.map((i) => i.sortOrder ?? 0)) + 1 : 0;
       await adminImageService.attach(
         productId,
         {
-          mediaAssetId: media.publicId,
+          mediaAssetId: assetId,
           altText: altText.trim(),
-          sortOrder: Number(sortOrder) || 0,
-          variantId: variantId || undefined,
+          sortOrder: nextOrder,
+          ...(variantId ? { variantId } : {}),
         },
         token,
       );
 
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-      setSelectedFile(null);
-      setPreviewUrl('');
-      setAltText('');
-      setVariantId('');
-      setSortOrder(String(images.length + 1));
+      resetSelection();
+      onNotify?.('Image uploaded and attached.');
       await onUpdated();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to upload image');
+      setError(toAdminError(err, 'Failed to upload image.', 'Product'));
     } finally {
-      setUploading(false);
+      busyRef.current = false;
+      setUploadStep('');
     }
   };
 
@@ -113,14 +146,19 @@ export default function ProductImages({
     setEditAltText(img.altText ?? '');
     setEditSortOrder(String(img.sortOrder ?? 0));
     setEditVariantId(img.variantId ?? '');
-    setError('');
+    setEditError(null);
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
+    if (!editing || busyRef.current) return;
+    if (!editAltText.trim()) {
+      setEditError({ message: 'Alt text is required.', details: [] });
+      return;
+    }
+    busyRef.current = true;
     setSavingEdit(true);
-    setError('');
+    setEditError(null);
     try {
       await adminImageService.update(
         editing.publicId,
@@ -132,153 +170,170 @@ export default function ProductImages({
         token,
       );
       setEditing(null);
+      onNotify?.('Image details saved.');
       await onUpdated();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to update image');
+      setEditError(toAdminError(err, 'Failed to update image.', 'Image'));
     } finally {
+      busyRef.current = false;
       setSavingEdit(false);
     }
   };
 
+  /** Moves an image one place and renumbers sort orders 0..n-1, saving only the ones that changed. */
+  const move = async (index: number, delta: -1 | 1) => {
+    if (busyRef.current) return;
+    const target = index + delta;
+    if (target < 0 || target >= sorted.length) return;
+    const reordered = [...sorted];
+    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
+    busyRef.current = true;
+    setReordering(true);
+    setError(null);
+    try {
+      for (let i = 0; i < reordered.length; i += 1) {
+        const img = reordered[i];
+        if ((img.sortOrder ?? 0) === i) continue;
+        await adminImageService.update(
+          img.publicId,
+          { altText: img.altText || productName, sortOrder: i, variantId: img.variantId ?? null },
+          token,
+        );
+      }
+      await onUpdated();
+    } catch (err: unknown) {
+      setError(toAdminError(err, 'Failed to reorder images.', 'Image'));
+      await onUpdated();
+    } finally {
+      busyRef.current = false;
+      setReordering(false);
+    }
+  };
+
   const handleDelete = async () => {
-    if (!confirmDelete) return;
+    if (!confirmDelete || busyRef.current) return;
+    busyRef.current = true;
     setDeleting(true);
-    setError('');
+    setError(null);
     try {
       await adminImageService.remove(confirmDelete.publicId, token);
       setConfirmDelete(null);
+      onNotify?.('Image removed.');
       await onUpdated();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to delete image');
+      setError(toAdminError(err, 'Failed to remove image.', 'Image'));
       setConfirmDelete(null);
     } finally {
+      busyRef.current = false;
       setDeleting(false);
     }
   };
 
-  const variantName = (id?: string | null) => {
+  const variantLabel = (id?: string | null) => {
     if (!id) return 'All variants';
-    return variants.find((v) => v.publicId === id)?.name || id;
+    const v = variants.find((x) => x.publicId === id);
+    return v ? v.name || v.size || v.sku : 'Unknown variant';
   };
 
+  const removingLastImageOfActive = productStatus === 'ACTIVE' && images.length === 1;
+
   return (
-    <div>
-      <div style={{ marginBottom: 14 }}>
-        <h4 style={{ margin: 0 }}>Product Images ({images.length})</h4>
-        <small className="muted">At least one image is required to publish.</small>
+    <div className="product-images">
+      <div style={{ marginBottom: 12 }}>
+        <h4 style={{ margin: 0 }}>Product images ({images.length})</h4>
+        <small className="muted">
+          The first image is the primary photo. At least one image is required to publish.
+        </small>
       </div>
 
-      {error && <div className="auth-error" style={{ marginBottom: 12 }}>{error}</div>}
+      <AdminErrorAlert error={error} />
 
       {!readOnly && (
-        <form
-          onSubmit={handleUploadAndAttach}
-          style={{
-            border: '1px dashed var(--line)',
-            borderRadius: 12,
-            padding: 14,
-            background: '#fdfbf6',
-            marginBottom: 16,
-          }}
-        >
-          <div className="modal-grid">
-            <label className="field" style={{ gridColumn: '1 / -1' }}>
-              Select Image (JPEG, PNG, WebP)
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={handleFileChange} />
-            </label>
-
-            {previewUrl && (
-              <div style={{ gridColumn: '1 / -1', display: 'flex', alignItems: 'center', gap: 12 }}>
-                <img
-                  src={previewUrl}
-                  alt="Upload preview"
-                  style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 8, border: '1px solid var(--line)' }}
-                />
-                <div style={{ fontSize: 12, color: 'var(--muted)' }}>
-                  <div><strong>{selectedFile?.name}</strong></div>
-                  <div>{selectedFile ? `${Math.round(selectedFile.size / 1024)} KB` : ''}</div>
-                </div>
-              </div>
+        <form className="product-image-upload" onSubmit={handleUploadAndAttach}>
+          <label className={`product-image-drop${previewUrl ? ' has-preview' : ''}`}>
+            {previewUrl ? (
+              <img src={previewUrl} alt="Selected image preview" />
+            ) : (
+              <span><ImagePlus size={22} /> Choose image</span>
             )}
-
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept={ACCEPTED_TYPES.join(',')}
+              onChange={handleFileChange}
+              disabled={uploading}
+              aria-label="Choose image file (JPEG, PNG or WebP)"
+            />
+          </label>
+          <div className="product-image-upload-fields">
+            {selectedFile && (
+              <small className="muted">
+                {selectedFile.name} · {Math.max(1, Math.round(selectedFile.size / 1024))} KB
+              </small>
+            )}
             <label className="field">
-              Alt Text *
+              Alt text *
               <input
                 value={altText}
                 onChange={(e) => setAltText(e.target.value)}
                 placeholder="e.g. Gaya Thekua, 500 g pack"
+                maxLength={255}
                 required
               />
             </label>
-
             <label className="field">
-              Sort Order
-              <input
-                type="number"
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-              />
-            </label>
-
-            <label className="field" style={{ gridColumn: '1 / -1' }}>
-              Associated Variant (optional)
+              Variant (optional)
               <select value={variantId} onChange={(e) => setVariantId(e.target.value)}>
-                <option value="">All variants (general product image)</option>
+                <option value="">All variants (general image)</option>
                 {variants.map((v) => (
                   <option key={v.publicId} value={v.publicId}>
-                    {v.name} ({v.sku})
+                    {v.name || v.size} ({v.sku})
                   </option>
                 ))}
               </select>
             </label>
-          </div>
-
-          <div style={{ marginTop: 12, display: 'flex', justifyContent: 'flex-end' }}>
-            <button type="submit" className="btn primary small" disabled={uploading || !selectedFile}>
-              <Upload size={14} /> {uploading ? 'Uploading...' : 'Upload & Attach Image'}
-            </button>
+            <div className="product-image-upload-actions">
+              {selectedFile && !uploading && (
+                <button type="button" className="btn ghost small" onClick={resetSelection}>
+                  Clear
+                </button>
+              )}
+              <button type="submit" className="btn primary small" disabled={uploading || !selectedFile}>
+                {uploading ? <><Loader2 size={14} className="spin" /> {uploadStep}</> : <><Upload size={14} /> Upload &amp; attach</>}
+              </button>
+            </div>
           </div>
         </form>
       )}
 
-      {images.length === 0 ? (
+      {sorted.length === 0 ? (
         <div className="empty-state" style={{ padding: 24, border: '1px solid var(--line)', borderRadius: 12 }}>
           <ImagePlus size={28} style={{ margin: '0 auto 8px', color: 'var(--muted)' }} />
-          <div>No product images attached yet.</div>
+          <div>No images attached yet.</div>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: 12 }}>
-          {images.map((img) => (
-            <div
-              key={img.publicId}
-              style={{
-                border: '1px solid var(--line)',
-                borderRadius: 12,
-                overflow: 'hidden',
-                background: '#fff',
-              }}
-            >
-              <img
-                src={img.url}
-                alt={img.altText}
-                style={{ width: '100%', height: 130, objectFit: 'cover' }}
-              />
-              <div style={{ padding: 10 }}>
-                <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 4 }}>{img.altText || 'No alt text'}</div>
-                <div style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 8 }}>
-                  Order: {img.sortOrder} · {variantName(img.variantId)}
-                </div>
+        <div className="product-image-grid">
+          {sorted.map((img, index) => (
+            <div key={img.publicId} className="product-image-card">
+              <div className="product-image-thumb">
+                <img src={img.url} alt={img.altText} loading="lazy" />
+                {index === 0 && <span className="badge green product-image-primary">Primary</span>}
+              </div>
+              <div className="product-image-meta">
+                <div className="product-image-alt" title={img.altText}>{img.altText || 'No alt text'}</div>
+                <div className="muted">#{index + 1} · {variantLabel(img.variantId)}</div>
                 {!readOnly && (
                   <div className="row-actions">
-                    <button type="button" className="icon-btn" onClick={() => openEdit(img)} title="Edit metadata">
+                    <button type="button" className="icon-btn" onClick={() => move(index, -1)} disabled={index === 0 || reordering} title="Move earlier" aria-label="Move image earlier">
+                      <ArrowUp size={13} />
+                    </button>
+                    <button type="button" className="icon-btn" onClick={() => move(index, 1)} disabled={index === sorted.length - 1 || reordering} title="Move later" aria-label="Move image later">
+                      <ArrowDown size={13} />
+                    </button>
+                    <button type="button" className="icon-btn" onClick={() => openEdit(img)} title="Edit image details" aria-label="Edit image details" disabled={reordering}>
                       <Edit3 size={13} />
                     </button>
-                    <button
-                      type="button"
-                      className="icon-btn danger"
-                      onClick={() => setConfirmDelete(img)}
-                      title="Delete image"
-                    >
+                    <button type="button" className="icon-btn danger" onClick={() => setConfirmDelete(img)} title="Remove image" aria-label="Remove image" disabled={reordering}>
                       <Trash2 size={13} />
                     </button>
                   </div>
@@ -291,48 +346,44 @@ export default function ProductImages({
 
       {editing && (
         <div className="modal-backdrop" style={{ zIndex: 110 }} onClick={() => !savingEdit && setEditing(null)}>
-          <form
-            className="modal"
-            style={{ maxWidth: 440 }}
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleSaveEdit}
-          >
-            <h3>Edit Image Metadata</h3>
+          <form className="modal" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()} onSubmit={handleSaveEdit}>
+            <h3>Image details</h3>
+            <AdminErrorAlert error={editError} />
+            <img src={editing.url} alt={editing.altText} className="product-image-edit-preview" />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <label className="field">
-                Alt Text *
-                <input
-                  value={editAltText}
-                  onChange={(e) => setEditAltText(e.target.value)}
-                  required
-                />
+                Alt text *
+                <input value={editAltText} onChange={(e) => setEditAltText(e.target.value)} maxLength={255} required />
               </label>
-              <label className="field">
-                Sort Order
-                <input
-                  type="number"
-                  value={editSortOrder}
-                  onChange={(e) => setEditSortOrder(e.target.value)}
-                />
-              </label>
-              <label className="field">
-                Associated Variant
-                <select value={editVariantId} onChange={(e) => setEditVariantId(e.target.value)}>
-                  <option value="">All variants</option>
-                  {variants.map((v) => (
-                    <option key={v.publicId} value={v.publicId}>
-                      {v.name} ({v.sku})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <div className="modal-grid">
+                <label className="field">
+                  Sort order
+                  <input type="number" step="1" value={editSortOrder} onChange={(e) => setEditSortOrder(e.target.value)} />
+                </label>
+                <label className="field">
+                  Variant
+                  <select value={editVariantId} onChange={(e) => setEditVariantId(e.target.value)}>
+                    <option value="">All variants</option>
+                    {variants.map((v) => (
+                      <option key={v.publicId} value={v.publicId}>
+                        {v.name || v.size} ({v.sku})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+              <dl className="product-id-list">
+                <dt>Image ID</dt><dd>{editing.publicId}</dd>
+                <dt>Media asset ID</dt><dd>{editing.mediaAssetId || '—'}</dd>
+                <dt>URL</dt><dd><a href={editing.url} target="_blank" rel="noreferrer">{editing.url}</a></dd>
+              </dl>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn ghost" onClick={() => setEditing(null)} disabled={savingEdit}>
                 Cancel
               </button>
               <button type="submit" className="btn primary" disabled={savingEdit}>
-                {savingEdit ? 'Saving...' : 'Save Changes'}
+                {savingEdit ? 'Saving...' : 'Save'}
               </button>
             </div>
           </form>
@@ -341,20 +392,17 @@ export default function ProductImages({
 
       {confirmDelete && (
         <div className="modal-backdrop" style={{ zIndex: 120 }} onClick={() => !deleting && setConfirmDelete(null)}>
-          <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
+          <div className="confirm-box" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
             <h3>Remove image?</h3>
-            <p className="muted">Remove “{confirmDelete.altText || 'this image'}” from the product?</p>
+            <p className="muted">
+              Remove “{confirmDelete.altText || 'this image'}” from the product?
+              {removingLastImageOfActive && ' This is the only image — an ACTIVE product must have at least one.'}
+            </p>
             <div className="btn-row">
               <button type="button" className="btn ghost" onClick={() => setConfirmDelete(null)} disabled={deleting}>
                 Cancel
               </button>
-              <button
-                type="button"
-                className="btn"
-                style={{ background: '#b42318', color: '#fff' }}
-                onClick={handleDelete}
-                disabled={deleting}
-              >
+              <button type="button" className="btn" style={{ background: '#b42318', color: '#fff' }} onClick={handleDelete} disabled={deleting}>
                 {deleting ? 'Removing...' : 'Remove'}
               </button>
             </div>

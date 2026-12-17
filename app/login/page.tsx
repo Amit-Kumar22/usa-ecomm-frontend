@@ -1,13 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import LoginForm from '../../components/auth/LoginForm';
-import { isStaffRole } from '../../lib/authHelpers';
 
 export default function LoginPage() {
-  const router = useRouter();
-
   return (
     <main className="auth-page auth-login-page">
       <section className="auth-login-promo">
@@ -33,11 +29,7 @@ export default function LoginPage() {
           <h1>Welcome back</h1>
           <p className="auth-sub">Sign in to continue shopping.</p>
           <div className="auth-login-divider"><span>Sign in with email</span></div>
-          <LoginForm
-            onSuccess={(session) => {
-              if (!isStaffRole(session?.user?.role)) router.push('/');
-            }}
-          />
+          <LoginForm />
         </div>
       </section>
     </main>

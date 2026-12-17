@@ -5,18 +5,29 @@ import Link from 'next/link';
 import { AlertCircle, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
+import { formatDateTime } from '../../../../lib/payments';
+import { errorStatus } from '../../../../lib/warehouse';
 import { createWarehouseGoodsReceipt, getWarehousePurchaseOrderById, getWarehousePurchaseOrders, refreshWarehouseStockForSkus } from '../../../../services/warehouse.service';
+import type { ProductType } from '../../../../types/product.types';
 import type { PurchaseOrder } from '../../../../types/procurement.types';
 import type { WarehouseGoodsReceipt, WarehouseGoodsReceiptLineRequest } from '../../../../types/warehouse.types';
 
-type ReceiptLineForm = WarehouseGoodsReceiptLineRequest & { key: number };
+type ReceiptLineForm = Omit<WarehouseGoodsReceiptLineRequest, 'expiryDate'> & {
+  expiryDate: string;
+  key: number;
+  productType: ProductType | '';
+};
 
 function emptyLine(key: number): ReceiptLineForm {
-  return { key, batchNo: '', expiryDate: '', manufacturingDate: '', purchaseOrderItemId: '', quantity: 1 };
+  return { key, batchNo: '', expiryDate: '', manufacturingDate: '', productType: '', purchaseOrderItemId: '', quantity: 1 };
+}
+
+function supportedProductType(value?: string | null): ProductType | '' {
+  return value === 'FOOD' || value === 'APPAREL' ? value : '';
 }
 
 function GoodsReceiptsInner() {
-  const { accessToken } = useAuth();
+  const { accessToken, logout } = useAuth();
   const [orders, setOrders] = useState<PurchaseOrder[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState('');
@@ -45,11 +56,12 @@ function GoodsReceiptsInner() {
       const result = await getWarehousePurchaseOrders({ page: 0, size: 100 }, accessToken);
       setOrders(result.content);
     } catch (cause: unknown) {
+      if (errorStatus(cause) === 401) logout();
       setOrdersError(cause instanceof Error ? cause.message : 'Failed to load purchase orders.');
     } finally {
       setOrdersLoading(false);
     }
-  }, [accessToken]);
+  }, [accessToken, logout]);
 
   useEffect(() => { void loadOrders(); }, [loadOrders, refreshKey]);
 
@@ -69,12 +81,13 @@ function GoodsReceiptsInner() {
       .then((result) => { if (active) setOrder(result); })
       .catch((cause: unknown) => {
         if (active && !controller.signal.aborted) {
+          if (errorStatus(cause) === 401) logout();
           setDetailError(cause instanceof Error ? cause.message : 'Failed to load purchase order items.');
         }
       })
       .finally(() => { if (active) setDetailLoading(false); });
     return () => { active = false; controller.abort(); };
-  }, [purchaseOrderId, accessToken]);
+  }, [purchaseOrderId, accessToken, logout]);
 
   const availableItems = useMemo(
     () => (order?.items ?? []).filter((item) => Boolean(item.publicId) && (item.qtyRemaining == null || item.qtyRemaining > 0)),
@@ -92,11 +105,14 @@ function GoodsReceiptsInner() {
     && lines.every((line) => (
       line.batchNo.trim()
       && line.purchaseOrderItemId
+      && supportedProductType(line.productType)
       && line.manufacturingDate
-      && line.expiryDate
       && Number.isInteger(line.quantity)
       && line.quantity > 0
-      && new Date(line.expiryDate) > new Date(line.manufacturingDate)
+      && (line.productType !== 'FOOD' || (
+        line.expiryDate
+        && line.expiryDate > line.manufacturingDate
+      ))
     )),
   ) && (() => {
     const quantitiesByItem = new Map<string, number>();
@@ -111,14 +127,19 @@ function GoodsReceiptsInner() {
   })();
 
   const updateLine = (key: number, patch: Partial<ReceiptLineForm>) => {
-    setLines((current) => current.map((line) => line.key === key ? { ...line, ...patch } : line));
+    setLines((current) => current.map((line) => {
+      if (line.key !== key) return line;
+      const updated = { ...line, ...patch };
+      if (patch.productType === 'APPAREL') updated.expiryDate = '';
+      return updated;
+    }));
   };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setError('');
     if (!canSubmit || !accessToken) {
-      setError('Complete every receipt line with a valid quantity and purchase order item.');
+      setError('Complete every receipt line, select its product type, and provide expiry dates for FOOD items.');
       return;
     }
     setSubmitting(true);
@@ -126,9 +147,12 @@ function GoodsReceiptsInner() {
       const payload = {
         purchaseOrderId,
         notes: notes.trim(),
-        lines: lines.map(({ key: _key, ...line }) => ({
-          ...line,
+        lines: lines.map((line): WarehouseGoodsReceiptLineRequest => ({
           batchNo: line.batchNo.trim(),
+          manufacturingDate: line.manufacturingDate,
+          purchaseOrderItemId: line.purchaseOrderItemId,
+          quantity: line.quantity,
+          ...(line.productType === 'FOOD' ? { expiryDate: line.expiryDate } : {}),
         })),
       };
       const result = await createWarehouseGoodsReceipt(payload, accessToken);
@@ -144,6 +168,7 @@ function GoodsReceiptsInner() {
       try {
         await refreshWarehouseStockForSkus(receivedSkus, accessToken);
       } catch (refreshError: unknown) {
+        if (errorStatus(refreshError) === 401) logout();
         stockRefreshError = refreshError instanceof Error ? refreshError.message : 'stock refresh failed';
       }
       window.dispatchEvent(new Event('warehouse:inventory-changed'));
@@ -151,12 +176,14 @@ function GoodsReceiptsInner() {
         const updated = await getWarehousePurchaseOrderById(purchaseOrderId, accessToken);
         setOrder(updated);
       } catch (refreshError: unknown) {
+        if (errorStatus(refreshError) === 401) logout();
         setError(`Goods receipt was created, but the purchase order could not be refreshed: ${refreshError instanceof Error ? refreshError.message : 'refresh failed'}`);
       }
       if (stockRefreshError) {
         setError((current) => `${current ? `${current} ` : ''}Goods receipt was created, but stock could not be refreshed: ${stockRefreshError}`);
       }
     } catch (cause: unknown) {
+      if (errorStatus(cause) === 401) logout();
       setError(cause instanceof Error ? cause.message : 'Failed to create goods receipt.');
     } finally {
       setSubmitting(false);
@@ -183,7 +210,7 @@ function GoodsReceiptsInner() {
         <div className="auth-success" role="status" style={{ marginBottom: 14 }}>
           Goods receipt created{receipt.grnNumber ? `: ${receipt.grnNumber}` : ''}.
           {receipt.publicId ? ` Receipt ID: ${receipt.publicId}.` : ''}
-          {receipt.receivedAt ? ` Received: ${new Date(receipt.receivedAt).toLocaleString()}.` : ''}
+          {receipt.receivedAt ? ` Received: ${formatDateTime(receipt.receivedAt)}.` : ''}
         </div>
       )}
 
@@ -232,7 +259,14 @@ function GoodsReceiptsInner() {
               <legend>Receipt line {index + 1}</legend>
               <div className="warehouse-receipt-fields">
                 <label className="field">Purchase order item *
-                  <select required value={line.purchaseOrderItemId} onChange={(event) => updateLine(line.key, { purchaseOrderItemId: event.target.value })} disabled={submitting}>
+                  <select required value={line.purchaseOrderItemId} onChange={(event) => {
+                    const selected = availableItems.find((item) => item.publicId === event.target.value);
+                    updateLine(line.key, {
+                      purchaseOrderItemId: event.target.value,
+                      productType: supportedProductType(selected?.productType),
+                      expiryDate: '',
+                    });
+                  }} disabled={submitting}>
                     <option value="">Select item</option>
                     {availableItems.map((item) => (
                       <option key={item.publicId} value={item.publicId}>
@@ -250,9 +284,27 @@ function GoodsReceiptsInner() {
                 <label className="field">Manufacturing date *
                   <input type="date" required value={line.manufacturingDate} onChange={(event) => updateLine(line.key, { manufacturingDate: event.target.value })} disabled={submitting} />
                 </label>
-                <label className="field">Expiry date *
-                  <input type="date" required min={line.manufacturingDate || undefined} value={line.expiryDate} onChange={(event) => updateLine(line.key, { expiryDate: event.target.value })} disabled={submitting} />
+                <label className="field">Product type *
+                  <select
+                    required
+                    value={supportedProductType(selectedItem?.productType) || line.productType}
+                    onChange={(event) => updateLine(line.key, { productType: supportedProductType(event.target.value) })}
+                    disabled={submitting || Boolean(supportedProductType(selectedItem?.productType))}
+                  >
+                    <option value="">Select product type</option>
+                    <option value="FOOD">FOOD</option>
+                    <option value="APPAREL">APPAREL</option>
+                  </select>
                 </label>
+                {((supportedProductType(selectedItem?.productType) || line.productType) === 'FOOD') ? (
+                  <label className="field">Expiry date *
+                    <input type="date" required min={line.manufacturingDate || undefined} value={line.expiryDate} onChange={(event) => updateLine(line.key, { expiryDate: event.target.value })} disabled={submitting} />
+                  </label>
+                ) : (supportedProductType(selectedItem?.productType) || line.productType) === 'APPAREL' ? (
+                  <div className="field" role="note">Expiry date is not required for apparel and will be omitted from the request.</div>
+                ) : (
+                  <div className="field" role="note">Select the product type to determine whether an expiry date is required.</div>
+                )}
               </div>
               {overRemaining && <p className="auth-error" style={{ margin: '8px 0 0' }}>Quantity exceeds the remaining ordered quantity ({selectedItem?.qtyRemaining}).</p>}
               <button type="button" className="btn ghost small" onClick={() => setLines((current) => current.filter((entry) => entry.key !== line.key))} disabled={submitting || lines.length === 1}>
