@@ -35,3 +35,27 @@ export interface PublicStoreInfo {
   supportEmail?: string | null;
   supportWhatsapp?: string | null;
 }
+
+export interface StoreSettingsMoney {
+  amount: string;
+  amountMinor: number;
+  currency: string;
+}
+
+export interface StoreSettings {
+  freeShippingThreshold: StoreSettingsMoney;
+  minOrderValue: StoreSettingsMoney;
+  reservationTtlMinutes: number;
+  saved: boolean;
+  supportEmail: string;
+  supportWhatsapp: string;
+  updatedAt: string;
+}
+
+export interface StoreSettingsUpdateRequest {
+  freeShippingThreshold: number;
+  minOrderValue: number;
+  reservationTtlMinutes: number;
+  supportEmail: string;
+  supportWhatsapp: string;
+}

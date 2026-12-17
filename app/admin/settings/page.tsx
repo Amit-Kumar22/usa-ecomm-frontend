@@ -4,9 +4,11 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
-import { getPublicStoreInfo } from '../../../services/public/public-store.service';
+import { adminSettingsService } from '../../../services/admin/admin-settings.service';
 import { adminPageService } from '../../../services/admin/admin-page.service';
+import { toAdminError } from '../../../lib/admin-api-errors';
 import type { AdminPageSummary } from '../../../types/page.types';
+import type { StoreSettings } from '../../../types/store.types';
 
 type TabId = 'store' | 'company' | 'exchange' | 'pages';
 
@@ -18,106 +20,258 @@ const TABS: { id: TabId; label: string }[] = [
 ];
 
 function StoreTab() {
+  const { accessToken } = useAuth();
   const [minOrderValue, setMinOrderValue] = useState('');
   const [freeShippingThreshold, setFreeShippingThreshold] = useState('');
+  const [reservationTtlMinutes, setReservationTtlMinutes] = useState('');
   const [supportWhatsapp, setSupportWhatsapp] = useState('');
   const [supportEmail, setSupportEmail] = useState('');
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [notice, setNotice] = useState('');
-  const [noticeType, setNoticeType] = useState<'error' | 'info'>('info');
+  const [noticeType, setNoticeType] = useState<'error' | 'info' | 'success'>('info');
+  const [settings, setSettings] = useState<StoreSettings | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    getPublicStoreInfo(true)
-      .then((info) => {
+    setLoadError('');
+    adminSettingsService.getStoreSettings(accessToken)
+      .then((data) => {
         if (cancelled) return;
-        setMinOrderValue(info.minOrderValue?.amount ?? '');
-        setFreeShippingThreshold(info.freeShippingThreshold?.amount ?? '');
-        setSupportWhatsapp(info.supportWhatsapp ?? '');
-        setSupportEmail(info.supportEmail ?? '');
+        setSettings(data);
+        setMinOrderValue(formatMoneyForInput(data.minOrderValue));
+        setFreeShippingThreshold(formatMoneyForInput(data.freeShippingThreshold));
+        setReservationTtlMinutes(String(data.reservationTtlMinutes ?? ''));
+        setSupportWhatsapp(data.supportWhatsapp ?? '');
+        setSupportEmail(data.supportEmail ?? '');
       })
-      .catch(() => { if (!cancelled) setLoadError('Could not load current store settings.'); })
+      .catch((err) => {
+        if (!cancelled) {
+          const adminErr = toAdminError(err, 'Could not load current store settings.');
+          setLoadError(adminErr.message);
+          if (adminErr.status === 401 || adminErr.status === 403) {
+            setNoticeType('error');
+            setNotice(adminErr.message);
+          }
+        }
+      })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, []);
+  }, [accessToken]);
 
-  const handleSave = (e: React.FormEvent) => {
+  function formatMoneyForInput(money: StoreSettings['freeShippingThreshold'] | null | undefined): string {
+    if (!money) return '';
+    const value = money.amountMinor / 100;
+    return String(value);
+  }
+
+  function parseAmount(value: string): number {
+    const trimmed = value.trim();
+    if (!trimmed) return 0;
+    return parseFloat(trimmed);
+  }
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setNotice('');
+    setFieldErrors({});
+
     const min = minOrderValue.trim();
     const free = freeShippingThreshold.trim();
-    if ((min && Number.isNaN(Number(min))) || (free && Number.isNaN(Number(free)))) {
+    const ttl = reservationTtlMinutes.trim();
+    const email = supportEmail.trim();
+    const whatsapp = supportWhatsapp.trim();
+
+    const nextErrors: Record<string, string> = {};
+    let hasError = false;
+
+    if (!min || isNaN(parseFloat(min)) || parseFloat(min) < 0) {
+      nextErrors.minOrderValue = 'Enter a valid non-negative amount.';
+      hasError = true;
+    }
+    if (!free || isNaN(parseFloat(free)) || parseFloat(free) < 0) {
+      nextErrors.freeShippingThreshold = 'Enter a valid non-negative amount.';
+      hasError = true;
+    }
+    const ttlNum = parseFloat(ttl);
+    if (!ttl || !Number.isInteger(ttlNum) || ttlNum < 0) {
+      nextErrors.reservationTtlMinutes = 'Enter a valid non-negative whole number (minutes).';
+      hasError = true;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      nextErrors.supportEmail = 'Enter a valid support email address.';
+      hasError = true;
+    }
+    if (!whatsapp || !/^\+[1-9]\d{1,14}$/.test(whatsapp)) {
+      nextErrors.supportWhatsapp = 'Enter a valid phone number with country code (e.g., +1234567890).';
+      hasError = true;
+    }
+
+    if (hasError) {
+      setFieldErrors(nextErrors);
       setNoticeType('error');
-      setNotice('Minimum Order Value and Free Shipping Threshold must be valid numbers.');
+      setNotice('Please correct the highlighted fields and try again.');
       return;
     }
-    if (supportEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail.trim())) {
+
+    setSaving(true);
+    try {
+      await adminSettingsService.updateStoreSettings({
+        freeShippingThreshold: parseAmount(free),
+        minOrderValue: parseAmount(min),
+        reservationTtlMinutes: ttlNum,
+        supportEmail: email,
+        supportWhatsapp: whatsapp,
+      }, accessToken);
+
+      setNoticeType('success');
+      setNotice('Store settings saved successfully.');
+
+      const updated = await adminSettingsService.getStoreSettings(accessToken);
+      setSettings(updated);
+      setMinOrderValue(formatMoneyForInput(updated.minOrderValue));
+      setFreeShippingThreshold(formatMoneyForInput(updated.freeShippingThreshold));
+      setReservationTtlMinutes(String(updated.reservationTtlMinutes ?? ''));
+      setSupportWhatsapp(updated.supportWhatsapp ?? '');
+      setSupportEmail(updated.supportEmail ?? '');
+    } catch (err) {
+      const adminErr = toAdminError(err, 'Failed to save store settings. Please try again.');
       setNoticeType('error');
-      setNotice('Please enter a valid Support Email.');
-      return;
+      setNotice(adminErr.message);
+      if (adminErr.details && adminErr.details.length > 0) {
+        const parsed: Record<string, string> = {};
+        for (const detail of adminErr.details) {
+          const match = detail.match(/^([^:]+):\s*(.+)$/);
+          if (match) {
+            const key = match[1].trim().toLowerCase().replace(/\s+/g, '');
+            parsed[key] = match[2];
+          }
+        }
+        setFieldErrors(parsed);
+      }
+    } finally {
+      setSaving(false);
     }
-    // No admin store-settings update endpoint exists in the frontend service
-    // layer yet, so the save is intentionally not faked.
-    setNoticeType('info');
-    setNotice('Store settings update API is not available in the frontend services yet. Values shown are loaded from the live store info.');
   };
+
+  const isDefault = settings ? !settings.saved : false;
 
   return (
     <section className="settings-panel" aria-label="Store settings">
       {loadError && <div className="settings-note settings-note-error">{loadError}</div>}
       {notice && (
-        <div className={`settings-note ${noticeType === 'error' ? 'settings-note-error' : 'settings-note-info'}`}>{notice}</div>
+        <div className={`settings-note ${noticeType === 'error' ? 'settings-note-error' : noticeType === 'success' ? 'settings-note-info' : 'settings-note-info'}`}>{notice}</div>
+      )}
+      {isDefault && (
+        <div className="settings-note settings-note-info">
+          These are server default values currently in force. They have not been saved by an admin yet.
+        </div>
       )}
       <form onSubmit={handleSave} noValidate>
         <div className="settings-form-grid">
-          <label className="settings-field">
-            <span>Minimum Order Value</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={minOrderValue}
-              onChange={(e) => setMinOrderValue(e.target.value)}
-              placeholder="0.00"
-              disabled={loading}
-            />
-          </label>
-          <label className="settings-field">
-            <span>Free Shipping Threshold</span>
-            <input
-              type="text"
-              inputMode="decimal"
-              value={freeShippingThreshold}
-              onChange={(e) => setFreeShippingThreshold(e.target.value)}
-              placeholder="0.00"
-              disabled={loading}
-            />
-          </label>
-          <label className="settings-field">
-            <span>WhatsApp Support Number</span>
-            <input
-              type="tel"
-              value={supportWhatsapp}
-              onChange={(e) => setSupportWhatsapp(e.target.value)}
-              placeholder="+1 ..."
-              disabled={loading}
-            />
-          </label>
-          <label className="settings-field">
-            <span>Support Email</span>
-            <input
-              type="email"
-              value={supportEmail}
-              onChange={(e) => setSupportEmail(e.target.value)}
-              placeholder="support@example.com"
-              disabled={loading}
-            />
-          </label>
+          <div className="settings-section">
+            <h3 className="settings-section-title">Order Settings</h3>
+            <p className="settings-section-desc">Controls minimum purchase amount for new checkouts.</p>
+            <label className="settings-field">
+              <span>Minimum Order Value</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={minOrderValue}
+                onChange={(e) => setMinOrderValue(e.target.value)}
+                placeholder="0.00"
+                disabled={loading || saving}
+                aria-invalid={!!fieldErrors.minOrderValue}
+              />
+              <span className="settings-field-currency">USD</span>
+              {fieldErrors.minOrderValue && <span className="settings-field-error">{fieldErrors.minOrderValue}</span>}
+              <span className="settings-field-help">Minimum cart total required to place an order.</span>
+            </label>
+          </div>
+          <div className="settings-section">
+            <h3 className="settings-section-title">Shipping Settings</h3>
+            <p className="settings-section-desc">Controls free shipping eligibility for new checkouts.</p>
+            <label className="settings-field">
+              <span>Free Shipping Threshold</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={freeShippingThreshold}
+                onChange={(e) => setFreeShippingThreshold(e.target.value)}
+                placeholder="0.00"
+                disabled={loading || saving}
+                aria-invalid={!!fieldErrors.freeShippingThreshold}
+              />
+              <span className="settings-field-currency">USD</span>
+              {fieldErrors.freeShippingThreshold && <span className="settings-field-error">{fieldErrors.freeShippingThreshold}</span>}
+              <span className="settings-field-help">Orders at or above this amount ship free.</span>
+            </label>
+          </div>
+          <div className="settings-section">
+            <h3 className="settings-section-title">Inventory Reservation Settings</h3>
+            <p className="settings-section-desc">Controls how long stock is held during checkout.</p>
+            <label className="settings-field">
+              <span>Reservation TTL (minutes)</span>
+              <input
+                type="text"
+                inputMode="numeric"
+                value={reservationTtlMinutes}
+                onChange={(e) => setReservationTtlMinutes(e.target.value)}
+                placeholder="15"
+                disabled={loading || saving}
+                aria-invalid={!!fieldErrors.reservationTtlMinutes}
+              />
+              <span className="settings-field-currency">minutes</span>
+              {fieldErrors.reservationTtlMinutes && <span className="settings-field-error">{fieldErrors.reservationTtlMinutes}</span>}
+              <span className="settings-field-help">Stock remains reserved during checkout for this many minutes.</span>
+            </label>
+          </div>
+          <div className="settings-section">
+            <h3 className="settings-section-title">Customer Support Settings</h3>
+            <p className="settings-section-desc">Contact details shown to customers for help.</p>
+            <label className="settings-field">
+              <span>Support Email</span>
+              <input
+                type="email"
+                value={supportEmail}
+                onChange={(e) => setSupportEmail(e.target.value)}
+                placeholder="support@example.com"
+                disabled={loading || saving}
+                aria-invalid={!!fieldErrors.supportEmail}
+              />
+              {fieldErrors.supportEmail && <span className="settings-field-error">{fieldErrors.supportEmail}</span>}
+              <span className="settings-field-help">Customer support email address displayed on the store.</span>
+            </label>
+            <label className="settings-field">
+              <span>Support WhatsApp</span>
+              <input
+                type="tel"
+                value={supportWhatsapp}
+                onChange={(e) => setSupportWhatsapp(e.target.value)}
+                placeholder="+1234567890"
+                disabled={loading || saving}
+                aria-invalid={!!fieldErrors.supportWhatsapp}
+              />
+              {fieldErrors.supportWhatsapp && <span className="settings-field-error">{fieldErrors.supportWhatsapp}</span>}
+              <span className="settings-field-help">WhatsApp contact with country code (e.g., +1234567890).</span>
+            </label>
+          </div>
         </div>
+        {settings && (
+          <div className="settings-updated">
+            <span className="settings-updated-label">Last Updated:</span>
+            <span className="settings-updated-value">
+              {new Date(settings.updatedAt).toLocaleString()}
+            </span>
+            {isDefault && <span className="settings-updated-default">(server defaults)</span>}
+          </div>
+        )}
         <div className="settings-panel-actions">
-          <button type="submit" className="settings-save-btn" disabled={loading}>
-            Save Store Settings
+          <button type="submit" className="settings-save-btn" disabled={loading || saving}>
+            {saving ? 'Saving...' : 'Save Settings'}
           </button>
         </div>
       </form>

@@ -1,0 +1,162 @@
+import type { LucideIcon } from 'lucide-react';
+import {
+  BarChart3,
+  Boxes,
+  ClipboardList,
+  CreditCard,
+  FileText,
+  Image as ImageIcon,
+  Images,
+  LayoutDashboard,
+  LifeBuoy,
+  Map,
+  Package,
+  PackageCheck,
+  PackageSearch,
+  Receipt,
+  Settings,
+  ShieldCheck,
+  ShoppingCart,
+  SlidersHorizontal,
+  Star,
+  Store,
+  Tags,
+  TicketPercent,
+  Truck,
+  UserRound,
+  Users,
+  Warehouse,
+} from 'lucide-react';
+
+export type AdminNavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
+export type AdminNavSection = {
+  label: string;
+  icon?: LucideIcon;
+  items: AdminNavItem[];
+  /** Collapsible sections render as a dropdown with an open/closed state. */
+  collapsible?: boolean;
+};
+
+/* Top-level links shown above the grouped sections for full admins. */
+export const overviewItems: AdminNavItem[] = [
+  { href: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { href: '/admin/reports', label: 'Reports', icon: BarChart3 },
+];
+
+export const adminSections: AdminNavSection[] = [
+  {
+    label: 'Sales',
+    icon: ShoppingCart,
+    collapsible: true,
+    items: [
+      { href: '/admin/orders', label: 'Orders', icon: ShoppingCart },
+      { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+      { href: '/admin/issues', label: 'Problem reports', icon: LifeBuoy, exact: true },
+      { href: '/admin/reviews', label: 'Reviews', icon: Star },
+    ],
+  },
+  {
+    label: 'Catalog & stock',
+    icon: Package,
+    collapsible: true,
+    items: [
+      { href: '/admin/products', label: 'Products', icon: Package },
+      { href: '/admin/inventory', label: 'Inventory', icon: Boxes },
+      { href: '/admin/procurement', label: 'Suppliers & POs', icon: Truck, exact: true },
+    ],
+  },
+  {
+    label: 'Shipping & pricing',
+    icon: Truck,
+    collapsible: true,
+    items: [
+      { href: '/admin/shipping/zones', label: 'Shipping zones', icon: Map },
+      { href: '/admin/shipping/rates', label: 'Shipping rates', icon: Tags },
+      { href: '/admin/duties', label: 'Duties & tax', icon: Receipt },
+      { href: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
+    ],
+  },
+  {
+    label: 'People',
+    icon: Users,
+    collapsible: true,
+    items: [
+      { href: '/admin/customers', label: 'Customers', icon: UserRound },
+      { href: '/admin/users', label: 'Users & audit', icon: ShieldCheck },
+    ],
+  },
+  {
+    label: 'Storefront content',
+    icon: Store,
+    collapsible: true,
+    items: [
+      { href: '/admin/banners', label: 'Banners', icon: ImageIcon },
+      { href: '/admin/media', label: 'Media library', icon: Images },
+      { href: '/admin/pages', label: 'Content pages', icon: FileText },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { href: '/admin/warehouse', label: 'Warehouse app', icon: Warehouse },
+      { href: '/admin/settings', label: 'Settings', icon: Settings },
+    ],
+  },
+];
+
+export const issueItems: AdminNavItem[] = [
+  { href: '/admin/issues', label: 'Problem reports', icon: LifeBuoy, exact: true },
+];
+
+export const warehouseItems: AdminNavItem[] = [
+  { href: '/admin/warehouse', label: 'Warehouse app', icon: Warehouse, exact: true },
+  { href: '/admin/warehouse/orders', label: 'Fulfillment queue', icon: ClipboardList },
+  { href: '/admin/warehouse/shipments', label: 'Shipments', icon: Truck },
+  { href: '/admin/warehouse/purchase-orders', label: 'Purchase orders', icon: FileText },
+  { href: '/admin/warehouse/goods-receipts', label: 'Goods receipts', icon: PackageCheck },
+  { href: '/admin/warehouse/stock', label: 'Stock lookup', icon: PackageSearch },
+  { href: '/admin/inventory/batches', label: 'Batch management', icon: Boxes },
+  { href: '/admin/inventory/adjustments', label: 'Stock adjustments', icon: SlidersHorizontal },
+];
+
+export function isNavItemActive(item: Pick<AdminNavItem, 'href' | 'exact'>, pathname: string): boolean {
+  return item.exact
+    ? pathname === item.href
+    : pathname === item.href || pathname.startsWith(`${item.href}/`);
+}
+
+/* ---------- Header breadcrumb ---------- */
+
+const ALL_ITEMS: AdminNavItem[] = [
+  ...overviewItems,
+  ...adminSections.flatMap((section) => section.items),
+  ...warehouseItems,
+];
+
+/* Routes whose child segment is a record id/slug rather than a named page. */
+const DETAIL_PARENTS = ['/admin/orders', '/admin/warehouse/orders', '/admin/pages'];
+
+const humanize = (segment: string) => {
+  const text = decodeURIComponent(segment).replace(/[-_]+/g, ' ').trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : '';
+};
+
+/** Returns breadcrumb labels for an admin path, e.g. ["Inventory", "Near expiry"]. */
+export function getAdminBreadcrumb(pathname: string | null): string[] {
+  if (!pathname) return [];
+  const clean = pathname.replace(/\/+$/, '') || '/';
+  // Longest href that matches the path wins (prefix match, ignoring `exact`).
+  const match = ALL_ITEMS
+    .filter((item) => clean === item.href || clean.startsWith(`${item.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+
+  if (!match) {
+    const segments = clean.split('/').filter(Boolean).slice(1);
+    return segments.length ? segments.map(humanize) : ['Dashboard'];
+  }
+
+  const rest = clean.slice(match.href.length).split('/').filter(Boolean);
+  if (!rest.length) return [match.label];
+  if (DETAIL_PARENTS.includes(match.href)) return [match.label, 'Details'];
+  return [match.label, ...rest.map(humanize)];
+}

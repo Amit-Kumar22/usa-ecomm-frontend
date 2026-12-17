@@ -1,58 +1,94 @@
+/* Admin sidebar — burgundy & gold theme.
+   Selectors are doubled (.a.a) where they must beat the global .admin-sidebar rules. */
+
 .sidebar.sidebar {
   gap: 0;
-  padding: 10px 9px;
+  padding: 12px 10px 10px;
   background: #5a1a22;
   border-right: 1px solid rgba(255, 255, 255, .08);
   box-shadow: none;
 }
 
 .sidebarHead {
-  min-height: 48px;
-  margin-bottom: 5px;
+  position: relative;
+  min-height: 44px;
+  margin-bottom: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(212, 168, 83, .28);
 }
 
 .brand.brand {
-  gap: 7px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
   min-width: 0;
-  padding: 0 7px 8px;
+  padding: 2px 6px;
+  border-radius: 6px;
   color: #fff;
+  text-decoration: none;
+}
+
+.brand.brand:focus-visible {
+  outline: 2px solid #d4a853;
+  outline-offset: 2px;
 }
 
 .sidebar .brandMark.brandMark {
-  width: 22px;
-  height: 22px;
-  flex: 0 0 22px;
-  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 7px;
   background: #d4a853;
-  color: #fff;
-  font-size: 10px;
+  color: #5a1a22;
+  font-size: 11px;
+  font-weight: 800;
   box-shadow: none;
 }
 
 .brandText {
   display: grid;
   min-width: 0;
-  gap: 1px;
+  gap: 2px;
 }
 
 .brandText b {
   overflow: hidden;
   color: #fff;
-  font-size: 12px;
+  font-size: 13.5px;
   line-height: 1.15;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .brandText small {
-  color: #c9c4b8;
-  font-size: 9px;
+  color: #e1c98f;
+  font-size: 10.5px;
   line-height: 1.2;
 }
 
+/* Positioning and visibility come from the global .admin-sidebar-close rules. */
+.closeButton {
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
 .nav.nav {
-  gap: 7px;
-  padding: 0 1px 5px;
+  gap: 4px;
+  padding: 0 0 8px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(212, 168, 83, .35) transparent;
+}
+
+.nav.nav::-webkit-scrollbar {
+  display: block;
+  width: 4px;
+}
+
+.nav.nav::-webkit-scrollbar-thumb {
+  border-radius: 4px;
+  background: rgba(212, 168, 83, .35);
 }
 
 .section {
@@ -60,54 +96,95 @@
   gap: 2px;
 }
 
+.section + .section {
+  padding-top: 4px;
+}
+
+/* Static (non-collapsible) group heading */
 .sectionTitle {
-  margin: 4px 7px 2px;
+  margin: 6px 8px 2px;
   color: #dfb86c;
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 700;
-  letter-spacing: .06em;
+  letter-spacing: .08em;
   line-height: 1.4;
   text-transform: uppercase;
 }
 
+/* Collapsible group trigger */
 .sectionTitleButton {
+  position: relative;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  gap: 9px;
   width: 100%;
-  min-height: 28px;
-  margin: 3px 0 1px;
-  padding: 4px 7px;
+  min-height: 34px;
+  padding: 7px 8px;
   border: 0;
-  border-left: 2px solid transparent;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
-  color: #dfb86c;
+  color: #f1dcae;
   cursor: pointer;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .04em;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
   line-height: 1.3;
   text-align: left;
-  text-transform: none;
-  transition: background .16s ease, border-color .16s ease, color .16s ease;
+  transition: background .16s ease, color .16s ease;
 }
 
 .sectionTitleButton:hover {
-  background: rgba(255, 255, 255, .06);
+  background: rgba(255, 255, 255, .07);
   color: #fff;
 }
 
 .sectionTitleButton:focus-visible {
   outline: 2px solid #d4a853;
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 
 .sectionTitleOpen {
-  border-left-color: #d4a853;
-  background: rgba(255, 255, 255, .11);
+  background: rgba(255, 255, 255, .09);
   color: #fff;
+}
+
+.sectionTitleCurrent {
+  color: #fff;
+}
+
+.sectionIcon {
+  flex: 0 0 auto;
+  color: #d4a853;
+}
+
+.sectionLabel {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.activeDot {
+  flex: 0 0 auto;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f0cb78;
+  box-shadow: 0 0 0 3px rgba(240, 203, 120, .22);
+}
+
+.sectionCount {
+  flex: 0 0 auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .1);
+  color: #e1c98f;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
 }
 
 .sectionChevron {
@@ -123,8 +200,8 @@
 .sectionItems {
   display: grid;
   grid-template-rows: 0fr;
-  margin-left: 7px;
-  padding-left: 7px;
+  margin-left: 15px;
+  padding-left: 8px;
   border-left: 1px solid transparent;
   opacity: 0;
   visibility: hidden;
@@ -138,8 +215,9 @@
 
 .sectionItemsOpen {
   grid-template-rows: 1fr;
-  margin-bottom: 2px;
-  border-left-color: rgba(212, 168, 83, .55);
+  margin-top: 2px;
+  margin-bottom: 4px;
+  border-left-color: rgba(212, 168, 83, .45);
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -153,46 +231,43 @@
 .sectionItemsInner {
   display: grid;
   min-height: 0;
-  gap: 3px;
+  gap: 2px;
   overflow: hidden;
 }
 
-.sidebar .nav .sectionItemsInner a.link {
-  min-height: 24px;
-  padding: 4px 7px;
-  border-radius: 3px;
-  font-size: 11.5px;
-}
-
-.sidebar .nav .sectionItemsInner a.link.active {
-  outline: 0;
-  box-shadow: inset 2px 0 #d4a853;
-  background: rgba(122, 36, 48, .9);
-  color: #fff8ec;
-}
-
-.salesTitle {
-  min-height: 21px;
-  margin: 3px 0 1px;
-  padding: 4px 7px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  color: #dfb86c;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .04em;
-}
-
+/* Links */
 .sidebar .nav a.link {
-  min-height: 25px;
-  padding: 5px 7px;
-  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 32px;
+  padding: 6px 8px;
+  border-radius: 6px;
   color: #f7eee2;
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.3;
+  box-shadow: none;
   transition: background .15s ease, color .15s ease;
+}
+
+.sidebar .nav .sectionItemsInner a.link {
+  min-height: 30px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.linkIcon {
+  flex: 0 0 auto;
+  color: #e1c98f;
+  opacity: .9;
+}
+
+.linkLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar .nav a.link:hover {
@@ -201,17 +276,31 @@
   color: #fff;
 }
 
-.sidebar .nav a.link.active {
-  background: #7a2430;
-  outline: 1px solid #d4a853;
-  color: #fff;
-  font-weight: 700;
-  box-shadow: none;
+.sidebar .nav a.link:focus-visible {
+  outline: 2px solid #d4a853;
+  outline-offset: -2px;
 }
 
+.sidebar .nav a.link.active,
+.sidebar .nav .sectionItemsInner a.link.active {
+  outline: 0;
+  background: #7a2430;
+  box-shadow: inset 3px 0 0 #d4a853;
+  color: #fff;
+  font-weight: 700;
+}
+
+.sidebar .nav a.link.active .linkIcon {
+  color: #f0cb78;
+  opacity: 1;
+}
+
+/* Footer of the sidebar */
 .sidebarFoot.sidebarFoot {
-  padding: 8px 7px 0;
-  border-top: 1px solid rgba(212, 168, 83, .4);
+  display: grid;
+  gap: 6px;
+  padding: 9px 6px 0;
+  border-top: 1px solid rgba(212, 168, 83, .35);
 }
 
 .identity {
@@ -219,32 +308,42 @@
   gap: 2px;
   min-width: 0;
   color: #e1c98f;
-  font-size: 10px;
+  font-size: 10.5px;
   line-height: 1.25;
 }
 
 .identity strong {
-  overflow-wrap: anywhere;
+  overflow: hidden;
   color: #fff8ec;
-  font-size: 10px;
+  font-size: 11.5px;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .identity small {
   color: #e1c98f;
-  font-size: 9px;
+  font-size: 10.5px;
 }
 
 .storeLink.storeLink {
-  min-height: auto;
-  margin-top: 5px;
-  padding: 4px 0;
-  color: #e1c98f;
-  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  min-height: 28px;
+  margin: 0;
+  padding: 4px 8px;
+  border: 1px solid rgba(212, 168, 83, .4);
+  border-radius: 6px;
+  color: #f1dcae;
+  font-size: 11.5px;
+  font-weight: 600;
 }
 
 .storeLink.storeLink:hover {
-  background: transparent;
+  border-color: #d4a853;
+  background: rgba(255, 255, 255, .06);
   color: #fff;
 }
 
@@ -254,6 +353,22 @@
   }
 
   .brand.brand {
-    padding-right: 42px;
+    padding-right: 44px;
+  }
+
+  /* Larger touch targets in the mobile drawer */
+  .sidebar .nav a.link,
+  .sidebar .nav .sectionItemsInner a.link,
+  .sectionTitleButton {
+    min-height: 38px;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sectionItems,
+  .sectionItemsOpen,
+  .sectionChevron {
+    transition: none;
   }
 }

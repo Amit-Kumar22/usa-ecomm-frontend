@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Loader2, Plus, Upload } from 'lucide-react';
-import Link from 'next/link';
+import CatalogSwitcher from '../../../components/admin/products/CatalogSwitcher';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminProductService } from '../../../services/admin/admin-product.service';
@@ -272,14 +272,24 @@ function ProductsInner() {
     <>
       <div className="catalog-page-head">
         <h1 className="page-title">Products</h1>
-        <div className="panel-actions csv-page-actions">
+      </div>
+
+      <div className="catalog-toolbar">
+        <div className="catalog-toolbar-actions">
           <button
             type="button"
             className="btn ghost"
             onClick={() => setImportOpen(true)}
             disabled={exporting}
           >
-            <Upload size={16} /> Import CSV
+            <Upload size={15} /> Import CSV
+          </button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={() => openModal('create', null, 'basic')}
+          >
+            <Plus size={15} /> Add New Product
           </button>
           <button
             type="button"
@@ -287,27 +297,12 @@ function ProductsInner() {
             onClick={handleExportCsv}
             disabled={exporting}
           >
-            {exporting ? <Loader2 size={16} className="spin" /> : <Download size={16} />}
+            {exporting ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
             {exporting ? 'Exporting...' : 'Export'}
           </button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={() => openModal('create', null, 'basic')}
-          >
-            <Plus size={16} /> New product
-          </button>
         </div>
+        <CatalogSwitcher counts={catalogCounts} />
       </div>
-
-      <nav className="catalog-tabs" aria-label="Catalog sections">
-        <Link href="/admin/categories" className="catalog-tab">
-          Categories <span>({catalogCounts.categories})</span>
-        </Link>
-        <Link href="/admin/collections" className="catalog-tab">
-          Collections <span>({catalogCounts.collections})</span>
-        </Link>
-      </nav>
 
       <AdminErrorAlert
         error={error}

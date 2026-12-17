@@ -19004,6 +19004,90 @@ button.admin-review-photo-tile { cursor: zoom-in; }
   }
 }
 
+.settings-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.settings-section-title {
+  margin: 0 0 4px 0;
+  font-size: 13px;
+  font-weight: 650;
+  color: #252525;
+}
+
+.settings-section-desc {
+  margin: 0 0 8px 0;
+  font-size: 12px;
+  color: #6b7280;
+  line-height: 1.45;
+}
+
+.settings-field-currency {
+  font-size: 12px;
+  color: #6b7280;
+  margin-top: 4px;
+}
+
+.settings-field-help {
+  font-size: 11.5px;
+  color: #9ca3af;
+  margin-top: 4px;
+}
+
+.settings-field-error {
+  font-size: 11.5px;
+  color: #b42318;
+  margin-top: 4px;
+}
+
+.settings-field input:invalid:not(:placeholder-shown) {
+  border-color: #b42318;
+}
+
+.settings-updated {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid #EEF0F2;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
+.settings-updated-label {
+  font-weight: 600;
+  color: #252525;
+}
+
+.settings-updated-value {
+  font-weight: 500;
+  color: #252525;
+}
+
+.settings-updated-default {
+  font-size: 11px;
+  color: #9ca3af;
+  font-style: italic;
+}
+
+@media (max-width: 560px) {
+  .settings-section {
+    gap: 6px;
+  }
+  .settings-section-title {
+    font-size: 12.5px;
+  }
+  .settings-updated {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
 
 /* TEMPLATE REDESIGN */
 /* Template redesign overrides - storefront only */
@@ -29124,4 +29208,346 @@ h1, h2, h3, h4, h5, h6, p, span, div, td, th, b, strong {
   .issue-drawer-title h2 {
     font-size: 20px;
   }
+}
+
+/* ==========================================================================
+   ADMIN SHELL — authoritative layout
+   Sticky header, footer pinned to the viewport bottom on short pages and
+   flowing after content on long pages, off-canvas sidebar ≤1024px.
+   Uses only flex/grid + sticky (no fixed heights or calc offsets), so it holds
+   at every browser zoom level (50%–200%). Kept last so it wins over the
+   earlier layered admin rules above. Colours unchanged.
+   ========================================================================== */
+:root {
+  --admin-sidebar-w: 232px;
+  --admin-header-h: 56px;
+}
+
+.admin-shell {
+  display: grid;
+  grid-template-columns: var(--admin-sidebar-w) minmax(0, 1fr);
+  align-items: stretch;
+  width: 100%;
+  max-width: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.admin-sidebar {
+  width: var(--admin-sidebar-w);
+  height: 100vh;
+  height: 100dvh;
+  max-height: none;
+}
+
+.admin-main {
+  grid-column: 2;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ---------- Sticky top navbar ---------- */
+.admin-header {
+  position: sticky;
+  top: 0;
+  z-index: 40; /* above page content, below drawers/modals (90+) and the mobile sidebar (200+) */
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  min-height: var(--admin-header-h);
+  padding: 8px clamp(14px, 2vw, 28px);
+  box-sizing: border-box;
+}
+
+.admin-header .admin-header-title {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: inherit;
+  font-size: inherit;
+  white-space: normal;
+}
+
+.admin-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.admin-breadcrumb-root,
+.admin-breadcrumb-item { flex: 0 0 auto; }
+
+.admin-breadcrumb-current {
+  min-width: 0;
+  overflow: hidden;
+  color: #7a2430;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.admin-breadcrumb-sep { flex: 0 0 auto; opacity: .6; }
+
+.admin-header-page {
+  overflow: hidden;
+  color: var(--green-dark);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-header .admin-header-actions {
+  flex: 0 0 auto;
+  margin-left: auto;
+  gap: 10px;
+}
+
+.admin-profile-trigger { min-height: 36px; cursor: pointer; }
+.admin-profile-trigger:focus-visible { outline: 2px solid #c99b4c; outline-offset: 2px; }
+
+/* ---------- Content ---------- */
+.admin-content {
+  flex: 1 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  /* clip (not hidden) contains stray overflow without becoming a scroll
+     container, so sticky elements inside pages keep working */
+  overflow-x: clip;
+  padding: 20px clamp(14px, 2vw, 28px) 28px;
+  /* in-page anchors / focus never land under the sticky header */
+  scroll-padding-top: calc(var(--admin-header-h) + 12px);
+}
+
+html:has(.admin-shell) { scroll-padding-top: calc(var(--admin-header-h) + 12px); }
+
+/* Wide tables scroll inside their own wrapper, never the whole page */
+.admin-content .table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-content img,
+.admin-content video,
+.admin-content canvas,
+.admin-content svg { max-width: 100%; }
+
+/* ---------- Footer ---------- */
+.admin-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-top: auto; /* pushed to the bottom of the viewport on short pages */
+  padding: 12px clamp(14px, 2vw, 28px);
+  border-top: 1px solid #eadcc8;
+  background: #fffaf2;
+  color: #756457;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.admin-footer-link {
+  color: #7a2430;
+  font-weight: 600;
+}
+
+.admin-footer-link:hover { text-decoration: underline; }
+
+/* ---------- Tablet & mobile: off-canvas sidebar ---------- */
+@media (max-width: 1024px) {
+  .admin-shell { grid-template-columns: minmax(0, 1fr); }
+  .admin-main { grid-column: 1; }
+
+  .admin-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: min(288px, 86vw);
+    z-index: 210;
+    transform: translateX(-105%);
+    transition: transform .25s ease;
+    box-shadow: 4px 0 20px rgba(0, 0, 0, .18);
+  }
+
+  .admin-sidebar.is-open { transform: none; }
+
+  .admin-header { z-index: 40; }
+  .admin-menu-toggle {
+    border-color: #eadcc8;
+    background: #fff;
+    color: #7a2430;
+    cursor: pointer;
+  }
+
+  .admin-content { padding: 16px 14px 24px; }
+}
+
+@media (max-width: 640px) {
+  :root { --admin-header-h: 52px; }
+
+  .admin-header { gap: 8px; padding: 6px 10px; }
+  .admin-breadcrumb { display: none; }
+  .admin-header-page { font-size: 15px; }
+  .admin-profile-copy { display: none; }
+  .admin-profile-trigger { padding: 3px 6px 3px 3px; }
+
+  .admin-content { padding: 12px 10px 20px; }
+
+  .admin-footer {
+    justify-content: center;
+    padding: 10px 12px;
+    text-align: center;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-sidebar { transition: none; }
+}
+
+/* ==========================================================================
+   Admin › Products: action toolbar, Collection/Category switcher, Back link
+   ========================================================================== */
+.admin-content .catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid #efe4d4;
+  border-radius: 6px;
+  background: #fffdf9;
+}
+
+.admin-content .catalog-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.admin-content .catalog-toolbar-actions .btn,
+.catalog-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Button-style Collection / Category options */
+.catalog-switcher {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.catalog-switch {
+  border: 1px solid #e5d4bd;
+  border-radius: 5px;
+  background: #fff;
+  color: #64202a;
+  text-decoration: none;
+  transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.catalog-switch:hover {
+  border-color: #b9853e;
+  background: #fff6e9;
+}
+
+.catalog-switch:focus-visible {
+  outline: 2px solid #c99b4c;
+  outline-offset: 2px;
+}
+
+.catalog-switch.is-selected {
+  border-color: #7a2430;
+  background: #f8e9d6;
+  color: #7a2430;
+  font-weight: 700;
+  box-shadow: inset 0 0 0 1px #7a2430;
+}
+
+.catalog-switch.is-selected:hover {
+  background: #f3dfc4;
+}
+
+.catalog-switch-count {
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f6ead8;
+  color: #64202a;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.catalog-switch.is-selected .catalog-switch-count {
+  background: #7a2430;
+  color: #fff;
+}
+
+/* Small, unobtrusive Back link */
+.admin-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 6px -2px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: #756457;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-decoration: none;
+}
+
+.admin-back-link:hover {
+  color: #7a2430;
+  background: #fff6e9;
+}
+
+.admin-back-link:focus-visible {
+  outline: 2px solid #c99b4c;
+  outline-offset: 1px;
+}
+
+@media (max-width: 640px) {
+  .admin-content .catalog-toolbar { align-items: stretch; }
+  .admin-content .catalog-toolbar-actions,
+  .catalog-switcher { width: 100%; }
+  .admin-content .catalog-toolbar-actions .btn,
+  .catalog-switch { flex: 1 1 0; min-width: 0; }
 }

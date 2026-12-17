@@ -2,85 +2,24 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown, X } from 'lucide-react';
+import {
+  ArrowLeft, ChevronDown, ClipboardList, LifeBuoy, ShoppingCart, Users, Warehouse, X,
+} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { isWarehouseRole, normalizeRole } from '../../lib/authHelpers';
+import {
+  adminSections,
+  isNavItemActive,
+  issueItems,
+  overviewItems,
+  warehouseItems,
+  type AdminNavItem,
+  type AdminNavSection,
+} from './adminNav';
 import styles from './AdminSidebar.module.css';
 
 const SIDEBAR_SCROLL_KEY = 'admin-sidebar-scroll-top';
-
-type SidebarItem = { href: string; label: string; exact?: boolean };
-type SidebarSection = { label: string; items: SidebarItem[]; collapsible?: boolean };
-
-const adminSections: SidebarSection[] = [
-  {
-    label: 'Sales',
-    collapsible: true,
-    items: [
-      { href: '/admin/orders', label: 'Orders' },
-      { href: '/admin/payments', label: 'Payments' },
-      { href: '/admin/issues', label: 'Problem reports', exact: true },
-    ],
-  },
-  {
-    label: 'Reviews',
-    items: [
-      { href: '/admin/reviews', label: 'Reviews' },
-    ],
-  },
-  {
-    label: 'Catalog & stock',
-    collapsible: true,
-    items: [
-      { href: '/admin/products', label: 'Products' },
-      { href: '/admin/inventory', label: 'Inventory' },
-      { href: '/admin/procurement', label: 'Suppliers & POs', exact: true },
-    ],
-  },
-  {
-    label: 'Setup',
-    items: [
-      { href: '/admin/shipping/zones', label: 'Shipping zones' },
-      { href: '/admin/shipping/rates', label: 'Shipping rates' },
-      { href: '/admin/duties', label: 'Duties & tax' },
-      { href: '/admin/coupons', label: 'Coupons' },
-      { href: '/admin/settings', label: 'Settings' },
-      { href: '/admin/users', label: 'Users & audit' },
-      { href: '/admin/customers', label: 'Customers' },
-      { href: '/admin/warehouse', label: 'Warehouse app' },
-    ],
-  },
-  {
-    label: 'Project Settings',
-    collapsible: true,
-    items: [
-      { href: '/admin/banners', label: 'Banner' },
-      { href: '/admin/media', label: 'Media' },
-      { href: '/admin/pages', label: 'Content Page' },
-    ],
-  },
-];
-
-const overviewItems: SidebarItem[] = [
-  { href: '/admin/dashboard', label: 'Dashboard' },
-  { href: '/admin/reports', label: 'Reports' },
-];
-
-const issueItems: SidebarItem[] = [
-  { href: '/admin/issues', label: 'Problem reports', exact: true },
-];
-
-const warehouseItems: SidebarItem[] = [
-  { href: '/admin/warehouse', label: 'Warehouse app', exact: true },
-  { href: '/admin/warehouse/orders', label: 'Fulfillment queue' },
-  { href: '/admin/warehouse/shipments', label: 'Shipments' },
-  { href: '/admin/warehouse/purchase-orders', label: 'Purchase orders' },
-  { href: '/admin/warehouse/goods-receipts', label: 'Goods receipts' },
-  { href: '/admin/warehouse/stock', label: 'Stock lookup' },
-  { href: '/admin/inventory/batches', label: 'Batch management' },
-  { href: '/admin/inventory/adjustments', label: 'Stock adjustments' },
-];
 
 function displayRole(role: unknown): string {
   const normalized = normalizeRole(role);
@@ -92,6 +31,8 @@ function displayRole(role: unknown): string {
     .join(' ');
 }
 
+const sectionId = (label: string) => `admin-nav-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
 export default function AdminSidebar({
   open = false,
   onClose,
@@ -99,9 +40,9 @@ export default function AdminSidebar({
   open?: boolean;
   onClose?: () => void;
 }) {
-  const pathname = usePathname();
+  const pathname = usePathname() || '';
   const navRef = useRef<HTMLElement>(null);
-  const [openSection, setOpenSection] = useState<string | null>(null);
+  const [openSections, setOpenSections] = useState<Set<string>>(() => new Set());
   const { isAdmin, isStaff, user } = useAuth();
   const limited = isStaff && !isAdmin;
   const canWarehouse = isAdmin || isWarehouseRole(user?.role);
@@ -122,72 +63,88 @@ export default function AdminSidebar({
     return () => nav.removeEventListener('scroll', saveScrollPosition);
   }, []);
 
-  const sections = useMemo<SidebarSection[]>(() => (
+  const sections = useMemo<AdminNavSection[]>(() => (
     limited
       ? [
-      ...(canWarehouse ? [{ label: 'Warehouse', items: warehouseItems }] : []),
+      ...(canWarehouse ? [{ label: 'Warehouse', icon: Warehouse, items: warehouseItems }] : []),
       ...(!warehouseOnly ? [
         {
           label: 'Sales',
+          icon: ShoppingCart,
           collapsible: true,
-          items: [{ href: '/admin/orders', label: 'Orders' }],
+          items: [{ href: '/admin/orders', label: 'Orders', icon: ClipboardList }],
         },
-        { label: 'Customer support', items: issueItems },
+        { label: 'Customer support', icon: LifeBuoy, items: issueItems },
         {
           label: 'Users',
-          items: [{ href: '/admin/users', label: 'Users & audit' }],
+          icon: Users,
+          items: [{ href: '/admin/users', label: 'Users & audit', icon: Users }],
         },
       ] : []),
       ]
       : adminSections
   ), [limited, canWarehouse, warehouseOnly]);
 
-  const isLinkActive = (item: SidebarItem) => (
-    item.exact
-      ? pathname === item.href
-      : pathname === item.href || pathname.startsWith(`${item.href}/`)
+  const sectionHasActive = (section: AdminNavSection) => (
+    section.items.some((item) => isNavItemActive(item, pathname))
   );
 
+  // Auto-expand the group that contains the current page (others keep their state).
   useEffect(() => {
-    const activeSection = sections.find(
-      (section) => section.collapsible && section.items.some((item) => (
-        item.exact
-          ? pathname === item.href
-          : pathname === item.href || pathname.startsWith(`${item.href}/`)
-      )),
-    );
-    if (activeSection) setOpenSection(activeSection.label);
+    const activeSection = sections.find((section) => section.collapsible && sectionHasActive(section));
+    if (!activeSection) return;
+    setOpenSections((current) => {
+      if (current.has(activeSection.label)) return current;
+      const next = new Set(current);
+      next.add(activeSection.label);
+      return next;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname, sections]);
 
-  const isSectionOpen = (label: string) => openSection === label;
   const toggleSection = (label: string) => {
-    setOpenSection((current) => current === label ? null : label);
+    setOpenSections((current) => {
+      const next = new Set(current);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
   };
 
-  const renderSidebarLink = (item: SidebarItem) => {
-    const active = isLinkActive(item);
+  const renderSidebarLink = (item: AdminNavItem) => {
+    const active = isNavItemActive(item, pathname);
+    const Icon = item.icon;
     return (
       <Link
         key={item.href}
         href={item.href}
         className={`${styles.link} ${active ? styles.active : ''}`}
         aria-current={active ? 'page' : undefined}
+        title={item.label}
       >
-        {item.label}
+        <Icon size={15} strokeWidth={1.9} className={styles.linkIcon} aria-hidden="true" />
+        <span className={styles.linkLabel}>{item.label}</span>
       </Link>
     );
   };
 
   return (
-    <aside className={`admin-sidebar ${styles.sidebar} ${open ? 'is-open' : ''}`}>
+    <aside
+      className={`admin-sidebar ${styles.sidebar} ${open ? 'is-open' : ''}`}
+      aria-label="Admin sidebar"
+    >
       <div className={`admin-sidebar-head ${styles.sidebarHead}`}>
-        <div className={`admin-brand ${styles.brand}`}>
+        <Link
+          href={limited ? (warehouseOnly ? '/admin/warehouse' : '/admin/orders') : '/admin/dashboard'}
+          className={`admin-brand ${styles.brand}`}
+          onClick={() => onClose?.()}
+        >
           <span className={`brand-mark small ${styles.brandMark}`} aria-hidden="true">BB</span>
           <span className={styles.brandText}>
             <b>Bihari Bazaar</b>
             <small>Admin panel</small>
           </span>
-        </div>
+        </Link>
         <button
           type="button"
           className={`admin-sidebar-close ${styles.closeButton}`}
@@ -218,45 +175,58 @@ export default function AdminSidebar({
           </div>
         )}
         {sections.map((section) => {
-          const sectionOpen = isSectionOpen(section.label);
+          const id = sectionId(section.label);
+          const SectionIcon = section.icon;
+          if (!section.collapsible) {
+            return (
+              <div className={styles.section} key={section.label}>
+                <h2 className={styles.sectionTitle}>{section.label}</h2>
+                {section.items.map(renderSidebarLink)}
+              </div>
+            );
+          }
+
+          const sectionOpen = openSections.has(section.label);
+          const containsActive = sectionHasActive(section);
           return (
             <div className={styles.section} key={section.label}>
-              {section.collapsible ? (
-                <>
-                  <button
-                    type="button"
-                    className={`${styles.sectionTitleButton} ${sectionOpen ? styles.sectionTitleOpen : ''}`}
-                    onClick={() => toggleSection(section.label)}
-                    aria-expanded={sectionOpen}
-                    aria-controls={`${section.label}-items`}
-                  >
-                    <span>{section.label}</span>
-                    <ChevronDown
-                      size={14}
-                      className={`${styles.sectionChevron} ${sectionOpen ? styles.sectionChevronOpen : ''}`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  <div
-                    id={`${section.label}-items`}
-                    className={`${styles.sectionItems} ${sectionOpen ? styles.sectionItemsOpen : ''}`}
-                    aria-hidden={!sectionOpen}
-                  >
-                    <div className={styles.sectionItemsInner}>
-                      {section.items.map(renderSidebarLink)}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <h2
-                    className={`${styles.sectionTitle} ${section.label === 'Sales' ? styles.salesTitle : ''}`}
-                  >
-                    {section.label}
-                  </h2>
+              <button
+                type="button"
+                className={[
+                  styles.sectionTitleButton,
+                  sectionOpen ? styles.sectionTitleOpen : '',
+                  containsActive ? styles.sectionTitleCurrent : '',
+                ].join(' ')}
+                onClick={() => toggleSection(section.label)}
+                aria-expanded={sectionOpen}
+                aria-controls={id}
+                title={sectionOpen ? `Collapse ${section.label}` : `Expand ${section.label}`}
+              >
+                {SectionIcon && (
+                  <SectionIcon size={15} strokeWidth={1.9} className={styles.sectionIcon} aria-hidden="true" />
+                )}
+                <span className={styles.sectionLabel}>{section.label}</span>
+                {!sectionOpen && containsActive && (
+                  <span className={styles.activeDot} aria-label="Contains current page" />
+                )}
+                {!sectionOpen && (
+                  <span className={styles.sectionCount} aria-hidden="true">{section.items.length}</span>
+                )}
+                <ChevronDown
+                  size={15}
+                  className={`${styles.sectionChevron} ${sectionOpen ? styles.sectionChevronOpen : ''}`}
+                  aria-hidden="true"
+                />
+              </button>
+              <div
+                id={id}
+                className={`${styles.sectionItems} ${sectionOpen ? styles.sectionItemsOpen : ''}`}
+                aria-hidden={!sectionOpen}
+              >
+                <div className={styles.sectionItemsInner}>
                   {section.items.map(renderSidebarLink)}
-                </>
-              )}
+                </div>
+              </div>
             </div>
           );
         })}
@@ -268,7 +238,9 @@ export default function AdminSidebar({
           <strong title={user?.email || undefined}>{user?.email || user?.fullName || 'Admin'}</strong>
           <small>{displayRole(user?.role)}</small>
         </div>
-        <Link className={`admin-back ${styles.storeLink}`} href="/">Back to store</Link>
+        <Link className={`admin-back ${styles.storeLink}`} href="/">
+          <ArrowLeft size={13} aria-hidden="true" /> Back to store
+        </Link>
       </div>
     </aside>
   );

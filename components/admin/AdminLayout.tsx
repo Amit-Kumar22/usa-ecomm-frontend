@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import AdminSidebar from './AdminSidebar';
 import AdminHeader from './AdminHeader';
 import ProtectedRoute from '../auth/ProtectedRoute';
@@ -57,7 +58,11 @@ export default function AdminLayout({
         )}
         <div className="admin-main">
           <AdminHeader onMenuClick={() => setSidebarOpen(true)} />
-          <div className="admin-content">{children}</div>
+          <main className="admin-content" id="admin-main-content">{children}</main>
+          <footer className="admin-footer">
+            <span>© {new Date().getFullYear()} Bihari Bazaar · Admin panel</span>
+            <Link href="/" className="admin-footer-link">Visit store</Link>
+          </footer>
         </div>
       </div>
     </ProtectedRoute>

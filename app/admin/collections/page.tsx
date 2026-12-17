@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Plus, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
+import CatalogSwitcher from '../../../components/admin/products/CatalogSwitcher';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminCollectionService } from '../../../services/admin/admin-collection.service';
@@ -139,15 +140,16 @@ function CollectionsInner() {
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
         <div>
+          <Link href="/admin/products" className="admin-back-link" aria-label="Back to Products">
+            <ArrowLeft size={14} aria-hidden="true" /> Back
+          </Link>
           <h1 className="page-title">Catalog Collections</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>
             Manage catalog collections, product membership, ordering, and publishing state.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/admin/products" className="btn ghost">
-            <ArrowLeft size={16} /> Back to Products
-          </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          <CatalogSwitcher active="collections" />
           <button type="button" className="btn ghost" onClick={loadCollections} disabled={loading}>
             <RefreshCw size={16} className={loading ? 'spin' : undefined} /> Refresh
           </button>

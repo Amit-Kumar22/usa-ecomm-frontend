@@ -1,11 +1,14 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, LogOut, Menu, UserCircle } from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { ChevronDown, ChevronRight, LogOut, Menu, UserCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { getAdminBreadcrumb } from './adminNav';
 
 export default function AdminHeader({ onMenuClick }: { onMenuClick?: () => void }) {
   const { user, logout } = useAuth();
+  const pathname = usePathname();
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
 
@@ -28,6 +31,9 @@ export default function AdminHeader({ onMenuClick }: { onMenuClick?: () => void 
   const email = user?.email || '';
   const initials = displayName.split(/\s+/).filter(Boolean).slice(0, 2)
     .map((part) => part[0]?.toUpperCase()).join('') || 'A';
+  const crumbs = getAdminBreadcrumb(pathname);
+  const pageTitle = crumbs[crumbs.length - 1] || 'Admin Panel';
+
   return (
     <header className="admin-header">
       <button
@@ -38,7 +44,23 @@ export default function AdminHeader({ onMenuClick }: { onMenuClick?: () => void 
       >
         <Menu size={19} />
       </button>
-      <div className="admin-header-title">Admin Panel</div>
+      <div className="admin-header-title">
+        <nav className="admin-breadcrumb" aria-label="Breadcrumb">
+          <span className="admin-breadcrumb-root">Admin</span>
+          {crumbs.map((crumb, index) => (
+            <React.Fragment key={`${crumb}-${index}`}>
+              <ChevronRight size={13} className="admin-breadcrumb-sep" aria-hidden="true" />
+              <span
+                className={index === crumbs.length - 1 ? 'admin-breadcrumb-current' : 'admin-breadcrumb-item'}
+                aria-current={index === crumbs.length - 1 ? 'page' : undefined}
+              >
+                {crumb}
+              </span>
+            </React.Fragment>
+          ))}
+        </nav>
+        <span className="admin-header-page" aria-hidden="true">{pageTitle}</span>
+      </div>
       <div className="admin-header-actions">
         <div className="admin-profile" ref={profileRef}>
           <button
