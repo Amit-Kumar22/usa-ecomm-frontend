@@ -10,7 +10,8 @@ import { useAuth } from '../../context/AuthContext';
 const links = [
   { href: '/account/orders', label: 'My orders' },
   { href: '/account/profile', label: 'Profile & addresses' },
-  { href: '/account/wishlist', label: 'Wishlist & alerts' },
+  { href: '/account/wishlist', label: 'Wishlist' },
+  { href: '/account/stock-alerts', label: 'My stock alerts' },
   { href: '/account/reviews', label: 'My reviews' },
   { href: '/account/notifications', label: 'Notifications' },
 ];
@@ -24,7 +25,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   return (
     <ProtectedRoute>
       <StoreHeader />
-      <main className={`wrap account-shell ${pathname.startsWith('/account/orders') || pathname.startsWith('/account/reviews') || isNotificationsPage ? 'orders-account-shell' : ''} ${isOrderDetailsPage ? 'order-detail-account-shell' : ''} ${pathname.startsWith('/account/profile') ? 'profile-account-shell' : ''} ${isIssueReportPage ? 'issue-report-account-shell' : ''} ${isNotificationsPage ? 'notifications-account-shell' : ''}`}>
+      <main className={`wrap account-shell ${pathname.startsWith('/account/orders') || pathname.startsWith('/account/reviews') || pathname.startsWith('/account/stock-alerts') || isNotificationsPage ? 'orders-account-shell' : ''} ${isOrderDetailsPage ? 'order-detail-account-shell' : ''} ${pathname.startsWith('/account/profile') ? 'profile-account-shell' : ''} ${isIssueReportPage ? 'issue-report-account-shell' : ''} ${isNotificationsPage ? 'notifications-account-shell' : ''}`}>
         {!isOrderDetailsPage && (
           <aside className="account-nav">
             {links.map((l) => (

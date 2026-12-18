@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { formatMoney } from '../../../../lib/payments';
@@ -105,9 +104,6 @@ function NearExpiryInner() {
           <p className="page-sub" style={{ marginBottom: 0 }}>Batches approaching expiry within the selected window.</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/admin/inventory" className="btn ghost small">
-            <ArrowLeft size={14} /> Back to Inventory
-          </Link>
           <button type="button" className="btn ghost small" onClick={() => setReloadKey((k) => k + 1)} disabled={loading}>
             Refresh
           </button>

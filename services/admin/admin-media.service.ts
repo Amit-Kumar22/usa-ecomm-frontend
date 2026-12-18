@@ -1,4 +1,4 @@
-import { apiFetch, apiUpload, buildUrl } from '../../lib/api';
+import { apiFetch, apiUpload, apiUploadWithProgress, buildUrl } from '../../lib/api';
 import type { MediaAsset } from '../../types/product.types';
 import type {
   MediaCompleteResponse,
@@ -11,6 +11,18 @@ export const adminMediaService = {
     const fd = new FormData();
     fd.append('file', file);
     return apiUpload<MediaAsset>('/api/v1/admin/media', fd, token ?? undefined);
+  },
+
+  /** Same endpoint as upload(), with byte progress for progress bars. */
+  uploadWithProgress: (
+    file: File,
+    token: string | null | undefined,
+    onProgress: (loaded: number, total: number) => void,
+    signal?: AbortSignal,
+  ) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return apiUploadWithProgress<MediaAsset>('/api/v1/admin/media', fd, token ?? undefined, onProgress, signal);
   },
 
   get: (assetId: string, token?: string | null) =>

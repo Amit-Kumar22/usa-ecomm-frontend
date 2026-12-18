@@ -8,8 +8,10 @@ import ProductGrid from './ProductGrid';
 import ProductReviewsSection from '../reviews/ProductReviewsSection';
 import CartQuantityControl from '../cart/CartQuantityControl';
 import StoreHeader from '../layout/StoreHeader';
+import NotifyMeButton, { NOTIFY_QUERY_PARAM } from '../stock-alerts/NotifyMeButton';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
+import { useStockAlerts } from '../../context/StockAlertContext';
 import {
   categoryHref,
   clampQuantity,
@@ -18,6 +20,7 @@ import {
   stockLabel,
   stockTone,
 } from '../../lib/catalog';
+import { useArchFitImage } from '../../lib/useArchFitImage';
 import type { ProductDetail, ProductSummary, NutritionFacts } from '../../types/product.types';
 import type { CategoryRef } from '../../types/category.types';
 import type { ProductVariant } from '../../types/variant.types';
@@ -173,7 +176,9 @@ export default function ProductDetailClient({
   const router = useRouter();
   const { items } = useCart();
   const { isWishlisted, toggle } = useWishlist();
+  const { activeAlertFor } = useStockAlerts();
   const wishlisted = isWishlisted(product.publicId);
+  const productPath = `/products/${encodeURIComponent(product.slug)}`;
 
   const variants = useMemo(() => product.variants || [], [product.variants]);
   const isFood = product.productType === 'FOOD';
@@ -198,7 +203,11 @@ export default function ProductDetailClient({
   const initialVariant = useMemo(() => variants.find(purchasable) || variants[0] || null, [variants]);
 
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(initialVariant?.publicId ?? null);
+  /** Variant whose "Notify me" was started before signing in; finished once on return. */
+  const [pendingNotifyId, setPendingNotifyId] = useState<string | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
+  // Shows the whole photo inside the arched gallery frame (no cropping).
+  const { boxRef: mainImageBoxRef, imgRef: mainImgRef } = useArchFitImage({ gap: 12 });
   const [qty, setQty] = useState(1);
 
   const selectedVariant = useMemo(
@@ -225,6 +234,9 @@ export default function ProductDetailClient({
   const pickVariant = (colour: string, size: string, changed: 'colour' | 'size'): ProductVariant | null => {
     const exact = variants.find((v) => sameColour(v, colour) && sameSize(v, size));
     if (purchasable(exact)) return exact!;
+    // An explicit size choice keeps the exact pair even when it is sold out, so the
+    // customer can ask to be notified about that colour and size.
+    if (changed === 'size' && exact) return exact;
     const keep = variants.filter((v) => (changed === 'colour' ? sameColour(v, colour) : sameSize(v, size)));
     return keep.find(purchasable) || exact || keep[0] || null;
   };
@@ -240,7 +252,25 @@ export default function ProductDetailClient({
   const displayCompare = selectedVariant?.compareAtPrice ?? null;
   const discount = discountPercent(displayPrice, displayCompare);
   const variantId = selectedVariant?.publicId ?? null;
-  const inCart = variantId ? items.some((item) => item.variantId === variantId) : false;
+  const cartItem = variantId ? items.find((item) => item.variantId === variantId) : undefined;
+  const inCart = Boolean(cartItem);
+  // Stock alerts are per variant: only a sold-out variant offers "Notify me".
+  const showNotify = outOfStock && Boolean(variantId);
+
+  // Back from the login page with ?notify=<variantId>: select that variant and finish
+  // the alert request. The parameter is removed so a reload does not repeat it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get(NOTIFY_QUERY_PARAM);
+    if (!requested) return;
+    params.delete(NOTIFY_QUERY_PARAM);
+    const query = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+    const variant = variants.find((v) => v.publicId === requested);
+    if (!variant) return;
+    setSelectedVariantId(variant.publicId);
+    if (!purchasable(variant)) setPendingNotifyId(variant.publicId);
+  }, [variants]);
 
   const mainImage = images[imageIndex] || images[0] || null;
 
@@ -282,8 +312,9 @@ export default function ProductDetailClient({
   };
 
   const selectVariant = (id: string) => {
+    // Sold-out variants can be selected too, to set up a back-in-stock alert for them.
     const variant = variants.find((v) => v.publicId === id);
-    if (!variant || (!purchasable(variant) && variants.some(purchasable))) return;
+    if (!variant) return;
     setSelectedVariantId(id);
     setQty(1);
   };
@@ -315,9 +346,9 @@ export default function ProductDetailClient({
 
       <section className="wrap detail-grid">
         <div className="detail-gallery">
-          <div className="detail-main-image">
+          <div className="detail-main-image" ref={mainImageBoxRef}>
             {mainImage ? (
-              <img src={mainImage.url} alt={mainImage.altText || product.name} />
+              <img ref={mainImgRef} src={mainImage.url} alt={mainImage.altText || product.name} />
             ) : (
               <div className="detail-image-fallback" aria-hidden>
                 <UtensilsCrossed size={48} strokeWidth={1.2} />
@@ -406,8 +437,7 @@ export default function ProductDetailClient({
                               role="radio"
                               aria-checked={colour === selectedColour}
                               className={`${colour === selectedColour ? 'selected' : ''}${available ? '' : ' is-unavailable'}`}
-                              disabled={!available}
-                              title={available ? colour : `${colour} – out of stock`}
+                              title={available ? colour : `${colour} – out of stock. Select to get a back-in-stock alert`}
                               onClick={() => {
                                 const next = pickVariant(colour, selectedSize, 'colour');
                                 if (next) selectVariant(next.publicId);
@@ -440,9 +470,12 @@ export default function ProductDetailClient({
                               role="radio"
                               aria-checked={size === selectedSize}
                               className={`${size === selectedSize ? 'selected' : ''}${inColour ? '' : ' is-unavailable'}`}
-                              disabled={!anywhere}
                               title={
-                                inColour ? size : anywhere ? `${size} – not available in ${selectedColour}; picks another colour` : `${size} – out of stock`
+                                inColour
+                                  ? size
+                                  : anywhere
+                                    ? `${size} – out of stock in ${selectedColour}. Select to get a back-in-stock alert`
+                                    : `${size} – out of stock. Select to get a back-in-stock alert`
                               }
                               onClick={() => {
                                 const next = pickVariant(selectedColour, size, 'size');
@@ -462,7 +495,7 @@ export default function ProductDetailClient({
                   <div className="option-label"><b>{isFood ? 'Choose pack size' : 'Choose variant'}</b></div>
                   <div className="pack-options" role="radiogroup" aria-label={isFood ? 'Pack size' : 'Variant'}>
                     {variants.map((v) => {
-                      const available = purchasable(v) || !variants.some(purchasable);
+                      const alertSet = !purchasable(v) && Boolean(activeAlertFor(v.publicId));
                       return (
                         <button
                           key={v.publicId}
@@ -470,11 +503,11 @@ export default function ProductDetailClient({
                           role="radio"
                           aria-checked={selectedVariant?.publicId === v.publicId}
                           className={`${selectedVariant?.publicId === v.publicId ? 'selected' : ''}${purchasable(v) ? '' : ' is-unavailable'}`}
-                          disabled={!available}
+                          title={purchasable(v) ? undefined : `${v.name || v.sku} – sold out. Select to get a back-in-stock alert`}
                           onClick={() => selectVariant(v.publicId)}
                         >
                           <span>{v.name || v.sku}</span>
-                          <small>{purchasable(v) ? formatMoney(v.price) : 'Sold out'}</small>
+                          <small>{purchasable(v) ? formatMoney(v.price) : alertSet ? 'Alert set' : 'Sold out'}</small>
                         </button>
                       );
                     })}
@@ -494,7 +527,21 @@ export default function ProductDetailClient({
             </div>
           )}
 
-          <div className="detail-buy">
+          <div className={`detail-buy${showNotify ? ' has-notify' : ''}`}>
+            {showNotify && variantId ? (
+              <NotifyMeButton
+                key={variantId}
+                variantId={variantId}
+                productPath={productPath}
+                productName={product.name}
+                variantName={variants.length > 1 ? selectedVariant?.name || selectedVariant?.sku : null}
+                appearance="detail"
+                className="detail-add"
+                autoSubscribe={pendingNotifyId === variantId}
+                onAutoSubscribeHandled={() => setPendingNotifyId(null)}
+              />
+            ) : (
+            <>
             {!inCart && (
               <div className="quantity">
                 <button
@@ -524,7 +571,19 @@ export default function ProductDetailClient({
               stepperClassName="detail-stepper"
               addLabel={<><ShoppingBag size={17} /> {outOfStock ? 'Out of stock' : 'Add to cart'}</>}
               ariaLabel={`Add ${product.name} to cart`}
+              stepperLabel={`${product.name} in cart`}
             />
+            {cartItem && (
+              // Already in the cart: the stepper changes the quantity; this fills the
+              // row so the updated state is obvious (especially in the mobile sticky bar).
+              <Link href="/cart" className="detail-add detail-view-cart">
+                <ShoppingBag size={17} aria-hidden="true" />
+                View cart
+                <small>· {cartItem.quantity} added</small>
+              </Link>
+            )}
+            </>
+            )}
             <button
               type="button"
               className={`detail-wishlist${wishlisted ? ' liked' : ''}`}

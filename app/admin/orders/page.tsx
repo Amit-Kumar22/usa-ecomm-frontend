@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Download, Loader2, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
+import AdminBackButton from '../../../components/admin/AdminBackButton';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminOrders } from '../../../hooks/use-admin-orders';
 import { adminOrdersService } from '../../../services/admin/admin-orders.service';
@@ -16,6 +17,17 @@ import {
   getOrderPermissions,
   orderCsvFilename,
 } from '../../../lib/admin-orders';
+
+// Same status values as before; only the labels' presentation changed.
+const STATUS_TABS = [
+  { label: 'All', value: '' },
+  { label: 'Awaiting Payment', value: 'PENDING_PAYMENT' },
+  { label: 'To Ship', value: 'PAID' },
+  { label: 'Hold', value: 'ON_HOLD' },
+  { label: 'Shipped', value: 'SHIPPED' },
+  { label: 'Delivered', value: 'DELIVERED' },
+  { label: 'Cancelled', value: 'CANCELLED' },
+] as const;
 
 interface ToastState {
   type: 'success' | 'error';
@@ -69,41 +81,47 @@ function OrdersInner() {
 
   return (
     <>
-      <div className="orders-page-head">
+      <header className="admin-page-head">
         <h1 className="page-title">Orders</h1>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <button type="button" className="btn ghost small" onClick={refreshEverything} disabled={list.loading}>
+        {(list.meta.totalElements > 0 || !list.loading) && (
+          <span className="admin-page-count">{list.meta.totalElements.toLocaleString()} total</span>
+        )}
+      </header>
+
+      <div className="admin-toolbar">
+        <div className="admin-toolbar-actions">
+          <AdminBackButton inline />
+          <span className="admin-toolbar-divider" aria-hidden="true" />
+          <button type="button" className="btn ghost small admin-toolbar-action" onClick={refreshEverything} disabled={list.loading}>
             <RefreshCw size={14} className={list.loading ? 'spin' : undefined} /> Refresh
           </button>
           {permissions.canExport && (
-            <button type="button" className="btn ghost small" onClick={handleExport} disabled={exporting || list.loading}>
+            <button type="button" className="btn ghost small admin-toolbar-action" onClick={handleExport} disabled={exporting || list.loading}>
               {exporting ? <Loader2 size={14} className="spin" /> : <Download size={14} />}
               {exporting ? 'Exporting…' : 'Export CSV'}
             </button>
           )}
         </div>
-      </div>
 
-      <nav className="orders-status-tabs" aria-label="Order status">
-        {[
-          { label: 'All', value: '' },
-          { label: 'Awaiting payment', value: 'PENDING_PAYMENT' },
-          { label: 'To ship', value: 'PAID' },
-          { label: 'On hold', value: 'ON_HOLD' },
-          { label: 'Shipped', value: 'SHIPPED' },
-          { label: 'Delivered', value: 'DELIVERED' },
-          { label: 'Cancelled', value: 'CANCELLED' },
-        ].map((item) => (
-          <button
-            key={item.label}
-            type="button"
-            className={`orders-status-tab ${list.applied.status === item.value ? 'active' : ''}`}
-            onClick={() => list.setStatus(item.value)}
-          >
-            {item.label}
-          </button>
-        ))}
-      </nav>
+        <nav className="admin-tabs" aria-label="Filter orders by status">
+          <div className="admin-tabs-track">
+            {STATUS_TABS.map((item) => {
+              const active = list.applied.status === item.value;
+              return (
+                <button
+                  key={item.label}
+                  type="button"
+                  className={`admin-tab${active ? ' is-active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => list.setStatus(item.value)}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      </div>
 
       {list.error && (
         <div className="auth-error" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 8 }} role="alert">

@@ -172,7 +172,8 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
       >
         <header className="payment-drawer-head order-details-head">
           <div>
-            <button type="button" className="order-details-back" onClick={onClose}>← Orders</button>
+            {/* As a full page, the admin header's common back icon replaces this. */}
+            {!asPage && <button type="button" className="order-details-back" onClick={onClose}>← Orders</button>}
             <h2>{o?.orderNumber || order?.order?.publicId || 'Order'}</h2>
             <div className="payment-drawer-tags">
               <OrderStatusBadge value={o?.status} kind="order" />

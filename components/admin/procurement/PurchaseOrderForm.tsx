@@ -139,7 +139,7 @@ export default function PurchaseOrderForm({
             <h3>Create purchase order</h3>
             <p className="muted">Create a draft purchase order for a supplier.</p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} disabled={submitting} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} disabled={submitting} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>
@@ -197,7 +197,7 @@ export default function PurchaseOrderForm({
         </div>
 
         <div className="modal-actions">
-          <button type="button" className="btn ghost" onClick={onClose} disabled={submitting}>Cancel</button>
+          <button data-modal-close type="button" className="btn ghost" onClick={onClose} disabled={submitting}>Cancel</button>
           <button type="submit" className="btn primary" disabled={submitting || loadingProducts}>{submitting ? 'Creating...' : 'Create Purchase Order'}</button>
         </div>
       </form>

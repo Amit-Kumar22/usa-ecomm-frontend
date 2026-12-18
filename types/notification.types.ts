@@ -18,6 +18,17 @@ export interface CustomerNotificationPage {
   totalPages: number;
 }
 
+/** The read-all response body is not documented; only its success matters. */
 export interface MarkAllNotificationsReadResponse {
+  unread?: number;
+}
+
+export interface UnreadNotificationCountResponse {
   unread: number;
 }
+
+/** Broadcast by NotificationContext so every open notification view stays in sync. */
+export type NotificationChange =
+  | { kind: 'read'; id: string }
+  | { kind: 'all-read' }
+  | { kind: 'removed'; id: string };

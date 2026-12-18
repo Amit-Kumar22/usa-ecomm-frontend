@@ -13,13 +13,17 @@ function OrdersBreakdown({
   rows: AdminDashboardBreakdown[];
 }) {
   const maxOrders = Math.max(0, ...rows.map((row) => row.orders));
+  const totalOrders = rows.reduce((sum, row) => sum + Math.max(0, row.orders), 0);
 
   return (
     <section className={`panel ${styles.reportPanel}`}>
-      <div className="panel-head">
+      <div className={styles.reportHead}>
         <h3>{title}</h3>
-        <span className={styles.chartLegend}><i aria-hidden="true" /> Orders</span>
+        <span className={styles.chartLegend}>
+          <i aria-hidden="true" /> {totalOrders.toLocaleString()} order{totalOrders === 1 ? '' : 's'}
+        </span>
       </div>
+      <div className={styles.reportBody}>
       {rows.length === 0 ? (
         <p className={styles.emptyState}>No order data for this period.</p>
       ) : (
@@ -43,6 +47,7 @@ function OrdersBreakdown({
           ))}
         </ul>
       )}
+      </div>
     </section>
   );
 }
@@ -65,7 +70,12 @@ export function DashboardOrderReports({
 export function DashboardTopProducts({ products }: { products: AdminDashboardProduct[] }) {
   return (
     <section className={`panel ${styles.reportPanel}`}>
-      <div className="panel-head"><h3>Top selling products</h3></div>
+      <div className={styles.reportHead}>
+        <h3>Top selling products</h3>
+        {products.length > 0 && (
+          <span className={styles.chartLegend}>Top {products.length.toLocaleString()}</span>
+        )}
+      </div>
       {products.length === 0 ? (
         <p className={styles.emptyState}>No products sold during this period.</p>
       ) : (
@@ -73,19 +83,23 @@ export function DashboardTopProducts({ products }: { products: AdminDashboardPro
           <table className={`data-table ${styles.productTable}`}>
             <thead>
               <tr>
-                <th>Product</th>
-                <th>Product ID</th>
-                <th>Units sold</th>
-                <th>Revenue</th>
+                <th className={styles.rank} scope="col">#</th>
+                <th scope="col">Product</th>
+                <th scope="col">Product ID</th>
+                <th className={styles.numeric} scope="col">Units sold</th>
+                <th className={styles.numeric} scope="col">Revenue</th>
               </tr>
             </thead>
             <tbody>
-              {products.map((product) => (
+              {products.map((product, index) => (
                 <tr key={product.productId}>
-                  <td>{product.name}</td>
+                  <td className={styles.rank}>
+                    <span className={`${styles.rankBadge} ${index < 3 ? styles.topRank : ''}`}>{index + 1}</span>
+                  </td>
+                  <td className={styles.productName}>{product.name}</td>
                   <td className={styles.productId}>{product.productId}</td>
-                  <td>{product.units.toLocaleString()}</td>
-                  <td>{formatMoney(product.revenue)}</td>
+                  <td className={styles.numeric}>{product.units.toLocaleString()}</td>
+                  <td className={styles.numeric}>{formatMoney(product.revenue)}</td>
                 </tr>
               ))}
             </tbody>

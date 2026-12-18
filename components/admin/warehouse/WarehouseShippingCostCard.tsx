@@ -128,7 +128,7 @@ export default function WarehouseShippingCostCard({
             </label>
             <p className="warehouse-note">The entered amount is converted to minor units (for example, 34.50 → 3450).</p>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setOpen(false)} disabled={busy}>Cancel</button>
               <button type="submit" className="btn primary" disabled={!amountValid || busy}>
                 {busy ? <Loader2 size={14} className="spin" /> : <DollarSign size={14} />}
                 {busy ? 'Saving…' : 'Save Cost'}

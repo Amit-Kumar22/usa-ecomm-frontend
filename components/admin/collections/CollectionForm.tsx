@@ -163,7 +163,7 @@ export default function CollectionForm({
           <h3 style={{ margin: 0 }}>
             {mode === 'create' ? 'Add Collection' : mode === 'view' ? collection?.name || 'Collection Details' : `Edit: ${collection?.name || 'Collection'}`}
           </h3>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>

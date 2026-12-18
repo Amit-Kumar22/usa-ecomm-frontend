@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3,
+  Bell,
   Boxes,
   ClipboardList,
   CreditCard,
@@ -99,6 +100,7 @@ export const adminSections: AdminNavSection[] = [
     label: 'System',
     items: [
       { href: '/admin/warehouse', label: 'Warehouse app', icon: Warehouse },
+      { href: '/admin/notifications', label: 'Notifications', icon: Bell },
       { href: '/admin/settings', label: 'Settings', icon: Settings },
     ],
   },
@@ -106,6 +108,11 @@ export const adminSections: AdminNavSection[] = [
 
 export const issueItems: AdminNavItem[] = [
   { href: '/admin/issues', label: 'Problem reports', icon: LifeBuoy, exact: true },
+];
+
+/* Outgoing message monitor — ADMIN, SUPER_ADMIN and SUPPORT. */
+export const notificationItems: AdminNavItem[] = [
+  { href: '/admin/notifications', label: 'Notifications', icon: Bell },
 ];
 
 export const warehouseItems: AdminNavItem[] = [
@@ -129,6 +136,7 @@ export function isNavItemActive(item: Pick<AdminNavItem, 'href' | 'exact'>, path
 
 const ALL_ITEMS: AdminNavItem[] = [
   ...overviewItems,
+  ...notificationItems,
   ...adminSections.flatMap((section) => section.items),
   ...warehouseItems,
 ];

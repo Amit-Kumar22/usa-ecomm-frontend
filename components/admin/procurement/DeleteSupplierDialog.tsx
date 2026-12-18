@@ -37,7 +37,7 @@ export default function DeleteSupplierDialog({
         {error && <div className="auth-error" style={{ margin: '12px 0', textAlign: 'left' }} role="alert">{error}</div>}
 
         <div className="btn-row" style={{ justifyContent: 'center' }}>
-          <button type="button" className="btn ghost" onClick={onCancel} disabled={deleting}>
+          <button data-modal-close type="button" className="btn ghost" onClick={onCancel} disabled={deleting}>
             Cancel
           </button>
           <button

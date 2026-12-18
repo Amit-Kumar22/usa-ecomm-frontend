@@ -180,7 +180,7 @@ export default function SupplierForm({
               {editing ? 'Update supplier information. Bank details are only replaced when re-entered.' : 'Create a new supplier record for procurement.'}
             </p>
           </div>
-          <button
+          <button data-modal-close
             type="button"
             className="icon-btn"
             onClick={onClose}
@@ -422,7 +422,7 @@ export default function SupplierForm({
         )}
 
         <div className="modal-actions">
-          <button type="button" className="btn ghost" onClick={onClose} disabled={submitting}>
+          <button data-modal-close type="button" className="btn ghost" onClick={onClose} disabled={submitting}>
             Cancel
           </button>
           <button type="submit" className="btn primary" disabled={submitting || loadingExisting || loadFailed}>

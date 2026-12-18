@@ -4,6 +4,7 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { isWarehouseRole } from '../../lib/authHelpers';
+import { loginUrlWithRedirect } from '../../lib/safeRedirect';
 
 export default function ProtectedRoute({
   children,
@@ -24,7 +25,7 @@ export default function ProtectedRoute({
   React.useEffect(() => {
     if (loading) return;
     if (!isAuthenticated) {
-      router.replace('/login');
+      router.replace(loginUrlWithRedirect(`${window.location.pathname}${window.location.search}`));
       return;
     }
     if (requireAdmin && !isAdmin) {

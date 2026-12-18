@@ -379,7 +379,7 @@ export default function ProductImages({
               </dl>
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setEditing(null)} disabled={savingEdit}>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setEditing(null)} disabled={savingEdit}>
                 Cancel
               </button>
               <button type="submit" className="btn primary" disabled={savingEdit}>
@@ -399,7 +399,7 @@ export default function ProductImages({
               {removingLastImageOfActive && ' This is the only image — an ACTIVE product must have at least one.'}
             </p>
             <div className="btn-row">
-              <button type="button" className="btn ghost" onClick={() => setConfirmDelete(null)} disabled={deleting}>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setConfirmDelete(null)} disabled={deleting}>
                 Cancel
               </button>
               <button type="button" className="btn" style={{ background: '#b42318', color: '#fff' }} onClick={handleDelete} disabled={deleting}>

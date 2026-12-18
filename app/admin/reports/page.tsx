@@ -1,183 +1,182 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
 import AdminLayout from '../../../components/admin/AdminLayout';
+import ReportViewer from '../../../components/admin/reports/ReportViewer';
 import { useAuth } from '../../../context/AuthContext';
-import { getAdminDashboard } from '../../../services/admin/admin-dashboard.service';
-import type { AdminDashboardRange, AdminDashboardResponse } from '../../../types/admin-dashboard.types';
+import { adminReportService } from '../../../services/admin/admin-report.service';
+import {
+  DEFAULT_REPORT_RANGE,
+  isReportRange,
+  sameQuery,
+  toReportError,
+  validateCustomRange,
+  type ReportError,
+} from '../../../lib/admin-reports';
+import type { ReportInfo, ReportQuery } from '../../../types/admin-report.types';
 
-const REPORT_TABS = [
-  'Sales',
-  'Products sales',
-  'Inventory value',
-  'Gross margin',
-  'Coupons',
-  'Shipping cost',
-  'Refunds',
-  'GST export',
-];
+/*
+ * Admin Reports (ADMIN and SUPER_ADMIN only — AdminLayout requires an admin role).
+ * One tab per report from GET /admin/reports. The open report and its period live
+ * in the URL (?report=sales&range=…&from=…&to=…), so refresh, Back/Forward and
+ * shared links all show the same view.
+ */
 
-function moneyAmount(value?: { amount?: number | string; currency?: string } | null): string {
-  if (!value) return '$0.00';
-  const amount = Number(value.amount ?? 0);
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: value.currency || 'USD',
-    maximumFractionDigits: 2,
-  }).format(amount);
+function readQuery(range: string | null, from: string | null, to: string | null): ReportQuery {
+  if (!isReportRange(range)) return { range: DEFAULT_REPORT_RANGE };
+  if (range !== 'CUSTOM') return { range };
+  return validateCustomRange(from ?? '', to ?? '')
+    ? { range: DEFAULT_REPORT_RANGE }
+    : { range, from: from as string, to: to as string };
 }
 
 function ReportsInner() {
-  const { accessToken } = useAuth();
-  const [activeTab, setActiveTab] = useState('Sales');
-  const [range, setRange] = useState<AdminDashboardRange>('LAST_30_DAYS');
-  const [data, setData] = useState<AdminDashboardResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { accessToken, logout } = useAuth();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
+  // Selection lives in state; the URL mirrors it (see select()). A real navigation
+  // (sidebar link, Back/Forward) changes searchParams and resets the state from it.
+  const paramsKey = searchParams.toString();
+  const [selection, setSelection] = useState(() => ({
+    report: searchParams.get('report'),
+    query: readQuery(searchParams.get('range'), searchParams.get('from'), searchParams.get('to')),
+  }));
   useEffect(() => {
-    if (!accessToken) {
-      setLoading(false);
-      setError('Please sign in to view reports.');
-      return;
-    }
+    const params = new URLSearchParams(paramsKey);
+    const next = {
+      report: params.get('report'),
+      query: readQuery(params.get('range'), params.get('from'), params.get('to')),
+    };
+    setSelection((prev) => (prev.report === next.report && sameQuery(prev.query, next.query) ? prev : next));
+  }, [paramsKey]);
+  const { query } = selection;
+
+  const [reports, setReports] = useState<ReportInfo[] | null>(null);
+  const [listLoading, setListLoading] = useState(true);
+  const [listError, setListError] = useState<ReportError | null>(null);
+  const [listReload, setListReload] = useState(0);
+
+  // The report list is loaded once (and again only on Retry).
+  useEffect(() => {
+    if (!accessToken) return;
     const controller = new AbortController();
-    let active = true;
-    setLoading(true);
-    setError('');
-    getAdminDashboard({ range }, accessToken, controller.signal)
-      .then((response) => {
-        if (active && !controller.signal.aborted) setData(response);
+    setListLoading(true);
+    setListError(null);
+    adminReportService
+      .list(accessToken, controller.signal)
+      .then((list) => {
+        if (!controller.signal.aborted) setReports(Array.isArray(list) ? list : []);
       })
       .catch((cause: unknown) => {
-        if (active && !controller.signal.aborted) {
-          setError(cause instanceof Error ? cause.message : 'Failed to load report');
-        }
+        if (controller.signal.aborted) return;
+        const failure = toReportError(cause, 'list');
+        setListError(failure);
+        if (failure.status === 401) logout();
       })
       .finally(() => {
-        if (active && !controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setListLoading(false);
       });
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [accessToken, range]);
+    return () => controller.abort();
+  }, [accessToken, listReload, logout]);
 
-  const totalOrders = data?.orders ?? 0;
-  const revenue = data?.revenue;
-  const netRevenue = data?.netRevenue;
-  const refunds = data?.refunds;
+  const activeKey = selection.report ?? reports?.[0]?.report ?? null;
+  const active = activeKey ? reports?.find((r) => r.report === activeKey) : undefined;
 
-  const downloadCsv = () => {
-    if (!data) return;
-    const rows = [
-      ['Date', 'Orders', 'Revenue', 'Net revenue', 'Refunds'],
-      [data.from, totalOrders, String(revenue?.amount ?? 0), String(netRevenue?.amount ?? 0), String(refunds?.amount ?? 0)],
-    ];
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `sales-report-${data.from}-${data.to}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const select = useCallback((report: string, next: ReportQuery) => {
+    setSelection({ report, query: next });
+    const params = new URLSearchParams({ report });
+    if (next.range !== DEFAULT_REPORT_RANGE) params.set('range', next.range);
+    if (next.range === 'CUSTOM' && next.from && next.to) {
+      params.set('from', next.from);
+      params.set('to', next.to);
+    }
+    // Keep the address shareable without a Next.js navigation (no server round trip).
+    window.history.replaceState(window.history.state, '', `${pathname}?${params.toString()}`);
+  }, [pathname]);
 
-  const rangeLabel = useMemo(() => {
-    if (!data) return 'Loading...';
-    return `${data.from} to ${data.to}`;
-  }, [data]);
+  // Switching tabs keeps the selected period.
+  const openReport = useCallback((report: string) => {
+    if (report !== activeKey) select(report, query);
+  }, [activeKey, select, query]);
+
+  const changeQuery = useCallback((next: ReportQuery) => {
+    if (activeKey && !sameQuery(next, query)) select(activeKey, next);
+  }, [activeKey, select, query]);
 
   return (
-    <>
+    <div className="reports-page">
       <div className="report-page-head">
         <h1 className="page-title">Reports</h1>
       </div>
 
-      <nav className="report-tabs" aria-label="Report types">
-        {REPORT_TABS.map((tab) => (
-          <button
-            key={tab}
-            type="button"
-            className={`report-tab ${activeTab === tab ? 'active' : ''}`}
-            onClick={() => setActiveTab(tab)}
-          >
-            {tab}
-          </button>
-        ))}
-      </nav>
-
-      {error && <div className="auth-error" style={{ marginBottom: 12 }}>{error}</div>}
-
-      <div className="report-toolbar">
-        <div className="report-range">
-          <span>{rangeLabel}</span>
-          <button type="button" onClick={() => setRange('LAST_7_DAYS')}>Nov 1</button>
-          <button type="button" onClick={() => setRange('LAST_30_DAYS')}>Nov 30</button>
+      {listError ? (
+        <div className="auth-error report-alert" role="alert">
+          <span>{listError.message}</span>
+          {listError.status !== 401 && listError.status !== 403 && (
+            <button type="button" className="report-btn report-btn-outline" onClick={() => setListReload((n) => n + 1)}>
+              Retry
+            </button>
+          )}
         </div>
-        <div className="report-actions">
-          <button type="button" className="btn ghost small" onClick={downloadCsv} disabled={!data || loading}>
-            Download CSV
-          </button>
-          <button type="button" className="btn primary small" onClick={downloadCsv} disabled={!data || loading}>
-            Download Excel
-          </button>
+      ) : listLoading || !reports ? (
+        <div className="report-tabs" aria-busy="true" aria-label="Loading reports">
+          {Array.from({ length: 8 }, (_, i) => <span key={i} className="report-tab report-tab-skeleton" />)}
         </div>
-      </div>
+      ) : reports.length === 0 ? (
+        <div className="report-summary-card">
+          <div className="report-empty" role="status">
+            <strong>No reports available</strong>
+            <span>There are no reports to show for your account.</span>
+          </div>
+        </div>
+      ) : (
+        <>
+          <nav className="report-tabs" role="tablist" aria-label="Report types">
+            {reports.map((info) => (
+              <button
+                key={info.report}
+                type="button"
+                role="tab"
+                aria-selected={info.report === activeKey}
+                className={`report-tab ${info.report === activeKey ? 'active' : ''}`}
+                onClick={() => openReport(info.report)}
+                title={info.description}
+              >
+                {info.title}
+              </button>
+            ))}
+          </nav>
 
-      <div className="report-summary-card">
-        <h2>{activeTab === 'Sales' ? 'Sales by day' : activeTab}</h2>
-        {loading ? (
-          <div className="report-loading">Loading report...</div>
-        ) : data ? (
-          <>
-            <p>{rangeLabel}</p>
-            <div className="table-wrap">
-              <table className="report-data-table">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Orders</th>
-                    <th>Items</th>
-                    <th>Discounts</th>
-                    <th>Revenue</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td>{data.from}</td>
-                    <td>{totalOrders}</td>
-                    <td>{data.conversion.placed}</td>
-                    <td>{moneyAmount(refunds)}</td>
-                    <td>{moneyAmount(revenue)}</td>
-                  </tr>
-                  <tr>
-                    <td>{data.to}</td>
-                    <td>{data.conversion.paid}</td>
-                    <td>{data.conversion.placed - data.conversion.paid}</td>
-                    <td>$0.00</td>
-                    <td>{moneyAmount(netRevenue)}</td>
-                  </tr>
-                  <tr className="report-total-row">
-                    <td>Total</td>
-                    <td>{totalOrders}</td>
-                    <td>{data.conversion.placed}</td>
-                    <td>{moneyAmount(refunds)}</td>
-                    <td>{moneyAmount(revenue)}</td>
-                  </tr>
-                </tbody>
-              </table>
+          {active ? (
+            <ReportViewer
+              key={active.report}
+              reportKey={active.report}
+              info={active}
+              query={query}
+              onQueryChange={changeQuery}
+            />
+          ) : (
+            <div className="report-summary-card">
+              <div className="report-empty" role="alert">
+                <strong>Report not found</strong>
+                <span>“{activeKey}” is not one of the available reports. Choose a report above.</span>
+              </div>
             </div>
-          </>
-        ) : (
-          <div className="report-loading">No report data available.</div>
-        )}
-      </div>
-    </>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 
 export default function AdminReportsPage() {
-  return <AdminLayout><ReportsInner /></AdminLayout>;
+  return (
+    <AdminLayout>
+      <Suspense fallback={null}>
+        <ReportsInner />
+      </Suspense>
+    </AdminLayout>
+  );
 }

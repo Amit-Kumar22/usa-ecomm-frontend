@@ -9,6 +9,7 @@ import {
   EyeOff,
   FilePlus2,
   FileText,
+  RefreshCw,
   Search,
   X,
 } from 'lucide-react';
@@ -28,53 +29,51 @@ import {
 import PageStatusBadge from '../../../components/admin/pages/PageStatusBadge';
 import PagePreviewModal from '../../../components/admin/pages/PagePreviewModal';
 import PublishConfirmModal from '../../../components/admin/pages/PublishConfirmModal';
+import {
+  CmsAccessBlocked,
+  formatCmsDate,
+  getApiMessage,
+  getApiStatus,
+  useCmsToast,
+} from '../../../components/admin/pages/cmsShared';
 
 type StatusFilter = 'all' | 'published' | 'draft' | 'not-created';
 
-interface MergedAdminPageRow extends AdminPageSummary {
+interface PageRow extends AdminPageSummary {
   description: string;
-}
-
-function formatDate(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
 }
 
 function PagesInner() {
   const { accessToken } = useAuth();
+  const { showToast, toastNode } = useCmsToast();
   const [rawPages, setRawPages] = useState<AdminPageSummary[]>([]);
-  const [publishedAtMap, setPublishedAtMap] = useState<Record<string, string | null>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
+  const [blockedStatus, setBlockedStatus] = useState<401 | 403 | null>(null);
 
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
-  // Preview modal state
-  const [previewOpen, setPreviewOpen] = useState(false);
-  const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState('');
-  const [previewPage, setPreviewPage] = useState<AdminPage | null>(null);
+  // View modal state
+  const [viewOpen, setViewOpen] = useState(false);
+  const [viewLoading, setViewLoading] = useState(false);
+  const [viewError, setViewError] = useState('');
+  const [viewPage, setViewPage] = useState<AdminPage | null>(null);
 
-  // Publish / Unpublish confirmation state
+  // Quick publish / unpublish confirmation
   const [toggleTarget, setToggleTarget] = useState<{
-    row: MergedAdminPageRow;
+    row: PageRow;
     targetPublished: boolean;
   } | null>(null);
   const [toggling, setToggling] = useState(false);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3200);
+  const handleAuthError = (err: unknown): boolean => {
+    const status = getApiStatus(err);
+    if (status === 401 || status === 403) {
+      setBlockedStatus(status);
+      return true;
+    }
+    return false;
   };
 
   const loadPages = useCallback(async () => {
@@ -82,27 +81,11 @@ function PagesInner() {
     setLoading(true);
     setError('');
     try {
-      const list = await getAdminPages(accessToken);
-      setRawPages(list);
-
-      // Fetch publishedAt for existing published pages in parallel without failing the list
-      const existing = list.filter((p) => p.exists);
-      if (existing.length > 0) {
-        const details = await Promise.allSettled(
-          existing.map((p) => getAdminPageBySlug(p.slug, accessToken)),
-        );
-        const nextMap: Record<string, string | null> = {};
-        details.forEach((res, i) => {
-          if (res.status === 'fulfilled') {
-            nextMap[existing[i].slug] = res.value.publishedAt ?? null;
-          }
-        });
-        setPublishedAtMap(nextMap);
-      } else {
-        setPublishedAtMap({});
-      }
+      setRawPages(await getAdminPages(accessToken));
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to load website pages');
+      const status = getApiStatus(err);
+      if (status === 401 || status === 403) setBlockedStatus(status);
+      else setError(getApiMessage(err, 'Failed to load website pages.'));
     } finally {
       setLoading(false);
     }
@@ -112,56 +95,57 @@ function PagesInner() {
     loadPages();
   }, [loadPages]);
 
-  const mergedRows = useMemo<MergedAdminPageRow[]>(() => {
+  // The API returns all five pages; keep the fixed order and fill in a page
+  // the response somehow omits as "not created" rather than dropping it.
+  const rows = useMemo<PageRow[]>(() => {
     const bySlug = new Map(rawPages.map((p) => [p.slug, p]));
     return SUPPORTED_PAGES.map((meta) => {
       const remote = bySlug.get(meta.slug);
+      const exists = remote?.exists ?? false;
       return {
         slug: meta.slug,
         title: remote?.title?.trim() || meta.defaultTitle,
-        exists: remote?.exists ?? false,
-        published: Boolean(remote?.exists && remote?.published),
+        exists,
+        published: Boolean(exists && remote?.published),
         updatedAt: remote?.updatedAt ?? null,
-        publishedAt: remote?.publishedAt ?? publishedAtMap[meta.slug] ?? null,
         description: meta.description,
       };
     });
-  }, [rawPages, publishedAtMap]);
+  }, [rawPages]);
 
-  const counts = useMemo(() => {
-    return {
-      total: mergedRows.length,
-      published: mergedRows.filter((r) => r.exists && r.published).length,
-      draft: mergedRows.filter((r) => r.exists && !r.published).length,
-      notCreated: mergedRows.filter((r) => !r.exists).length,
-    };
-  }, [mergedRows]);
+  const counts = useMemo(() => ({
+    total: rows.length,
+    published: rows.filter((r) => r.exists && r.published).length,
+    draft: rows.filter((r) => r.exists && !r.published).length,
+    notCreated: rows.filter((r) => !r.exists).length,
+  }), [rows]);
 
   const filteredRows = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return mergedRows.filter((r) => {
-      if (q && !`${r.title} ${r.slug} ${r.description}`.toLowerCase().includes(q)) {
-        return false;
-      }
+    return rows.filter((r) => {
+      if (q && !`${r.title} ${r.slug} ${r.description}`.toLowerCase().includes(q)) return false;
       if (statusFilter === 'published') return r.exists && r.published;
       if (statusFilter === 'draft') return r.exists && !r.published;
       if (statusFilter === 'not-created') return !r.exists;
       return true;
     });
-  }, [mergedRows, query, statusFilter]);
+  }, [rows, query, statusFilter]);
 
-  const openPreview = async (row: MergedAdminPageRow) => {
-    setPreviewOpen(true);
-    setPreviewLoading(true);
-    setPreviewError('');
-    setPreviewPage(null);
+  const openView = async (row: PageRow) => {
+    setViewOpen(true);
+    setViewLoading(true);
+    setViewError('');
+    setViewPage(null);
     try {
-      const detail = await getAdminPageBySlug(row.slug, accessToken);
-      setPreviewPage(detail);
+      setViewPage(await getAdminPageBySlug(row.slug, accessToken));
     } catch (err: unknown) {
-      setPreviewError(err instanceof Error ? err.message : 'Failed to load page preview');
+      if (handleAuthError(err)) {
+        setViewOpen(false);
+        return;
+      }
+      setViewError(getApiMessage(err, 'Failed to load the page.'));
     } finally {
-      setPreviewLoading(false);
+      setViewLoading(false);
     }
   };
 
@@ -169,14 +153,12 @@ function PagesInner() {
     if (!toggleTarget || !accessToken) return;
     const { row, targetPublished } = toggleTarget;
     setToggling(true);
-    setError('');
 
     try {
+      // PUT replaces the whole page, so send the current content back unchanged.
       const detail = await getAdminPageBySlug(row.slug, accessToken);
       if (targetPublished && !detail.body?.trim()) {
-        setError(
-          `Cannot publish "${detail.title}" without content. Please edit the page and add content first.`,
-        );
+        showToast('error', `"${detail.title || row.title}" has no content yet. Edit the page and add content before publishing.`);
         setToggleTarget(null);
         return;
       }
@@ -196,88 +178,98 @@ function PagesInner() {
       invalidatePublicPagesCache();
       setToggleTarget(null);
       showToast(
+        'success',
         targetPublished
-          ? `"${row.title}" is now published on the public website.`
-          : `"${row.title}" has been unpublished and moved to Draft.`,
+          ? `"${row.title}" is now published on the website.`
+          : `"${row.title}" was unpublished and moved to Draft.`,
       );
       await loadPages();
     } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : `Failed to ${targetPublished ? 'publish' : 'unpublish'} "${row.title}".`,
-      );
       setToggleTarget(null);
+      if (handleAuthError(err)) return;
+      showToast(
+        'error',
+        getApiMessage(err, `Failed to ${targetPublished ? 'publish' : 'unpublish'} "${row.title}".`),
+      );
     } finally {
       setToggling(false);
     }
   };
 
+  const header = (
+    <div className="cms-list-head">
+      <div>
+        <h1 className="page-title">Content pages</h1>
+        <p className="page-sub" style={{ marginBottom: 0 }}>
+          Create, edit and publish the About, Shipping, Refund, Privacy and Terms pages shown on the storefront.
+        </p>
+      </div>
+      {!blockedStatus && (
+        <button
+          type="button"
+          className="btn ghost small"
+          onClick={loadPages}
+          disabled={loading}
+        >
+          <RefreshCw size={14} className={loading ? 'spin' : undefined} /> Refresh
+        </button>
+      )}
+    </div>
+  );
+
+  if (blockedStatus) {
+    return (
+      <>
+        {header}
+        <CmsAccessBlocked status={blockedStatus} />
+      </>
+    );
+  }
+
   return (
     <>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: 12,
-          flexWrap: 'wrap',
-          marginBottom: 18,
-        }}
-      >
-        <div>
-          <h1 className="page-title">Website Pages &amp; Policies</h1>
-          <p className="page-sub" style={{ marginBottom: 0 }}>
-            Create, edit, and publish About, Shipping, Refund, Privacy, and Terms pages shown in the storefront footer.
-          </p>
-        </div>
-      </div>
+      {header}
 
-      {/* KPI Summary Cards */}
       <div className="kpi-grid">
         <div className="kpi-card">
-          <div className="kpi-label">Supported Pages</div>
-          <div className="kpi-value">{counts.total}</div>
+          <div className="kpi-label">Pages</div>
+          <div className="kpi-value">{loading ? '—' : counts.total}</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">Published</div>
-          <div className="kpi-value green">{counts.published}</div>
+          <div className="kpi-value green">{loading ? '—' : counts.published}</div>
         </div>
         <div className="kpi-card">
           <div className="kpi-label">Draft</div>
-          <div className="kpi-value saffron">{counts.draft}</div>
+          <div className="kpi-value saffron">{loading ? '—' : counts.draft}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Not Created</div>
+          <div className="kpi-label">Not created</div>
           <div className="kpi-value" style={{ color: 'var(--muted)' }}>
-            {counts.notCreated}
+            {loading ? '—' : counts.notCreated}
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="auth-error" style={{ marginBottom: 16 }}>
-          {error}
-        </div>
-      )}
-
-      {toast && (
-        <div className="auth-success" style={{ marginBottom: 16 }}>
-          {toast}
+        <div className="auth-error cms-inline-error">
+          <span>{error}</span>
+          <button type="button" className="btn ghost small" onClick={loadPages}>
+            <RefreshCw size={13} /> Try again
+          </button>
         </div>
       )}
 
       <div className="panel">
         <div className="panel-head">
-          <h3>Storefront Pages ({filteredRows.length})</h3>
-          <div className="panel-actions" style={{ gap: 8 }}>
-            <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-              <Search size={14} style={{ position: 'absolute', left: 10, color: 'var(--muted)' }} />
+          <h3>Storefront pages ({filteredRows.length})</h3>
+          <div className="panel-actions cms-list-filters">
+            <div className="cms-search">
+              <Search size={14} />
               <input
                 placeholder="Search title or slug..."
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                style={{ paddingLeft: 30, minWidth: 200 }}
                 aria-label="Search pages"
               />
             </div>
@@ -290,7 +282,7 @@ function PagesInner() {
               <option value="all">All statuses</option>
               <option value="published">Published</option>
               <option value="draft">Draft</option>
-              <option value="not-created">Not Created</option>
+              <option value="not-created">Not created</option>
             </select>
 
             {(query || statusFilter !== 'all') && (
@@ -309,14 +301,14 @@ function PagesInner() {
         </div>
 
         <div className="table-wrap">
-          <table className="data-table">
+          <table className="data-table cms-pages-table">
             <thead>
               <tr>
-                <th>Page Title</th>
+                <th>Page title</th>
                 <th>Slug</th>
                 <th>Status</th>
-                <th>Last Updated</th>
-                <th>Published At</th>
+                <th>Existence</th>
+                <th>Last updated</th>
                 <th className="text-right">Actions</th>
               </tr>
             </thead>
@@ -327,7 +319,7 @@ function PagesInner() {
                     <td><div className="skeleton" style={{ width: 150, height: 16, borderRadius: 6 }} /></td>
                     <td><div className="skeleton" style={{ width: 110, height: 14, borderRadius: 6 }} /></td>
                     <td><div className="skeleton" style={{ width: 74, height: 22, borderRadius: 999 }} /></td>
-                    <td><div className="skeleton" style={{ width: 120, height: 14, borderRadius: 6 }} /></td>
+                    <td><div className="skeleton" style={{ width: 84, height: 22, borderRadius: 999 }} /></td>
                     <td><div className="skeleton" style={{ width: 120, height: 14, borderRadius: 6 }} /></td>
                     <td><div className="skeleton" style={{ width: 140, height: 28, borderRadius: 8, marginLeft: 'auto' }} /></td>
                   </tr>
@@ -335,123 +327,86 @@ function PagesInner() {
               ) : filteredRows.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="muted" style={{ textAlign: 'center', padding: '32px 12px' }}>
-                    No pages match your search or status filter.
+                    {rows.length && (query || statusFilter !== 'all')
+                      ? 'No pages match your search or status filter.'
+                      : 'No pages to show.'}
                   </td>
                 </tr>
               ) : (
-                filteredRows.map((row) => (
-                  <tr key={row.slug}>
-                    <td>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                        <span
-                          style={{
-                            width: 34,
-                            height: 34,
-                            borderRadius: 9,
-                            background: 'var(--cream)',
-                            color: 'var(--green-dark)',
-                            display: 'grid',
-                            placeItems: 'center',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <FileText size={16} />
-                        </span>
-                        <div>
-                          <div style={{ fontWeight: 600, color: 'var(--ink)' }}>{row.title}</div>
-                          <small className="muted">{row.description}</small>
+                filteredRows.map((row) => {
+                  const editHref = `/admin/pages/${encodeURIComponent(row.slug)}`;
+                  return (
+                    <tr key={row.slug}>
+                      <td data-label="Page title">
+                        <div className="cms-page-cell">
+                          <span className="cms-page-icon"><FileText size={16} /></span>
+                          <div>
+                            <div className="cms-page-name">{row.title}</div>
+                            <small className="muted">{row.description}</small>
+                          </div>
                         </div>
-                      </div>
-                    </td>
-                    <td>
-                      <code
-                        style={{
-                          fontSize: 12,
-                          background: '#f4f1ea',
-                          padding: '3px 8px',
-                          borderRadius: 6,
-                          color: 'var(--green-dark)',
-                        }}
-                      >
-                        /pages/{row.slug}
-                      </code>
-                    </td>
-                    <td>
-                      <PageStatusBadge exists={row.exists} published={row.published} />
-                    </td>
-                    <td style={{ fontSize: 13, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-                      {row.exists ? formatDate(row.updatedAt) : '—'}
-                    </td>
-                    <td style={{ fontSize: 13, color: 'var(--muted)', whiteSpace: 'nowrap' }}>
-                      {row.exists && row.published ? formatDate(row.publishedAt) : '—'}
-                    </td>
-                    <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                        {!row.exists ? (
-                          <Link
-                            href={`/admin/pages/${encodeURIComponent(row.slug)}`}
-                            className="btn primary small"
-                          >
-                            <FilePlus2 size={14} /> Create
-                          </Link>
-                        ) : (
-                          <>
-                            <Link
-                              href={`/admin/pages/${encodeURIComponent(row.slug)}`}
-                              className="icon-btn"
-                              title="Edit page"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                            >
-                              <Edit3 size={14} /> Edit
+                      </td>
+                      <td data-label="Slug">
+                        <code className="cms-slug">{row.slug}</code>
+                      </td>
+                      <td data-label="Status">
+                        {row.exists
+                          ? <PageStatusBadge exists published={row.published} />
+                          : <span className="muted">—</span>}
+                      </td>
+                      <td data-label="Existence">
+                        {row.exists
+                          ? <span className="badge cms-badge-created">Created</span>
+                          : <PageStatusBadge exists={false} published={false} />}
+                      </td>
+                      <td data-label="Last updated" className="cms-date-cell">
+                        {row.exists ? formatCmsDate(row.updatedAt) : '—'}
+                      </td>
+                      <td data-label="Actions">
+                        <div className="row-actions cms-row-actions">
+                          {!row.exists ? (
+                            <Link href={editHref} className="btn primary small">
+                              <FilePlus2 size={14} /> Create page
                             </Link>
-                            <button
-                              type="button"
-                              className="icon-btn"
-                              onClick={() => openPreview(row)}
-                              title="Preview Markdown"
-                              style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
-                            >
-                              <Eye size={14} /> Preview
-                            </button>
-                            {row.published ? (
+                          ) : (
+                            <>
+                              <Link href={editHref} className="icon-btn cms-action" title="Edit page">
+                                <Edit3 size={14} /> Edit
+                              </Link>
                               <button
                                 type="button"
-                                className="icon-btn"
-                                style={{
-                                  background: '#fdf0dc',
-                                  color: '#9a6210',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 5,
-                                }}
-                                onClick={() => setToggleTarget({ row, targetPublished: false })}
-                                title="Unpublish page"
+                                className="icon-btn cms-action"
+                                onClick={() => openView(row)}
+                                title="View page"
                               >
-                                <EyeOff size={14} /> Unpublish
+                                <Eye size={14} /> View
                               </button>
-                            ) : (
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                style={{
-                                  background: '#e8f5ee',
-                                  color: 'var(--green-dark)',
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: 5,
-                                }}
-                                onClick={() => setToggleTarget({ row, targetPublished: true })}
-                                title="Publish page"
-                              >
-                                <CheckCircle2 size={14} /> Publish
-                              </button>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                              {row.published ? (
+                                <button
+                                  type="button"
+                                  className="icon-btn cms-action is-unpublish"
+                                  onClick={() => setToggleTarget({ row, targetPublished: false })}
+                                  title="Unpublish page"
+                                >
+                                  <EyeOff size={14} /> Unpublish
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  className="icon-btn cms-action is-publish"
+                                  onClick={() => setToggleTarget({ row, targetPublished: true })}
+                                  title="Publish page"
+                                >
+                                  <CheckCircle2 size={14} /> Publish
+                                </button>
+                              )}
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -459,11 +414,11 @@ function PagesInner() {
       </div>
 
       <PagePreviewModal
-        open={previewOpen}
-        loading={previewLoading}
-        error={previewError}
-        page={previewPage}
-        onClose={() => setPreviewOpen(false)}
+        open={viewOpen}
+        loading={viewLoading}
+        error={viewError}
+        page={viewPage}
+        onClose={() => setViewOpen(false)}
       />
 
       <PublishConfirmModal
@@ -474,6 +429,8 @@ function PagesInner() {
         onCancel={() => setToggleTarget(null)}
         onConfirm={confirmToggleStatus}
       />
+
+      {toastNode}
     </>
   );
 }

@@ -138,7 +138,7 @@ export default function SalesTaxRuleForm({
                 <Pencil size={14} /> Edit Rule
               </button>
             )}
-            <button
+            <button data-modal-close
               type="button"
               className="icon-btn duties-modal-close"
               onClick={handleClose}

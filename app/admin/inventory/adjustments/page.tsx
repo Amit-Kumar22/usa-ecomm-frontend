@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { formatMoney } from '../../../../lib/payments';
@@ -241,9 +240,6 @@ function AdjustmentApprovalsInner() {
           <h1 className="page-title">Stock Adjustments</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>Request batch stock changes and review adjustment decisions.</p>
         </div>
-        <Link href="/admin/inventory" className="btn ghost">
-          <ArrowLeft size={16} /> Back to Inventory
-        </Link>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
@@ -403,7 +399,7 @@ function AdjustmentApprovalsInner() {
               ))}
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setViewTarget(null)}>Close</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setViewTarget(null)}>Close</button>
             </div>
           </div>
         </div>
@@ -434,7 +430,7 @@ function AdjustmentApprovalsInner() {
               />
             </label>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setDecisionTarget(null)} disabled={saving}>Cancel</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setDecisionTarget(null)} disabled={saving}>Cancel</button>
               <button
                 type="submit"
                 className="btn primary"
@@ -487,7 +483,7 @@ function AdjustmentApprovalsInner() {
             </label>
             <p className="warehouse-note">Some adjustments are applied immediately; others require ADMIN approval. The backend response determines the status.</p>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setRequestOpen(false)} disabled={requesting}>Cancel</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setRequestOpen(false)} disabled={requesting}>Cancel</button>
               <button type="submit" className="btn primary" disabled={!selectedBatch || !quantityDelta || !adjustmentReason.trim() || requesting}>Review adjustment</button>
             </div>
           </form>
@@ -502,7 +498,7 @@ function AdjustmentApprovalsInner() {
             <p className="muted">{adjustmentReason}</p>
             {requestError && <div className="auth-error" role="alert">{requestError}</div>}
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setRequestConfirmOpen(false)} disabled={requesting}>Back</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setRequestConfirmOpen(false)} disabled={requesting}>Back</button>
               <button type="button" className="btn primary" onClick={() => void submitAdjustment()} disabled={requesting}>
                 {requesting ? 'Submitting…' : 'Confirm adjustment'}
               </button>

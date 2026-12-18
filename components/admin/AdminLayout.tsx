@@ -5,6 +5,8 @@ import Link from 'next/link';
 import AdminSidebar from './AdminSidebar';
 import AdminHeader from './AdminHeader';
 import ProtectedRoute from '../auth/ProtectedRoute';
+import { AdminBackProvider, useAdminNavTrail } from './AdminBackButton';
+import AdminOverlayManager from './AdminOverlayManager';
 
 export default function AdminLayout({
   children,
@@ -16,6 +18,7 @@ export default function AdminLayout({
   requireWarehouse?: boolean;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  useAdminNavTrail();
 
   useEffect(() => {
     document.body.style.overflow = sidebarOpen ? 'hidden' : '';
@@ -46,6 +49,8 @@ export default function AdminLayout({
       requireStaff={allowStaff && !requireWarehouse}
       requireWarehouse={requireWarehouse}
     >
+      <AdminBackProvider>
+      <AdminOverlayManager />
       <div className="admin-shell">
         <AdminSidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
         {sidebarOpen && (
@@ -65,6 +70,7 @@ export default function AdminLayout({
           </footer>
         </div>
       </div>
+      </AdminBackProvider>
     </ProtectedRoute>
   );
 }

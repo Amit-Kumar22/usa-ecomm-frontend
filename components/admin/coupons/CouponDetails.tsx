@@ -61,7 +61,7 @@ export default function CouponDetails({ open, couponId, token, onClose, onEdit }
       <div className="modal" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
           <h3 style={{ margin: 0 }}>Coupon Details</h3>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>
@@ -95,7 +95,7 @@ export default function CouponDetails({ open, couponId, token, onClose, onEdit }
         ) : null}
 
         <div style={{ padding: '14px 0 0', borderTop: '1px solid var(--line)', marginTop: 16, display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-          <button type="button" className="btn ghost" onClick={onClose}>Close</button>
+          <button data-modal-close type="button" className="btn ghost" onClick={onClose}>Close</button>
           {coupon && (
             <button type="button" className="btn primary" onClick={() => onEdit(coupon)}>Edit Coupon</button>
           )}

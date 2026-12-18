@@ -8,11 +8,12 @@ import {
   Edit3,
   Loader2,
   RotateCcw,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { adminProductService } from '../../../services/admin/admin-product.service';
 import { toAdminError, type AdminErrorInfo } from '../../../lib/admin-api-errors';
-import type { AdminCategory, CategoryProductType } from '../../../types/category.types';
+import type { AdminCategory } from '../../../types/category.types';
 import {
   ALLERGEN_OPTIONS,
   APPAREL_GENDER_OPTIONS,
@@ -31,6 +32,10 @@ import ProductVariants from './ProductVariants';
 import ProductImages from './ProductImages';
 import ProductDetailsView from './ProductDetailsView';
 import AdminErrorAlert from './AdminErrorAlert';
+import { categoryPath, getCategoryProductType } from '../../../lib/product-categories';
+import AiProductDraftDialog from './AiProductDraftDialog';
+import aiStyles from './AiProductDraft.module.css';
+import type { AiDraftFormValues } from '../../../lib/product-ai-draft';
 
 export type ProductModalTab =
   | 'basic'
@@ -52,6 +57,8 @@ interface ProductFormProps {
   categoriesLoading?: boolean;
   categoriesError?: string;
   token: string | null;
+  /** From GET /admin/catalog/products/ai-draft; shows "Fill with AI" when creating a product. */
+  aiDraftEnabled?: boolean;
   onClose: () => void;
   onSaved: () => void;
 }
@@ -235,51 +242,6 @@ function slugify(input: string): string {
     .slice(0, 80);
 }
 
-function normalizeCategoryProductType(value?: CategoryProductType | null): ProductType | null {
-  if (value === 'FOOD') return 'FOOD';
-  if (value === 'APPAREL' || value === 'CLOTHING') return 'APPAREL';
-  return null;
-}
-
-function getCategoryProductType(
-  category: AdminCategory,
-  categories: AdminCategory[],
-): ProductType | null {
-  let current: AdminCategory | undefined = category;
-  const visited = new Set<string>();
-
-  while (current && !visited.has(current.publicId)) {
-    visited.add(current.publicId);
-    const mappedType = normalizeCategoryProductType(current.productType);
-    if (mappedType) return mappedType;
-    current = current.parentId
-      ? categories.find((candidate) => candidate.publicId === current?.parentId)
-      : undefined;
-  }
-
-  return null;
-}
-
-function categoryPath(
-  category: AdminCategory,
-  categories: AdminCategory[],
-): string {
-  const productType = getCategoryProductType(category, categories);
-  const path = [category.name];
-  let current: AdminCategory | undefined = category;
-  const visited = new Set<string>([category.publicId]);
-
-  while (current?.parentId) {
-    const parent = categories.find((candidate) => candidate.publicId === current?.parentId);
-    if (!parent || visited.has(parent.publicId) || !productType || getCategoryProductType(parent, categories) !== productType) break;
-    visited.add(parent.publicId);
-    path.unshift(parent.name);
-    current = parent;
-  }
-
-  return path.join(' / ');
-}
-
 export function getPublishChecklistErrors(
   product: AdminProduct | null,
   categories: AdminCategory[],
@@ -367,6 +329,7 @@ export default function ProductForm({
   categoriesLoading = false,
   categoriesError = '',
   token,
+  aiDraftEnabled = false,
   onClose,
   onSaved,
 }: ProductFormProps) {
@@ -383,6 +346,7 @@ export default function ProductForm({
   const [slugTouched, setSlugTouched] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<ProductStatus | null>(null);
+  const [aiDraftOpen, setAiDraftOpen] = useState(false);
   const busyRef = useRef(false);
   /** Plain-text error (client-side validation). API errors go through setErrorInfo(toAdminError(...)). */
   const setError = (message: string) => setErrorInfo(message ? { message, details: [] } : null);
@@ -420,6 +384,7 @@ export default function ProductForm({
     setPublishBlocked(false);
     setPendingStatus(null);
     setLoadFailed(false);
+    setAiDraftOpen(false);
     setSlugTouched(initialMode !== 'create');
 
     if (initialMode === 'create') {
@@ -452,9 +417,8 @@ export default function ProductForm({
     }));
   };
 
-  const changeProductType = (productType: ProductType) => {
-    if (isReadOnly) return;
-    setForm((previous) => {
+  /** Switches type, keeping the category only if it fits and clearing the other type's details. */
+  const withProductType = (previous: FormState, productType: ProductType): FormState => {
       if (previous.productType === productType) return previous;
       const currentCategory = categories.find((category) => category.publicId === previous.categoryId);
       const currentCategoryType = currentCategory
@@ -488,8 +452,32 @@ export default function ProductForm({
               sizeChart: { ...emptySizeChart },
             }),
       };
-    });
+  };
+
+  const changeProductType = (productType: ProductType) => {
+    if (isReadOnly) return;
+    setForm((previous) => withProductType(previous, productType));
     setError('');
+  };
+
+  /** Merges reviewed AI suggestions into the form. Nothing is saved until the admin clicks Save. */
+  const applyAiDraft = (values: AiDraftFormValues, appliedCount: number) => {
+    if (isReadOnly) return;
+    setForm((previous) => {
+      const { productType, nutrition, ...fields } = values;
+      let next = productType ? withProductType(previous, productType) : previous;
+      next = { ...next, ...fields };
+      if (nutrition) next = { ...next, nutrition: { ...next.nutrition, ...nutrition } };
+      if (fields.name && mode === 'create' && !slugTouched) next = { ...next, slug: slugify(fields.name) };
+      return next;
+    });
+    setAiDraftOpen(false);
+    setTab('basic');
+    setError('');
+    setSuccess(
+      `AI suggestions applied to ${appliedCount} field${appliedCount === 1 ? '' : 's'}. Review every tab, then click Save changes. `
+      + 'Price, cost, stock, weight and expiry are added by you in Variants after saving.',
+    );
   };
 
   const buildPayload = (): ProductRequest => {
@@ -778,7 +766,7 @@ export default function ProductForm({
                 <Edit3 size={14} /> Edit
               </button>
             )}
-            <button
+            <button data-modal-close
               type="button"
               className="icon-btn"
               onClick={onClose}
@@ -802,7 +790,21 @@ export default function ProductForm({
             background: '#fffdf8',
           }}
         >
-          <div style={{ fontSize: 13, fontWeight: 700, marginBottom: 8 }}>Product type *</div>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+            <div style={{ fontSize: 13, fontWeight: 700 }}>Product type *</div>
+            {mode === 'create' && aiDraftEnabled && (
+              <button
+                type="button"
+                className={aiStyles.trigger}
+                onClick={() => setAiDraftOpen(true)}
+                disabled={loading || saving}
+                title="Upload photos and notes; AI suggests details for you to review"
+              >
+                <Sparkles size={14} aria-hidden="true" />
+                Fill with AI
+              </button>
+            )}
+          </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
             {([
               { value: 'FOOD' as const, label: 'FOOD', description: 'Food and grocery products' },
@@ -1887,7 +1889,7 @@ export default function ProductForm({
                   ? `Archive "${product.name}"? It will be hidden from the storefront.`
                   : `Move "${product.name}" back to Draft?${product.status === 'ACTIVE' ? ' It will be hidden from the storefront.' : ''}`}
               </span>
-              <button type="button" className="btn ghost small" onClick={() => setPendingStatus(null)} disabled={publishing}>
+              <button data-modal-close type="button" className="btn ghost small" onClick={() => setPendingStatus(null)} disabled={publishing}>
                 Cancel
               </button>
               <button type="button" className="btn dark small" onClick={() => handleStatusChange(pendingStatus, true)} disabled={publishing}>
@@ -1935,7 +1937,7 @@ export default function ProductForm({
           )}
 
           <div style={{ display: 'flex', gap: 10 }}>
-            <button
+            <button data-modal-close
               type="button"
               className="btn ghost"
               onClick={onClose}
@@ -1960,6 +1962,18 @@ export default function ProductForm({
           </div>
         </div>
       </div>
+
+      {mode === 'create' && aiDraftEnabled && !isReadOnly && (
+        <AiProductDraftDialog
+          open={aiDraftOpen}
+          token={token}
+          categories={categories}
+          initialProductType={form.productType}
+          currentForm={form}
+          onApply={applyAiDraft}
+          onClose={() => setAiDraftOpen(false)}
+        />
+      )}
     </div>
   );
 }

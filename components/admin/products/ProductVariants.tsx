@@ -520,7 +520,7 @@ export default function ProductVariants({
             </label>
 
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={saving}>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={saving}>
                 Cancel
               </button>
               <button type="submit" className="btn primary" disabled={saving}>
@@ -542,7 +542,7 @@ export default function ProductVariants({
               )}
             </p>
             <div className="btn-row">
-              <button type="button" className="btn ghost" onClick={() => setConfirmDelete(null)} disabled={deleting}>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setConfirmDelete(null)} disabled={deleting}>
                 Cancel
               </button>
               <button

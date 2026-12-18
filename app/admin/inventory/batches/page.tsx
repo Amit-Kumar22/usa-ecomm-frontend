@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { formatDateTime, formatMoney } from '../../../../lib/payments';
@@ -23,7 +22,6 @@ import { batchService } from '../../../../services/inventory/batch.service';
 import { createBatchWriteOff, refreshWarehouseStockForSkus, submitBatchQC } from '../../../../services/warehouse.service';
 import type { InventoryBatch } from '../../../../types/inventory.types';
 import type { WarehouseQcRequest, WarehouseWriteOffRequest } from '../../../../types/warehouse.types';
-
 
 function BatchesInner() {
   const { accessToken, logout } = useAuth();
@@ -220,9 +218,6 @@ function BatchesInner() {
           <p className="page-sub" style={{ marginBottom: 0 }}>Inventory batches, QC status, and expiry tracking.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/admin/inventory" className="btn ghost small">
-            <ArrowLeft size={14} /> Back to Inventory
-          </Link>
           <button type="button" className="btn ghost small" onClick={() => setReloadKey((key) => key + 1)} disabled={loading}>
             Refresh
           </button>
@@ -420,7 +415,7 @@ function BatchesInner() {
               ))}
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setViewTarget(null)}>Close</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setViewTarget(null)}>Close</button>
             </div>
           </div>
         </div>
@@ -466,7 +461,7 @@ function BatchesInner() {
               </>
             )}
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setActionTarget(null)} disabled={submittingAction}>Cancel</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setActionTarget(null)} disabled={submittingAction}>Cancel</button>
               <button type="submit" className="btn primary" disabled={submittingAction}>
                 {submittingAction ? 'Submitting…' : actionType === 'qc' ? 'Submit inspection' : 'Confirm write-off'}
               </button>

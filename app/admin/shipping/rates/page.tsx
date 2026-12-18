@@ -1,14 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
-import {
-  AlertCircle,
-  ArrowLeft,
-  CheckCircle2,
-  RefreshCw,
-  SlidersHorizontal,
-} from 'lucide-react';
+import { AlertCircle, CheckCircle2, RefreshCw, SlidersHorizontal } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import ShippingZoneFilters, {
   type ShippingStatusFilter,
@@ -109,9 +102,6 @@ function ShippingRatesInner() {
           <button type="button" className="btn ghost small" onClick={refresh} disabled={loading}>
             <RefreshCw size={14} className={loading ? 'spin' : undefined} /> Refresh
           </button>
-          <Link className="btn ghost small" href="/admin/shipping/zones">
-            <ArrowLeft size={14} /> Shipping Zones
-          </Link>
         </div>
       </div>
 

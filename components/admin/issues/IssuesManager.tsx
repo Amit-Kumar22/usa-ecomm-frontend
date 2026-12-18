@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ArrowLeft, CheckCircle2, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import IssueFilters from './IssueFilters';
 import IssueStatusTabs from './IssueStatusTabs';
 import IssueDetailsDrawer from './IssueDetailsDrawer';
@@ -137,9 +136,6 @@ export default function IssuesManager({ initialStatus }: IssuesManagerProps) {
           </p>
         </div>
         <div className="issues-page-actions">
-          <Link href="/admin/orders" className="btn ghost small">
-            <ArrowLeft size={14} /> Back to Orders
-          </Link>
           <button type="button" className="btn ghost small" onClick={refresh} disabled={loading}>
             <RefreshCw size={14} className={loading ? 'spin' : undefined} /> Refresh
           </button>

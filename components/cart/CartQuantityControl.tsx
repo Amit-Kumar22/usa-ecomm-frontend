@@ -15,6 +15,8 @@ interface CartQuantityControlProps {
   addLabel?: React.ReactNode;
   iconSize?: number;
   ariaLabel?: string;
+  /** Label for the in-cart quantity stepper (the add button uses ariaLabel). */
+  stepperLabel?: string;
   onAdded?: () => void;
 }
 
@@ -28,6 +30,7 @@ export default function CartQuantityControl({
   addLabel = 'Add to cart',
   iconSize = 16,
   ariaLabel,
+  stepperLabel,
   onAdded,
 }: CartQuantityControlProps) {
   const { requireAuth } = useAuth();
@@ -76,7 +79,7 @@ export default function CartQuantityControl({
         className={`qty-stepper ${stepperClassName}`.trim()}
         onClick={stop}
         role="group"
-        aria-label={ariaLabel ?? 'Cart quantity'}
+        aria-label={stepperLabel ?? `In cart, quantity ${item.quantity}`}
       >
         <button
           type="button"

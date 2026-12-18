@@ -183,7 +183,7 @@ export default function OrderActions({
                 <h3>{copy.title}</h3>
                 <p className="muted">Order {order.order?.orderNumber || '—'}</p>
               </div>
-              <button
+              <button data-modal-close
                 type="button"
                 className="icon-btn"
                 onClick={close}

@@ -8,6 +8,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { adminProductService } from '../../../services/admin/admin-product.service';
 import { adminCategoryService } from '../../../services/admin/admin-category.service';
 import { adminCollectionService } from '../../../services/admin/admin-collection.service';
+import { adminProductAiDraftService } from '../../../services/admin/admin-product-ai-draft.service';
 import type { AdminCategory } from '../../../types/category.types';
 import type { AdminProductSummary, ProductStatus } from '../../../types/product.types';
 import type { CsvImportReport } from '../../../types/product-csv.types';
@@ -69,6 +70,9 @@ function ProductsInner() {
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<AdminProductSummary | null>(null);
 
+  // "Fill with AI" is shown only when the backend reports AI drafting as enabled.
+  const [aiDraftEnabled, setAiDraftEnabled] = useState(false);
+
   // CSV import / export state
   const [exporting, setExporting] = useState(false);
   const exportingRef = useRef(false);
@@ -92,6 +96,24 @@ function ProductsInner() {
     }, 300);
     return () => clearTimeout(t);
   }, [query]);
+
+  // Check AI draft availability once per page load (hidden while loading or on error).
+  useEffect(() => {
+    if (!accessToken) return;
+    const controller = new AbortController();
+    adminProductAiDraftService
+      .status(accessToken, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) setAiDraftEnabled(res?.enabled === true);
+      })
+      .catch((cause: unknown) => {
+        if (controller.signal.aborted) return;
+        setAiDraftEnabled(false);
+        // Not fatal: the product form still works without AI.
+        console.warn('AI product drafts unavailable:', cause instanceof Error ? cause.message : cause);
+      });
+    return () => controller.abort();
+  }, [accessToken]);
 
   // Load categories once
   useEffect(() => {
@@ -396,6 +418,7 @@ function ProductsInner() {
         categoriesLoading={categoriesLoading}
         categoriesError={categoriesError}
         token={accessToken}
+        aiDraftEnabled={aiDraftEnabled}
         onClose={() => setModalOpen(false)}
         onSaved={refreshAll}
       />
@@ -408,7 +431,7 @@ function ProductsInner() {
               “{archiveTarget.name}” will be hidden from the storefront. You can publish it again later.
             </p>
             <div className="btn-row">
-              <button type="button" className="btn ghost" onClick={() => setArchiveTarget(null)}>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setArchiveTarget(null)}>
                 Cancel
               </button>
               <button

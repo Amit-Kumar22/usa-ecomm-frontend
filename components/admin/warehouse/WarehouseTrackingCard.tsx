@@ -236,7 +236,7 @@ export default function WarehouseTrackingCard({
               <input type="datetime-local" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} required disabled={busy} />
             </label>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={busy}>Cancel</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={busy}>Cancel</button>
               <button type="submit" className="btn primary" disabled={busy || !description.trim() || !occurredAt}>
                 {busy ? <Loader2 size={14} className="spin" /> : <Radio size={14} />}
                 {busy ? 'Submitting…' : 'Submit Update'}

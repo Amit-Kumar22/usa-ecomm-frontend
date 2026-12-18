@@ -1,9 +1,8 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { AlertCircle, ArrowLeft, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../../../../components/admin/AdminLayout';
 import WarehouseOrderOverview from '../../../../../components/admin/warehouse/WarehouseOrderOverview';
 import WarehousePickingCard from '../../../../../components/admin/warehouse/WarehousePickingCard';
@@ -80,9 +79,6 @@ function WarehouseOrderInner({ orderId }: { orderId: string }) {
     <>
       <div className="warehouse-page-head">
         <div>
-          <Link href="/admin/warehouse/orders" className="warehouse-back-link">
-            <ArrowLeft size={14} /> Fulfillment queue
-          </Link>
           <p className="page-sub" style={{ marginBottom: 0 }}>
             Pick, pack, book and dispatch this order using the live warehouse workflow.
           </p>

@@ -37,7 +37,7 @@ export default function PublishConfirmModal({
           )}
         </p>
         <div className="btn-row">
-          <button
+          <button data-modal-close
             type="button"
             className="btn ghost"
             onClick={onCancel}

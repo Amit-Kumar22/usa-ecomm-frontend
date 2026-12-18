@@ -6,6 +6,7 @@ import { authService } from '../services/auth.service';
 import { accountService } from '../services/account.service';
 import { tokenStorage } from '../lib/tokenStorage';
 import { getCartToken } from '../lib/cartStorage';
+import { safeRedirectPath } from '../lib/safeRedirect';
 import { normalizeAuthResponse, isAdminRole, isStaffRole, isSuperAdminRole, isWarehouseRole } from '../lib/authHelpers';
 import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, PendingAction } from '../types/auth.types';
 import type { CustomerProfile } from '../types/customer-profile.types';
@@ -25,7 +26,8 @@ interface AuthContextValue {
   authModalOpen: boolean;
   openAuthModal: (pending?: PendingAction) => void;
   closeAuthModal: () => void;
-  login: (data: LoginRequest) => Promise<AuthSession | null>;
+  /** redirectTo: a same-site path a customer returns to after signing in (default "/"). */
+  login: (data: LoginRequest, options?: { redirectTo?: string | null }) => Promise<AuthSession | null>;
   register: (data: RegisterRequest) => Promise<unknown>;
   verifyEmail: (email: string, code: string) => Promise<AuthSession | null>;
   logout: () => void;
@@ -158,7 +160,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const login = useCallback(async (data: LoginRequest) => {
+  const login = useCallback(async (data: LoginRequest, options?: { redirectTo?: string | null }) => {
     if (loginSubmittingRef.current) {
       return null;
     }
@@ -180,7 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (isAdminRole(role) || isSuperAdminRole(role)) {
         router.push('/admin/dashboard');
       } else {
-        router.push('/');
+        router.push(safeRedirectPath(options?.redirectTo) ?? '/');
       }
       return session;
     } catch (err) {

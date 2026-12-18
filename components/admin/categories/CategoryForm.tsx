@@ -204,7 +204,7 @@ export default function CategoryForm({
                 ? category?.name || 'Category Details'
                 : `Edit: ${category?.name || 'Category'}`}
           </h3>
-          <button
+          <button data-modal-close
             type="button"
             className="icon-btn"
             onClick={onClose}

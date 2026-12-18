@@ -295,7 +295,10 @@ export default function ProfilePage() {
           </Link>
         </div>
         <div className="profile-settings-info">
-          Back-in-stock alert preferences are not available in this settings view yet.
+          Get notified when sold-out products are back.{' '}
+          <Link className="profile-settings-text-link" href="/account/stock-alerts">
+            My stock alerts <ChevronRight size={15} />
+          </Link>
         </div>
       </section>
 

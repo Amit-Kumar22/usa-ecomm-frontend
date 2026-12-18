@@ -1,18 +1,16 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  ArrowLeft,
   Calendar,
   CheckCircle2,
   ExternalLink,
   EyeOff,
+  RefreshCw,
   Save,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import type { ApiError } from '../../../lib/api';
 import {
   getAdminPageBySlug,
   updateAdminPage,
@@ -24,8 +22,16 @@ import {
   type AdminPage,
 } from '../../../types/page.types';
 import PageStatusBadge from './PageStatusBadge';
+import { useAdminBackOverride } from '../AdminBackButton';
 import MarkdownEditor from './MarkdownEditor';
 import PublishConfirmModal from './PublishConfirmModal';
+import {
+  CmsAccessBlocked,
+  formatCmsDate,
+  getApiMessage,
+  getApiStatus,
+  useCmsToast,
+} from './cmsShared';
 
 interface PageEditorProps {
   slug: string;
@@ -37,19 +43,6 @@ interface EditorValues {
   seoTitle: string;
   seoDescription: string;
   published: boolean;
-}
-
-function formatTimestamp(iso?: string | null): string {
-  if (!iso) return '—';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
 }
 
 export default function PageEditor({ slug }: PageEditorProps) {
@@ -72,17 +65,17 @@ export default function PageEditor({ slug }: PageEditorProps) {
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
+  // A load failure (other than "not created yet") must block saving, or a
+  // PUT with the empty form would overwrite the real page.
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [blockedStatus, setBlockedStatus] = useState<401 | 403 | null>(null);
+  const { showToast, toastNode } = useCmsToast();
   const [confirmState, setConfirmState] = useState<{
     open: boolean;
     targetPublished: boolean;
   }>({ open: false, targetPublished: true });
-  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
-
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3400);
-  };
+  // Where to go once the admin confirms discarding unsaved changes.
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
 
   const serialize = (v: EditorValues) =>
     JSON.stringify({
@@ -109,6 +102,25 @@ export default function PageEditor({ slug }: PageEditorProps) {
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [isDirty]);
 
+  // Catch in-app link clicks (sidebar, header, breadcrumbs) while there are
+  // unsaved changes. Capture phase runs before Next's <Link> handler.
+  useEffect(() => {
+    if (!isDirty) return;
+    const onClick = (e: MouseEvent) => {
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      const anchor = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+      if (!anchor || anchor.target === '_blank' || anchor.hasAttribute('download')) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      if (url.pathname === window.location.pathname && url.search === window.location.search) return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPendingHref(`${url.pathname}${url.search}${url.hash}`);
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [isDirty]);
+
   const loadPage = useCallback(async () => {
     if (!accessToken || !validSlug) {
       setLoading(false);
@@ -117,6 +129,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
 
     setLoading(true);
     setError('');
+    setLoadFailed(false);
     try {
       const data = await getAdminPageBySlug(slug, accessToken);
       const initial: EditorValues = {
@@ -134,9 +147,11 @@ export default function PageEditor({ slug }: PageEditorProps) {
       setValues(initial);
       setSavedSnapshot(serialize(initial));
     } catch (err: unknown) {
-      const apiErr = err as ApiError;
-      if (apiErr?.status === 404) {
-        // Supported slug has not been written yet (exists=false) -> initialize empty Create state
+      const status = getApiStatus(err);
+      if (status === 401 || status === 403) {
+        setBlockedStatus(status);
+      } else if (status === 404) {
+        // Supported slug has not been written yet (exists=false) -> empty Create state
         const initial: EditorValues = {
           title: supportedMeta?.defaultTitle ?? '',
           body: '',
@@ -149,7 +164,8 @@ export default function PageEditor({ slug }: PageEditorProps) {
         setValues(initial);
         setSavedSnapshot(serialize(initial));
       } else {
-        setError(apiErr?.message || 'Failed to load page details');
+        setLoadFailed(true);
+        setError(getApiMessage(err, 'Failed to load page details.'));
       }
     } finally {
       setLoading(false);
@@ -183,25 +199,25 @@ export default function PageEditor({ slug }: PageEditorProps) {
   };
 
   const performSave = async (targetPublished: boolean) => {
-    if (!accessToken || saving) return;
+    if (!accessToken || saving || loading || loadFailed) return;
 
     const validationError = validateBeforeSave(targetPublished);
     if (validationError) {
-      setError(validationError);
+      showToast('error', validationError);
       setConfirmState({ open: false, targetPublished });
       return;
     }
 
     setSaving(true);
-    setError('');
     try {
       const saved = await updateAdminPage(
         slug,
         {
           title: values.title.trim(),
           body: values.body,
-          seoTitle: values.seoTitle.trim() || undefined,
-          seoDescription: values.seoDescription.trim() || undefined,
+          // Send empty strings (not undefined) so clearing a field is saved.
+          seoTitle: values.seoTitle.trim(),
+          seoDescription: values.seoDescription.trim(),
           published: targetPublished,
         },
         accessToken,
@@ -226,13 +242,19 @@ export default function PageEditor({ slug }: PageEditorProps) {
       setConfirmState({ open: false, targetPublished });
 
       showToast(
+        'success',
         saved.published
-          ? `"${nextValues.title}" saved and published to the storefront.`
+          ? `"${nextValues.title}" saved and published on the website.`
           : `"${nextValues.title}" saved as Draft (not publicly visible).`,
       );
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to save page');
       setConfirmState({ open: false, targetPublished });
+      const status = getApiStatus(err);
+      if (status === 401 || status === 403) {
+        setBlockedStatus(status);
+        return;
+      }
+      showToast('error', getApiMessage(err, 'Failed to save the page. Your changes are still here; try again.'));
     } finally {
       setSaving(false);
     }
@@ -240,11 +262,18 @@ export default function PageEditor({ slug }: PageEditorProps) {
 
   const handleBack = () => {
     if (isDirty) {
-      setLeaveConfirmOpen(true);
+      setPendingHref('/admin/pages');
     } else {
       router.push('/admin/pages');
     }
   };
+
+  // The common header back icon runs this, so unsaved changes still ask first.
+  useAdminBackOverride(handleBack);
+
+  if (blockedStatus) {
+    return <CmsAccessBlocked status={blockedStatus} />;
+  }
 
   if (!validSlug) {
     return (
@@ -253,9 +282,6 @@ export default function PageEditor({ slug }: PageEditorProps) {
         <p className="muted">
           The slug <code>{slug}</code> is not one of the five supported website pages.
         </p>
-        <Link href="/admin/pages" className="btn primary small">
-          <ArrowLeft size={14} /> Back to Pages
-        </Link>
       </div>
     );
   }
@@ -266,10 +292,6 @@ export default function PageEditor({ slug }: PageEditorProps) {
       <div className="cms-header">
         <div>
           <div className="cms-breadcrumb">
-            <button type="button" className="cms-back-btn" onClick={handleBack}>
-              <ArrowLeft size={15} /> Back to Pages
-            </button>
-            <span>·</span>
             <code>/pages/{slug}</code>
             <PageStatusBadge exists={exists} published={values.published} />
             {isDirty && (
@@ -300,7 +322,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
               <button
                 type="button"
                 className="btn ghost small"
-                disabled={saving || loading}
+                disabled={saving || loading || loadFailed}
                 onClick={() => setConfirmState({ open: true, targetPublished: false })}
               >
                 <EyeOff size={14} /> Unpublish
@@ -308,10 +330,10 @@ export default function PageEditor({ slug }: PageEditorProps) {
               <button
                 type="button"
                 className="btn primary small"
-                disabled={saving || loading}
+                disabled={saving || loading || loadFailed}
                 onClick={() => performSave(true)}
               >
-                <Save size={14} /> {saving ? 'Updating...' : 'Update Published Page'}
+                <Save size={14} /> {saving ? 'Saving...' : 'Save Changes'}
               </button>
             </>
           ) : (
@@ -319,19 +341,19 @@ export default function PageEditor({ slug }: PageEditorProps) {
               <button
                 type="button"
                 className="btn ghost small"
-                disabled={saving || loading}
+                disabled={saving || loading || loadFailed}
                 onClick={() => performSave(false)}
               >
-                <Save size={14} /> {saving ? 'Saving...' : 'Save Draft'}
+                <Save size={14} /> {saving ? 'Saving...' : 'Save as Draft'}
               </button>
               <button
                 type="button"
                 className="btn primary small"
-                disabled={saving || loading}
+                disabled={saving || loading || loadFailed}
                 onClick={() => {
                   const err = validateBeforeSave(true);
                   if (err) {
-                    setError(err);
+                    showToast('error', err);
                     return;
                   }
                   setConfirmState({ open: true, targetPublished: true });
@@ -345,14 +367,16 @@ export default function PageEditor({ slug }: PageEditorProps) {
       </div>
 
       {error && (
-        <div className="auth-error" style={{ marginBottom: 16 }}>
-          {error}
-        </div>
-      )}
-
-      {toast && (
-        <div className="auth-success" style={{ marginBottom: 16 }}>
-          {toast}
+        <div className="auth-error cms-inline-error">
+          <span>
+            {error}
+            {loadFailed && ' Saving is disabled until the page loads, so existing content is not overwritten.'}
+          </span>
+          {loadFailed && (
+            <button type="button" className="btn ghost small" onClick={loadPage}>
+              <RefreshCw size={13} /> Try again
+            </button>
+          )}
         </div>
       )}
 
@@ -378,7 +402,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
                 <input
                   value={values.title}
                   maxLength={120}
-                  disabled={saving}
+                  disabled={saving || loadFailed}
                   onChange={(e) => setValues({ ...values, title: e.target.value })}
                   placeholder={supportedMeta?.defaultTitle}
                   required
@@ -402,7 +426,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
             </div>
             <MarkdownEditor
               value={values.body}
-              disabled={saving}
+              disabled={saving || loadFailed}
               onChange={(body) => setValues({ ...values, body })}
             />
           </div>
@@ -434,13 +458,13 @@ export default function PageEditor({ slug }: PageEditorProps) {
                       <input
                         type="checkbox"
                         checked={values.published}
-                        disabled={saving}
+                        disabled={saving || loadFailed}
                         onChange={(e) => {
                           const wantPublish = e.target.checked;
                           if (wantPublish) {
                             const err = validateBeforeSave(true);
                             if (err) {
-                              setError(err);
+                              showToast('error', err);
                               return;
                             }
                           }
@@ -454,13 +478,13 @@ export default function PageEditor({ slug }: PageEditorProps) {
                 <div>
                   <small className="muted">Last Updated</small>
                   <div className="cms-meta-date">
-                    <Calendar size={13} /> {formatTimestamp(pageMeta.updatedAt)}
+                    <Calendar size={13} /> {formatCmsDate(pageMeta.updatedAt)}
                   </div>
                 </div>
                 <div>
                   <small className="muted">Published At</small>
                   <div className="cms-meta-date">
-                    <Calendar size={13} /> {formatTimestamp(pageMeta.publishedAt)}
+                    <Calendar size={13} /> {formatCmsDate(pageMeta.publishedAt)}
                   </div>
                 </div>
               </div>
@@ -479,7 +503,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
                   <input
                     value={values.seoTitle}
                     maxLength={70}
-                    disabled={saving}
+                    disabled={saving || loadFailed}
                     onChange={(e) => setValues({ ...values, seoTitle: e.target.value })}
                     placeholder={`${values.title || supportedMeta?.defaultTitle} | Bihar Basket`}
                   />
@@ -496,7 +520,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
                     rows={4}
                     value={values.seoDescription}
                     maxLength={170}
-                    disabled={saving}
+                    disabled={saving || loadFailed}
                     onChange={(e) =>
                       setValues({ ...values, seoDescription: e.target.value })
                     }
@@ -518,18 +542,20 @@ export default function PageEditor({ slug }: PageEditorProps) {
         onConfirm={() => performSave(confirmState.targetPublished)}
       />
 
-      {leaveConfirmOpen && (
-        <div className="modal-backdrop" onClick={() => setLeaveConfirmOpen(false)}>
+      {toastNode}
+
+      {pendingHref && (
+        <div className="modal-backdrop" onClick={() => setPendingHref(null)}>
           <div className="confirm-box" onClick={(e) => e.stopPropagation()}>
             <h3>Discard unsaved changes?</h3>
             <p className="muted">
               You have unsaved edits on <strong>“{values.title || slug}”</strong>. Leave without saving?
             </p>
             <div className="btn-row">
-              <button
+              <button data-modal-close
                 type="button"
                 className="btn ghost"
-                onClick={() => setLeaveConfirmOpen(false)}
+                onClick={() => setPendingHref(null)}
               >
                 Stay in Editor
               </button>
@@ -537,7 +563,13 @@ export default function PageEditor({ slug }: PageEditorProps) {
                 type="button"
                 className="btn"
                 style={{ background: '#b42318', color: '#fff' }}
-                onClick={() => router.push('/admin/pages')}
+                onClick={() => {
+                  const href = pendingHref;
+                  // Reset the snapshot first so the link guard lets this navigation through.
+                  setSavedSnapshot(serialize(values));
+                  setPendingHref(null);
+                  router.push(href);
+                }}
               >
                 Discard &amp; Leave
               </button>

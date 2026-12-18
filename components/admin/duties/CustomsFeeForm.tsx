@@ -86,7 +86,7 @@ export default function CustomsFeeForm({
               Fixed processing and brokerage fee charged per order. Use 0 for no fee.
             </p>
           </div>
-          <button
+          <button data-modal-close
             type="button"
             className="icon-btn duties-modal-close"
             onClick={handleClose}
@@ -119,7 +119,7 @@ export default function CustomsFeeForm({
         </form>
 
         <div className="duties-modal-foot">
-          <button type="button" className="btn ghost" onClick={handleClose} disabled={saving}>
+          <button data-modal-close type="button" className="btn ghost" onClick={handleClose} disabled={saving}>
             Cancel
           </button>
           <button

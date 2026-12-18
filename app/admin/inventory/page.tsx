@@ -2,7 +2,10 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { SlidersHorizontal } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
+import AdminBackButton from '../../../components/admin/AdminBackButton';
 import { useAuth } from '../../../context/AuthContext';
 import { stockService } from '../../../services/inventory/stock.service';
 import { nearExpiryService } from '../../../services/inventory/near-expiry.service';
@@ -10,8 +13,17 @@ import { adjustmentService } from '../../../services/inventory/adjustment.servic
 import { movementService } from '../../../services/inventory/movement.service';
 import type { InventoryStockItem, InventoryBatch, InventoryAdjustment, InventoryMovement } from '../../../types/inventory.types';
 
+// Same sections and links as before; only their presentation changed.
+const INVENTORY_TABS = [
+  { href: '/admin/inventory', label: 'Stock by variant', showPending: false },
+  { href: '/admin/inventory/batches', label: 'Batches & expiry', showPending: false },
+  { href: '/admin/inventory/adjustments', label: 'Approvals', showPending: true },
+  { href: '/admin/inventory/movements', label: 'Movements', showPending: false },
+];
+
 function StockDashboardInner() {
   const { accessToken } = useAuth();
+  const pathname = usePathname();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -97,23 +109,45 @@ function StockDashboardInner() {
 
   return (
     <>
-      <div className="inventory-page-head">
+      <header className="admin-page-head">
         <h1 className="page-title">Inventory</h1>
-        <Link href="/admin/inventory/adjustments" className="btn primary small">
-          Adjust stock
-        </Link>
+        {!loading && (
+          <span className="admin-page-count">{totalSkus.toLocaleString()} SKU{totalSkus === 1 ? '' : 's'}</span>
+        )}
+      </header>
+
+      <div className="admin-toolbar">
+        <div className="admin-toolbar-actions">
+          <AdminBackButton inline />
+          <span className="admin-toolbar-divider" aria-hidden="true" />
+          <Link href="/admin/inventory/adjustments" className="btn primary small admin-toolbar-action">
+            <SlidersHorizontal size={14} aria-hidden="true" /> Adjust stock
+          </Link>
+        </div>
+
+        <nav className="admin-tabs" aria-label="Inventory sections">
+          <div className="admin-tabs-track">
+            {INVENTORY_TABS.map((tab) => {
+              const active = pathname === tab.href;
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  className={`admin-tab${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                >
+                  {tab.label}
+                  {tab.showPending && (
+                    <span className="admin-tab-count" aria-label={`${pendingCount} pending`}>{pendingCount}</span>
+                  )}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
       </div>
 
       {error && <div className="auth-error" style={{ marginBottom: 14 }}>{error}</div>}
-
-      <nav className="inventory-tabs" aria-label="Inventory sections">
-        <Link href="/admin/inventory" className="inventory-tab active">Stock by variant</Link>
-        <Link href="/admin/inventory/batches" className="inventory-tab">Batches &amp; expiry</Link>
-        <Link href="/admin/inventory/adjustments" className="inventory-tab">
-          Approvals <span>{pendingCount}</span>
-        </Link>
-        <Link href="/admin/inventory/movements" className="inventory-tab">Movements</Link>
-      </nav>
 
       <div className="inventory-stock-panel">
         <div className="table-wrap">

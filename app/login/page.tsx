@@ -1,9 +1,17 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import LoginForm from '../../components/auth/LoginForm';
+import { safeRedirectPath } from '../../lib/safeRedirect';
 
 export default function LoginPage() {
+  // ?redirect=/products/x returns the customer there after signing in.
+  const [redirectTo, setRedirectTo] = useState<string | null>(null);
+  useEffect(() => {
+    setRedirectTo(safeRedirectPath(new URLSearchParams(window.location.search).get('redirect')));
+  }, []);
+
   return (
     <main className="auth-page auth-login-page">
       <section className="auth-login-promo">
@@ -29,7 +37,7 @@ export default function LoginPage() {
           <h1>Welcome back</h1>
           <p className="auth-sub">Sign in to continue shopping.</p>
           <div className="auth-login-divider"><span>Sign in with email</span></div>
-          <LoginForm />
+          <LoginForm redirectTo={redirectTo} />
         </div>
       </section>
     </main>

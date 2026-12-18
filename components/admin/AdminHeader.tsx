@@ -5,11 +5,13 @@ import { usePathname } from 'next/navigation';
 import { ChevronDown, ChevronRight, LogOut, Menu, UserCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getAdminBreadcrumb } from './adminNav';
+import AdminBackButton, { useAdminBackInlineActive } from './AdminBackButton';
 
 export default function AdminHeader({ onMenuClick }: { onMenuClick?: () => void }) {
   const { user, logout } = useAuth();
   const pathname = usePathname();
   const [profileOpen, setProfileOpen] = useState(false);
+  const pageHasOwnBack = useAdminBackInlineActive();
   const profileRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -44,6 +46,7 @@ export default function AdminHeader({ onMenuClick }: { onMenuClick?: () => void 
       >
         <Menu size={19} />
       </button>
+      {!pageHasOwnBack && <AdminBackButton className="admin-header-back" />}
       <div className="admin-header-title">
         <nav className="admin-breadcrumb" aria-label="Breadcrumb">
           <span className="admin-breadcrumb-root">Admin</span>

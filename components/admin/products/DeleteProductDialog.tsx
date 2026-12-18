@@ -34,7 +34,7 @@ export default function DeleteProductDialog({
           </div>
         )}
         <div className="btn-row">
-          <button type="button" className="btn ghost" onClick={onCancel} disabled={deleting}>
+          <button data-modal-close type="button" className="btn ghost" onClick={onCancel} disabled={deleting}>
             Cancel
           </button>
           <button

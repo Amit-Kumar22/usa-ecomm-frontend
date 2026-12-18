@@ -9,6 +9,7 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  ImageIcon,
   Italic,
   Link2,
   List,
@@ -34,7 +35,7 @@ export default function MarkdownEditor({
   maxLength = 200000,
 }: MarkdownEditorProps) {
   const [tab, setTab] = useState<EditorTab>('edit');
-  const [linkPopoverOpen, setLinkPopoverOpen] = useState(false);
+  const [popover, setPopover] = useState<'link' | 'image' | null>(null);
   const [linkText, setLinkText] = useState('');
   const [linkUrl, setLinkUrl] = useState('https://');
   const [linkError, setLinkError] = useState('');
@@ -111,22 +112,31 @@ export default function MarkdownEditor({
     });
   };
 
-  const handleInsertLink = (e: React.FormEvent) => {
+  const handleInsert = (e: React.FormEvent) => {
     e.preventDefault();
     const cleanUrl = sanitizeMarkdownUrl(linkUrl);
-    if (!cleanUrl) {
-      setLinkError('Please enter a valid http(s), mailto, tel, or relative (/) URL.');
-      return;
+    if (popover === 'image') {
+      // The storefront renderer only shows http(s) and site-relative images.
+      if (!cleanUrl || !/^(https?:\/\/|\/)/.test(cleanUrl)) {
+        setLinkError('Please enter an http(s) or site-relative (/) image URL.');
+        return;
+      }
+      const alt = linkText.trim().replace(/[[\]]/g, '') || 'Image';
+      insertAroundSelection('![', `](${cleanUrl})`, alt);
+    } else {
+      if (!cleanUrl) {
+        setLinkError('Please enter a valid http(s), mailto, tel, or relative (/) URL.');
+        return;
+      }
+      insertAroundSelection('[', `](${cleanUrl})`, linkText.trim() || cleanUrl);
     }
-    const label = linkText.trim() || cleanUrl;
-    insertAroundSelection('[', `](${cleanUrl})`, label);
-    setLinkPopoverOpen(false);
+    setPopover(null);
     setLinkText('');
     setLinkUrl('https://');
     setLinkError('');
   };
 
-  const openLinkPopover = () => {
+  const openPopover = (mode: 'link' | 'image') => {
     const el = textareaRef.current;
     const selected =
       el && el.selectionStart !== el.selectionEnd
@@ -135,7 +145,7 @@ export default function MarkdownEditor({
     setLinkText(selected);
     setLinkUrl('https://');
     setLinkError('');
-    setLinkPopoverOpen((prev) => !prev);
+    setPopover((prev) => (prev === mode ? null : mode));
   };
 
   const showEditor = tab === 'edit' || tab === 'split';
@@ -223,10 +233,19 @@ export default function MarkdownEditor({
             type="button"
             className="md-tool-btn"
             disabled={disabled || !showEditor}
-            onClick={openLinkPopover}
+            onClick={() => openPopover('link')}
             title="Insert link"
           >
             <Link2 size={15} />
+          </button>
+          <button
+            type="button"
+            className="md-tool-btn"
+            disabled={disabled || !showEditor}
+            onClick={() => openPopover('image')}
+            title="Insert image (paste a URL, e.g. from the Media library)"
+          >
+            <ImageIcon size={15} />
           </button>
           <button
             type="button"
@@ -270,17 +289,19 @@ export default function MarkdownEditor({
         </div>
       </div>
 
-      {linkPopoverOpen && showEditor && (
-        <form className="md-link-popover" onSubmit={handleInsertLink}>
+      {popover && showEditor && (
+        <form className="md-link-popover" onSubmit={handleInsert}>
           <input
             type="text"
-            placeholder="Link label (e.g. Contact Support)"
+            placeholder={popover === 'image' ? 'Alt text (describes the image)' : 'Link label (e.g. Contact Support)'}
+            aria-label={popover === 'image' ? 'Image alt text' : 'Link label'}
             value={linkText}
             onChange={(e) => setLinkText(e.target.value)}
           />
           <input
             type="text"
-            placeholder="https://... or /shop"
+            placeholder={popover === 'image' ? 'https://.../image.jpg' : 'https://... or /shop'}
+            aria-label={popover === 'image' ? 'Image URL' : 'Link URL'}
             value={linkUrl}
             onChange={(e) => {
               setLinkUrl(e.target.value);
@@ -289,12 +310,12 @@ export default function MarkdownEditor({
             required
           />
           <button type="submit" className="btn primary small">
-            Insert
+            {popover === 'image' ? 'Insert image' : 'Insert link'}
           </button>
           <button
             type="button"
             className="btn ghost small"
-            onClick={() => setLinkPopoverOpen(false)}
+            onClick={() => setPopover(null)}
           >
             Cancel
           </button>

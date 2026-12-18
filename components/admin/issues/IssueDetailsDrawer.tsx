@@ -141,7 +141,7 @@ export default function IssueDetailsDrawer({
   const actions = issueActionsFor(report);
 
   return (
-    <div className="payment-drawer-backdrop" onClick={onClose}>
+    <div className="payment-drawer-backdrop issue-drawer-backdrop" onClick={onClose}>
       <aside
         className="payment-drawer issue-drawer"
         onClick={(event) => event.stopPropagation()}

@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Download, Edit3, Search } from 'lucide-react';
+import { Download, Edit3, Search } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { stockService } from '../../../../services/inventory/stock.service';
@@ -123,9 +122,6 @@ function StockOverviewInner() {
           <p className="page-sub" style={{ marginBottom: 0 }}>On-hand, reserved, sellable, and damaged stock by variant.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/admin/inventory" className="btn ghost">
-            <ArrowLeft size={16} /> Back to Inventory
-          </Link>
           <button type="button" className="btn primary" onClick={handleExport}>
             <Download size={16} /> Export Stock
           </button>
@@ -242,7 +238,7 @@ function StockOverviewInner() {
               />
             </label>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setThresholdTarget(null)} disabled={savingThreshold}>Cancel</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setThresholdTarget(null)} disabled={savingThreshold}>Cancel</button>
               <button type="submit" className="btn primary" disabled={savingThreshold}>{savingThreshold ? 'Saving...' : 'Save'}</button>
             </div>
           </form>

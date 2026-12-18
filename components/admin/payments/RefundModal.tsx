@@ -111,7 +111,7 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
             <h3>Refund Payment</h3>
             <p className="muted">Order {payment.orderNumber || '—'}</p>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} disabled={submitting} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} disabled={submitting} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>
@@ -182,7 +182,7 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
         {error && <div className="auth-error" style={{ marginBottom: 14 }}>{error}</div>}
 
         <div className="modal-actions">
-          <button type="button" className="btn ghost" onClick={onClose} disabled={submitting}>Cancel</button>
+          <button data-modal-close type="button" className="btn ghost" onClick={onClose} disabled={submitting}>Cancel</button>
           <button type="button" className="btn primary" onClick={submit} disabled={submitting || !eligibility.eligible}>
             {submitting ? 'Submitting…' : mode === 'full' ? 'Refund Full Amount' : 'Submit Partial Refund'}
           </button>

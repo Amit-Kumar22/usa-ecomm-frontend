@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Plus } from 'lucide-react';
-import Link from 'next/link';
+import { Plus } from 'lucide-react';
 import CatalogSwitcher from '../../../components/admin/products/CatalogSwitcher';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
@@ -137,9 +136,6 @@ function CategoriesInner() {
         }}
       >
         <div>
-          <Link href="/admin/products" className="admin-back-link" aria-label="Back to Products">
-            <ArrowLeft size={14} aria-hidden="true" /> Back
-          </Link>
           <h1 className="page-title">Catalog Categories</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>
             Manage catalog categories, hierarchy, ordering, and publishing state.

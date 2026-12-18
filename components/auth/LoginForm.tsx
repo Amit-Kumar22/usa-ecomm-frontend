@@ -6,7 +6,14 @@ import { useAuth } from '../../context/AuthContext';
 import type { ApiError } from '../../lib/api';
 import type { AuthSession } from '../../types/auth.types';
 
-export default function LoginForm({ onSuccess }: { onSuccess?: (session?: AuthSession | null) => void }) {
+export default function LoginForm({
+  onSuccess,
+  redirectTo,
+}: {
+  onSuccess?: (session?: AuthSession | null) => void;
+  /** Same-site path to return to after signing in. */
+  redirectTo?: string | null;
+}) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,7 +30,7 @@ export default function LoginForm({ onSuccess }: { onSuccess?: (session?: AuthSe
     submittingRef.current = true;
     setLoading(true);
     try {
-      const session = await login({ email: email.trim(), password });
+      const session = await login({ email: email.trim(), password }, { redirectTo });
       onSuccess?.(session);
     } catch (err) {
       const e2 = err as ApiError;

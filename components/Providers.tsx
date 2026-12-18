@@ -6,6 +6,7 @@ import { AuthProvider } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import { NotificationProvider } from '../context/NotificationContext';
+import { StockAlertProvider } from '../context/StockAlertContext';
 import LoginModal from './auth/LoginModal';
 import StoreFooter from './layout/StoreFooter';
 import type { PublicPageSummary, PublicStoreInfo } from '../types/store.types';
@@ -36,6 +37,7 @@ export default function Providers({
       <NotificationProvider>
         <CartProvider>
           <WishlistProvider>
+            <StockAlertProvider>
             <div className={storefrontClassName}>
               {children}
               {showStoreFooter && (
@@ -46,6 +48,7 @@ export default function Providers({
               )}
               <LoginModal />
             </div>
+            </StockAlertProvider>
           </WishlistProvider>
         </CartProvider>
       </NotificationProvider>

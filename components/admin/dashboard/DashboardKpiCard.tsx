@@ -11,8 +11,8 @@ export interface DashboardKpi {
 
 export default function DashboardKpiCard({ metric }: { metric: DashboardKpi }) {
   return (
-    <article className={styles.kpiCard}>
-      <span className={`${styles.kpiIcon} ${metric.tone ? styles[metric.tone] : ''}`} aria-hidden="true">
+    <article className={`${styles.kpiCard} ${metric.tone ? styles[metric.tone] ?? '' : ''}`}>
+      <span className={styles.kpiIcon} aria-hidden="true">
         {metric.icon}
       </span>
       <div className={styles.kpiCopy}>

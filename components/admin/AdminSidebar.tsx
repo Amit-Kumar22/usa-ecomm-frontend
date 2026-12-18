@@ -12,6 +12,7 @@ import {
   adminSections,
   isNavItemActive,
   issueItems,
+  notificationItems,
   overviewItems,
   warehouseItems,
   type AdminNavItem,
@@ -74,7 +75,7 @@ export default function AdminSidebar({
           collapsible: true,
           items: [{ href: '/admin/orders', label: 'Orders', icon: ClipboardList }],
         },
-        { label: 'Customer support', icon: LifeBuoy, items: issueItems },
+        { label: 'Customer support', icon: LifeBuoy, items: [...issueItems, ...notificationItems] },
         {
           label: 'Users',
           icon: Users,

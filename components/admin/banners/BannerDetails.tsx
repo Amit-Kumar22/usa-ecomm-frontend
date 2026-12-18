@@ -36,7 +36,7 @@ export default function BannerDetails({ open, bannerId, token, onClose }: Banner
       <div className="modal" style={{ maxWidth: 560 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
           <h3 style={{ margin: 0 }}>Banner Details</h3>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>
@@ -67,7 +67,7 @@ export default function BannerDetails({ open, bannerId, token, onClose }: Banner
         ) : null}
 
         <div style={{ padding: '14px 0 0', borderTop: '1px solid var(--line)', marginTop: 16, display: 'flex', justifyContent: 'flex-end' }}>
-          <button type="button" className="btn ghost" onClick={onClose}>Close</button>
+          <button data-modal-close type="button" className="btn ghost" onClick={onClose}>Close</button>
         </div>
       </div>
     </div>

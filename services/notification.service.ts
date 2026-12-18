@@ -3,6 +3,7 @@ import type {
   CustomerNotification,
   CustomerNotificationPage,
   MarkAllNotificationsReadResponse,
+  UnreadNotificationCountResponse,
 } from '../types/notification.types';
 
 const notificationsPath = '/api/v1/me/notifications';
@@ -21,6 +22,14 @@ export const notificationService = {
 
     return apiFetch<CustomerNotificationPage>(
       `${notificationsPath}?${params.toString()}`,
+      { cache: 'no-store', signal },
+      token,
+    );
+  },
+
+  unreadCount(token: string, signal?: AbortSignal) {
+    return apiFetch<UnreadNotificationCountResponse>(
+      `${notificationsPath}/unread-count`,
       { cache: 'no-store', signal },
       token,
     );

@@ -231,7 +231,7 @@ export default function CouponForm({ open, mode: initialMode, couponId, token, o
       <div className="modal" style={{ maxWidth: 760 }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16 }}>
           <h3 style={{ margin: 0 }}>{mode === 'create' ? 'Add Coupon' : mode === 'view' ? 'Coupon Details' : `Edit: ${coupon?.code || 'Coupon'}`}</h3>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>

@@ -3,9 +3,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   AlertCircle,
+  CalendarDays,
   CircleDollarSign,
   ClipboardList,
   Clock3,
+  Globe,
   Package,
   RefreshCw,
   ShoppingCart,
@@ -100,7 +102,10 @@ function MetricSection({
 }) {
   return (
     <section className={styles.metricSection} aria-label={title}>
-      <h2 className={styles.sectionTitle}>{title}</h2>
+      <div className={styles.sectionHead}>
+        <h2 className={styles.sectionTitle}>{title}</h2>
+        <span className={styles.sectionRule} aria-hidden="true" />
+      </div>
       <div className={styles.kpiGrid}>
         {metrics.map((metric) => <DashboardKpiCard key={metric.label} metric={metric} />)}
       </div>
@@ -252,11 +257,9 @@ function DashboardInner() {
 
       {data && (
         <div className={styles.periodLine} aria-live="polite">
-          <span>Reporting period: <strong>{data.from} – {data.to}</strong></span>
-          <span className={styles.periodDivider} aria-hidden="true" />
-          <span>Timezone: <strong>{data.timeZone}</strong></span>
-          <span className={styles.periodDivider} aria-hidden="true" />
-          <span>Last updated: <strong>{generatedTime(data.generatedAt, data.timeZone)}</strong></span>
+          <span className={styles.periodChip}><CalendarDays size={12} aria-hidden="true" /> Period: <strong>{data.from} – {data.to}</strong></span>
+          <span className={styles.periodChip}><Globe size={12} aria-hidden="true" /> Timezone: <strong>{data.timeZone}</strong></span>
+          <span className={styles.periodChip}><Clock3 size={12} aria-hidden="true" /> Updated: <strong>{generatedTime(data.generatedAt, data.timeZone)}</strong></span>
         </div>
       )}
 

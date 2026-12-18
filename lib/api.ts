@@ -218,6 +218,62 @@ export async function apiFetch<T = unknown>(
   return data as T;
 }
 
+export interface ApiFile {
+  blob: Blob;
+  /** From Content-Disposition, when the server sent (and exposed) one. */
+  filename: string | null;
+  contentType: string | null;
+}
+
+/** Reads the filename from a Content-Disposition header (RFC 6266 / 5987). */
+export function filenameFromContentDisposition(header: string | null): string | null {
+  if (!header) return null;
+  const encoded = /filename\*\s*=\s*([^']*)'[^']*'([^;]+)/i.exec(header);
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded[2].trim().replace(/^"|"$/g, '')) || null;
+    } catch {
+      // Fall through to the plain filename parameter.
+    }
+  }
+  const plain = /filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]+))/i.exec(header);
+  const name = plain ? (plain[1] ?? plain[2] ?? '').replace(/\\(.)/g, '$1').trim() : '';
+  // Never let a server-supplied name carry a path.
+  return name ? name.split(/[\\/]/).pop() || null : null;
+}
+
+/** Like apiFetchBlob, but also returns the server's filename and content type. */
+export async function apiFetchFile(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null,
+): Promise<ApiFile> {
+  const url = buildUrl(path);
+  const headers: Record<string, string> = {
+    ...(options.headers as Record<string, string> | undefined),
+  };
+  if (token) headers['Authorization'] = `Bearer ${token}`;
+
+  let res = await fetch(url, { ...options, headers, credentials: 'omit' });
+  if (res.status === 401 && token && !path.includes('/auth/refresh')) {
+    const newToken = await tryRefreshAccessToken();
+    if (newToken) {
+      headers['Authorization'] = `Bearer ${newToken}`;
+      res = await fetch(url, { ...options, headers, credentials: 'omit' });
+    }
+  }
+
+  if (!res.ok) {
+    const data = await parseResponseBody(res);
+    throw buildApiError(res.status, data);
+  }
+  return {
+    blob: await res.blob(),
+    filename: filenameFromContentDisposition(res.headers.get('content-disposition')),
+    contentType: res.headers.get('content-type'),
+  };
+}
+
 export async function apiFetchBlob(
   path: string,
   options: RequestInit = {},

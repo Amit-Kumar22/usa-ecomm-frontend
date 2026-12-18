@@ -141,7 +141,7 @@ export default function CollectionProductManager({
           <button type="button" className="btn primary small" onClick={handleSave} disabled={saving || loading}>
             {saving ? 'Saving...' : 'Save Products'}
           </button>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} aria-label="Close"><X size={16} /></button>
         </div>
       </div>
 

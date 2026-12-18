@@ -189,7 +189,7 @@ export default function ImportCsvDialog({
               <b>SKU</b>. Nothing is saved unless every row is valid.
             </p>
           </div>
-          <button
+          <button data-modal-close
             type="button"
             className="icon-btn"
             onClick={handleClose}
@@ -412,7 +412,7 @@ export default function ImportCsvDialog({
         </div>
 
         <div className="csv-modal-foot">
-          <button type="button" className="btn ghost" onClick={handleClose} disabled={!!busy}>
+          <button data-modal-close type="button" className="btn ghost" onClick={handleClose} disabled={!!busy}>
             Cancel
           </button>
           <div className="csv-foot-actions">

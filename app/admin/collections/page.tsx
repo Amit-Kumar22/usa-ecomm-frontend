@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Plus, RefreshCw } from 'lucide-react';
-import Link from 'next/link';
+import { Plus, RefreshCw } from 'lucide-react';
 import CatalogSwitcher from '../../../components/admin/products/CatalogSwitcher';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
@@ -140,9 +139,6 @@ function CollectionsInner() {
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
         <div>
-          <Link href="/admin/products" className="admin-back-link" aria-label="Back to Products">
-            <ArrowLeft size={14} aria-hidden="true" /> Back
-          </Link>
           <h1 className="page-title">Catalog Collections</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>
             Manage catalog collections, product membership, ordering, and publishing state.

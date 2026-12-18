@@ -263,7 +263,7 @@ function PurchaseOrdersInner() {
                     </tr>) : <tr><td colSpan={3} className="muted">No receipts recorded.</td></tr>}</tbody>
                   </table></div>
                 </>}
-            <div className="modal-actions"><button type="button" className="btn ghost" onClick={() => setSelectedId(null)}>Close</button></div>
+            <div className="modal-actions"><button data-modal-close type="button" className="btn ghost" onClick={() => setSelectedId(null)}>Close</button></div>
           </section>
         </div>
       )}

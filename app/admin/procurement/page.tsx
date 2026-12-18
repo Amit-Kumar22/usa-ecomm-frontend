@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Plus, RefreshCw, ShoppingCart } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminSuppliers, useSupplierOptions } from '../../../hooks/use-admin-suppliers';
@@ -79,16 +79,26 @@ function ProcurementInner() {
     <>
       <div className="procurement-page-head">
         <h1 className="page-title">Suppliers &amp; purchase orders</h1>
-        <div className="procurement-head-actions">
-          {tab === 'suppliers' ? (
-            <button type="button" className="btn primary small" onClick={openSupplierCreate}>
-              <Plus size={14} /> New supplier
-            </button>
-          ) : (
-            <button type="button" className="btn primary small" onClick={() => setPoFormOpen(true)}>
-              <Plus size={14} /> New purchase order
-            </button>
-          )}
+      </div>
+
+      <div className="admin-toolbar procurement-toolbar">
+        <div className="admin-toolbar-actions">
+          <button
+            type="button"
+            className="btn ghost small admin-toolbar-action procurement-supplier-btn"
+            onClick={openSupplierCreate}
+          >
+            <Plus size={14} aria-hidden="true" /> New supplier
+          </button>
+        </div>
+        <div className="admin-toolbar-actions procurement-toolbar-end">
+          <button
+            type="button"
+            className="btn primary admin-toolbar-action procurement-po-btn"
+            onClick={() => setPoFormOpen(true)}
+          >
+            <ShoppingCart size={15} aria-hidden="true" /> New purchase order
+          </button>
         </div>
       </div>
 

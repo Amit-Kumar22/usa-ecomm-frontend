@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Download } from 'lucide-react';
+import { Download } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { movementService } from '../../../../services/inventory/movement.service';
@@ -129,9 +128,6 @@ function LedgerInner() {
           <p className="page-sub" style={{ marginBottom: 0 }}>Immutable inventory movement ledger.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/admin/inventory" className="btn ghost">
-            <ArrowLeft size={16} /> Back to Inventory
-          </Link>
           <button type="button" className="btn primary" onClick={handleExport} disabled={exporting}>
             <Download size={16} /> {exporting ? 'Exporting...' : 'Export Ledger'}
           </button>
@@ -262,7 +258,7 @@ function LedgerInner() {
               ))}
             </div>
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setViewTarget(null)}>Close</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setViewTarget(null)}>Close</button>
             </div>
           </div>
         </div>

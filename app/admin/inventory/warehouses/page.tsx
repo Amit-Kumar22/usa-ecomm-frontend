@@ -1,8 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowLeft, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { useAuth } from '../../../../context/AuthContext';
 import { warehouseService } from '../../../../services/inventory/warehouse.service';
@@ -161,9 +160,6 @@ function WarehousesInner() {
           <p className="page-sub" style={{ marginBottom: 0 }}>Manage warehouse locations and contact details.</p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Link href="/admin/inventory" className="btn ghost">
-            <ArrowLeft size={16} /> Back to Inventory
-          </Link>
           <button type="button" className="btn primary" onClick={() => openModal('create', null)}>
             <Plus size={16} /> Add Warehouse
           </button>
@@ -316,7 +312,7 @@ function WarehousesInner() {
             </div>
 
             <div className="modal-actions">
-              <button type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={saving}>Close</button>
+              <button data-modal-close type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={saving}>Close</button>
               {!isReadOnly && (
                 <button type="submit" className="btn primary" disabled={saving}>
                   {saving ? 'Saving...' : selected?.publicId ? 'Save Changes' : 'Create Warehouse'}

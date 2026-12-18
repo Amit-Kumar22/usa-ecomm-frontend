@@ -199,7 +199,7 @@ export default function BannerForm({
           <h3 style={{ margin: 0 }}>
             {mode === 'create' ? 'Add Banner' : mode === 'view' ? banner?.title || 'Banner Details' : `Edit: ${banner?.title || 'Banner'}`}
           </h3>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>

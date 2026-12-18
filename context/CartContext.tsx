@@ -193,7 +193,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     >
       {children}
       {toast && (
-        <div className="auth-success" style={{ position: 'fixed', bottom: 20, right: 20, zIndex: 9999, maxWidth: 320 }}>
+        <div className="auth-success cart-toast" role="status" aria-live="polite">
           {toast}
         </div>
       )}

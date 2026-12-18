@@ -23,7 +23,7 @@ export default function DeleteBannerDialog({ banner, deleting, error, onCancel, 
         </p>
         {error && <div className="auth-error" style={{ marginBottom: 12, textAlign: 'left' }}>{error}</div>}
         <div className="btn-row">
-          <button type="button" className="btn ghost" onClick={onCancel} disabled={deleting}>Cancel</button>
+          <button data-modal-close type="button" className="btn ghost" onClick={onCancel} disabled={deleting}>Cancel</button>
           <button type="button" className="btn" style={{ background: '#b42318', color: '#fff' }} onClick={onConfirm} disabled={deleting}>
             {deleting ? 'Deleting...' : 'Delete Banner'}
           </button>
