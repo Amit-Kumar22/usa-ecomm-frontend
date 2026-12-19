@@ -4,6 +4,7 @@ import React from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import { isWarehouseRole } from '../../lib/authHelpers';
+import { staffLandingPath } from '../../lib/areaAccess';
 import { loginUrlWithRedirect } from '../../lib/safeRedirect';
 
 export default function ProtectedRoute({
@@ -19,7 +20,6 @@ export default function ProtectedRoute({
 }) {
   const { loading, isAuthenticated, isAdmin, isStaff, user } = useAuth();
   const router = useRouter();
-  const needsStaff = requireAdmin || requireStaff || requireWarehouse;
   const canWarehouse = isAdmin || isWarehouseRole(user?.role);
 
   React.useEffect(() => {
@@ -28,19 +28,20 @@ export default function ProtectedRoute({
       router.replace(loginUrlWithRedirect(`${window.location.pathname}${window.location.search}`));
       return;
     }
+    const ownArea = staffLandingPath(user?.role) ?? '/';
     if (requireAdmin && !isAdmin) {
-      router.replace('/');
+      router.replace(ownArea);
       return;
     }
     if (requireWarehouse && !canWarehouse) {
-      router.replace('/');
+      router.replace(ownArea);
       return;
     }
     if (requireStaff && !isStaff) {
-      router.replace('/');
+      router.replace(ownArea);
       return;
     }
-  }, [loading, isAuthenticated, isAdmin, isStaff, canWarehouse, requireAdmin, requireStaff, requireWarehouse, needsStaff, router]);
+  }, [loading, isAuthenticated, isAdmin, isStaff, canWarehouse, requireAdmin, requireStaff, requireWarehouse, user?.role, router]);
 
   if (loading) return <div className="page-loading">Loading...</div>;
   if (!isAuthenticated) return null;

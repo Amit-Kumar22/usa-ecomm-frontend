@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Bell, ChevronDown, Heart, LogOut, MapPin, Package, Shield, User, BellRing } from 'lucide-react';
+import { Bell, ChevronDown, Heart, LogOut, MapPin, Package, User, BellRing } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 type MenuPhase = 'closed' | 'open' | 'closing';
@@ -24,7 +24,7 @@ function menuItems(menu: HTMLElement | null): HTMLElement[] {
  * - Account trigger + dropdown menu (account, profile, orders, addresses, wishlist, logout) when logged in
  */
 export function AuthNavbarLink() {
-  const { user, profile, isAuthenticated, isAdmin, openAuthModal, logout } = useAuth();
+  const { user, profile, isAuthenticated, openAuthModal, logout } = useAuth();
   const [phase, setPhase] = useState<MenuPhase>('closed');
   const [menuStyle, setMenuStyle] = useState<React.CSSProperties>({});
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -280,17 +280,6 @@ export function AuthNavbarLink() {
             <BellRing size={15} />
             <span>My Stock Alerts</span>
           </Link>
-          {isAdmin && (
-            <Link
-              href="/admin/dashboard"
-              className="profile-dropdown-item"
-              role="menuitem"
-              onClick={() => setShowDropdown(false)}
-            >
-              <Shield size={15} />
-              <span>Admin Dashboard</span>
-            </Link>
-          )}
 
           <div className="profile-dropdown-divider" role="separator" />
 

@@ -2,13 +2,15 @@
 
 import React from 'react';
 import { usePathname } from 'next/navigation';
-import { AuthProvider } from '../context/AuthContext';
+import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { StockAlertProvider } from '../context/StockAlertContext';
 import LoginModal from './auth/LoginModal';
+import StorefrontGate from './auth/StorefrontGate';
 import StoreFooter from './layout/StoreFooter';
+import { isAdminPath } from '../lib/areaAccess';
 import type { PublicPageSummary, PublicStoreInfo } from '../types/store.types';
 
 interface ProvidersProps {
@@ -17,41 +19,59 @@ interface ProvidersProps {
   initialStore?: PublicStoreInfo | null;
 }
 
+/** The customer website: shopping state and chrome that the admin panel never mounts. */
+function Storefront({
+  children,
+  initialPages,
+  initialStore,
+}: ProvidersProps) {
+  const pathname = usePathname();
+  const { isStaff } = useAuth();
+  const isAuthPage = pathname === '/login' || pathname === '/register';
+  const isPaymentRoute = pathname?.startsWith('/payment') ?? false;
+  const isPublicInfoPage = pathname?.startsWith('/pages/') ?? false;
+  const showStoreFooter = !isStaff && !isAuthPage && !isPaymentRoute;
+
+  return (
+    <StorefrontGate>
+      <NotificationProvider>
+        <CartProvider>
+          <WishlistProvider>
+            <StockAlertProvider>
+              <div className={`storefront-theme${isPaymentRoute ? ' payment-flow-theme' : ''}${isPublicInfoPage ? ' policy-pages-route' : ''}`}>
+                {children}
+                {showStoreFooter && (
+                  <StoreFooter
+                    initialPages={initialPages}
+                    initialStore={initialStore}
+                  />
+                )}
+                <LoginModal />
+              </div>
+            </StockAlertProvider>
+          </WishlistProvider>
+        </CartProvider>
+      </NotificationProvider>
+    </StorefrontGate>
+  );
+}
+
 export default function Providers({
   children,
   initialPages,
   initialStore,
 }: ProvidersProps) {
   const pathname = usePathname();
-  const isAdminRoute = pathname?.startsWith('/admin') ?? false;
-  const isAuthPage = pathname === '/login' || pathname === '/register';
-  const isPaymentRoute = pathname?.startsWith('/payment') ?? false;
-  const isPublicInfoPage = pathname?.startsWith('/pages/') ?? false;
-  const showStoreFooter = !isAdminRoute && !isAuthPage && !isPaymentRoute;
-  const storefrontClassName = isAdminRoute
-    ? undefined
-    : `storefront-theme${isPaymentRoute ? ' payment-flow-theme' : ''}${isPublicInfoPage ? ' policy-pages-route' : ''}`;
 
   return (
     <AuthProvider>
-      <NotificationProvider>
-        <CartProvider>
-          <WishlistProvider>
-            <StockAlertProvider>
-            <div className={storefrontClassName}>
-              {children}
-              {showStoreFooter && (
-                <StoreFooter
-                  initialPages={initialPages}
-                  initialStore={initialStore}
-                />
-              )}
-              <LoginModal />
-            </div>
-            </StockAlertProvider>
-          </WishlistProvider>
-        </CartProvider>
-      </NotificationProvider>
+      {isAdminPath(pathname)
+        ? <div>{children}</div>
+        : (
+          <Storefront initialPages={initialPages} initialStore={initialStore}>
+            {children}
+          </Storefront>
+        )}
     </AuthProvider>
   );
 }

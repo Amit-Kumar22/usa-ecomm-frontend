@@ -47,39 +47,105 @@ export function buildUrl(path: string) {
 
 export type ApiError = Error & { status?: number; data?: unknown; details?: string[] };
 
-let inFlightRefresh: Promise<string | null> | null = null;
+export type RefreshResult =
+  | { status: 'refreshed'; accessToken: string; raw: unknown }
+  /** Another tab already refreshed; its tokens are in storage. */
+  | { status: 'superseded'; accessToken: string }
+  /** The backend refused the refresh token: the session is over. */
+  | { status: 'expired' }
+  /** The backend could not be reached; the session may still be valid. */
+  | { status: 'unavailable' };
+
+let inFlightRefresh: Promise<RefreshResult> | null = null;
+let sessionExpiredListener: (() => void) | null = null;
+
+/** Called when the backend refuses to continue the stored session. */
+export function setSessionExpiredListener(listener: (() => void) | null) {
+  sessionExpiredListener = listener;
+}
+
+async function requestRefresh(): Promise<RefreshResult> {
+  const rt = tokenStorage.getRefresh();
+  if (!rt) return { status: 'expired' };
+  try {
+    const res = await fetch(buildUrl('/api/v1/auth/refresh'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: rt }),
+      credentials: 'omit',
+    });
+    // Signed out or refreshed elsewhere while waiting: don't bring the old session back.
+    if (tokenStorage.getRefresh() !== rt) {
+      const current = tokenStorage.getAccess();
+      return current ? { status: 'superseded', accessToken: current } : { status: 'expired' };
+    }
+    if (res.status === 400 || res.status === 401 || res.status === 403) return { status: 'expired' };
+    if (!res.ok) return { status: 'unavailable' };
+    const raw: unknown = await res.json();
+    const session = normalizeAuthResponse(raw);
+    if (!session) return { status: 'unavailable' };
+    tokenStorage.set({
+      accessToken: session.tokens.accessToken,
+      refreshToken: session.tokens.refreshToken ?? undefined,
+    });
+    return { status: 'refreshed', accessToken: session.tokens.accessToken, raw };
+  } catch {
+    return { status: 'unavailable' };
+  }
+}
+
+/**
+ * The only place the session is refreshed. Refresh tokens are single use and
+ * the backend ends the whole session when one is sent twice, so simultaneous
+ * callers share one request, across tabs too where the browser supports locks.
+ */
+export function refreshStoredSession(): Promise<RefreshResult> {
+  if (typeof window === 'undefined') return Promise.resolve({ status: 'unavailable' });
+  if (!inFlightRefresh) {
+    const before = tokenStorage.getRefresh();
+    const run = async (): Promise<RefreshResult> => {
+      const access = tokenStorage.getAccess();
+      if (access && tokenStorage.getRefresh() !== before) return { status: 'superseded', accessToken: access };
+      return requestRefresh();
+    };
+    const request: Promise<RefreshResult> = navigator.locks
+      ? navigator.locks.request('bb-session-refresh', run)
+      : run();
+    inFlightRefresh = request.finally(() => { inFlightRefresh = null; });
+  }
+  return inFlightRefresh;
+}
 
 async function tryRefreshAccessToken(): Promise<string | null> {
-  if (typeof window === 'undefined') return null;
-  if (inFlightRefresh) return inFlightRefresh;
-  const rt = tokenStorage.getRefresh();
-  if (!rt) return null;
+  const result = await refreshStoredSession();
+  if (result.status === 'expired') sessionExpiredListener?.();
+  return 'accessToken' in result ? result.accessToken : null;
+}
 
-  inFlightRefresh = (async () => {
-    try {
-      const res = await fetch(buildUrl('/api/v1/auth/refresh'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ refreshToken: rt }),
-        credentials: 'omit',
-      });
-      if (!res.ok) return null;
-      const raw = await res.json();
-      const session = normalizeAuthResponse(raw);
-      if (!session?.tokens.accessToken) return null;
-      tokenStorage.set({
-        accessToken: session.tokens.accessToken,
-        refreshToken: session.tokens.refreshToken ?? undefined,
-      });
-      return session.tokens.accessToken;
-    } catch {
-      return null;
-    } finally {
-      inFlightRefresh = null;
-    }
-  })();
+/** Sends the request, renewing the access token when the backend rejects it. */
+async function fetchWithSession(
+  url: string,
+  options: RequestInit,
+  headers: Record<string, string>,
+  token?: string | null,
+): Promise<Response> {
+  const send = (accessToken?: string | null) => fetch(url, {
+    ...options,
+    headers: accessToken ? { ...headers, Authorization: `Bearer ${accessToken}` } : headers,
+    credentials: 'omit',
+  });
 
-  return inFlightRefresh;
+  let res = await send(token);
+  if (res.status !== 401 || !token) return res;
+
+  // The caller may hold a token that has been refreshed since.
+  const stored = tokenStorage.getAccess();
+  if (stored && stored !== token) {
+    res = await send(stored);
+    if (res.status !== 401) return res;
+  }
+  const renewed = await tryRefreshAccessToken();
+  return renewed ? send(renewed) : res;
 }
 
 export function extractErrorDetails(data: unknown): string[] {
@@ -200,16 +266,8 @@ export async function apiFetch<T = unknown>(
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  let res = await fetch(url, { ...options, headers, credentials: 'omit' });
-  if (res.status === 401 && token && !path.includes('/auth/refresh')) {
-    const newToken = await tryRefreshAccessToken();
-    if (newToken) {
-      headers['Authorization'] = `Bearer ${newToken}`;
-      res = await fetch(url, { ...options, headers, credentials: 'omit' });
-    }
-  }
+  const res = await fetchWithSession(url, options, headers, token);
 
   const data = await parseResponseBody(res);
   if (!res.ok) {
@@ -252,16 +310,8 @@ export async function apiFetchFile(
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  let res = await fetch(url, { ...options, headers, credentials: 'omit' });
-  if (res.status === 401 && token && !path.includes('/auth/refresh')) {
-    const newToken = await tryRefreshAccessToken();
-    if (newToken) {
-      headers['Authorization'] = `Bearer ${newToken}`;
-      res = await fetch(url, { ...options, headers, credentials: 'omit' });
-    }
-  }
+  const res = await fetchWithSession(url, options, headers, token);
 
   if (!res.ok) {
     const data = await parseResponseBody(res);
@@ -283,16 +333,8 @@ export async function apiFetchBlob(
   const headers: Record<string, string> = {
     ...(options.headers as Record<string, string> | undefined),
   };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
 
-  let res = await fetch(url, { ...options, headers, credentials: 'omit' });
-  if (res.status === 401 && token && !path.includes('/auth/refresh')) {
-    const newToken = await tryRefreshAccessToken();
-    if (newToken) {
-      headers['Authorization'] = `Bearer ${newToken}`;
-      res = await fetch(url, { ...options, headers, credentials: 'omit' });
-    }
-  }
+  const res = await fetchWithSession(url, options, headers, token);
 
   if (!res.ok) {
     const data = await parseResponseBody(res);
@@ -303,17 +345,7 @@ export async function apiFetchBlob(
 
 export async function apiUpload<T = unknown>(path: string, formData: FormData, token?: string | null): Promise<T> {
   const url = buildUrl(path);
-  const headers: Record<string, string> = {};
-  if (token) headers['Authorization'] = `Bearer ${token}`;
-
-  let res = await fetch(url, { method: 'POST', body: formData, headers, credentials: 'omit' });
-  if (res.status === 401 && token) {
-    const newToken = await tryRefreshAccessToken();
-    if (newToken) {
-      headers['Authorization'] = `Bearer ${newToken}`;
-      res = await fetch(url, { method: 'POST', body: formData, headers, credentials: 'omit' });
-    }
-  }
+  const res = await fetchWithSession(url, { method: 'POST', body: formData }, {}, token);
 
   const data = await parseResponseBody(res);
   if (!res.ok) {

@@ -5078,7 +5078,6 @@ footer { background: var(--green-dark); color: #e9f2ec; padding: 48px 0 24px; }
 .tag-chip:hover { border-color: var(--green); }
 .tag-chip.active { background: var(--green); border-color: var(--green); color: #fff; }
 .clear-all-filters { width: 100%; }
-.catalog-filters-backdrop { display: none; }
 
 .active-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
 .active-filters-label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
@@ -10794,7 +10793,6 @@ body {
   }
   .filters-close { display: none; }
   .filter-toggle { display: none; }
-  .catalog-filters-backdrop { display: none !important; }
 }
 
 @media (min-width: 1200px) {
@@ -10810,11 +10808,6 @@ body {
 }
 
 @media (max-width: 1024px) {
-  .catalog-filters-head {
-    margin-bottom: 14px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--line);
-  }
   .catalog-hero-inner.has-panel { grid-template-columns: minmax(0, 1fr); }
   .catalog-hero-panel { display: none; }
   .catalog-hero-copy { max-width: 720px; }
@@ -10883,17 +10876,6 @@ body {
 
 /* ---------- Catalog filter panel redesign ---------- */
 .catalog-filter-body { gap: 0; }
-.catalog-filters-head-actions { display: flex; align-items: center; gap: 4px; }
-.filters-clear {
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--green);
-  padding: 5px 8px;
-  font-size: 11px;
-  font-weight: 800;
-}
-.filters-clear:hover { background: #eef7f2; color: var(--green-dark); }
 .catalog-filters-head .filter-count {
   margin-left: 2px;
   padding: 1px 6px;
@@ -11098,21 +11080,6 @@ body {
   outline-offset: 2px;
 }
 
-.filter-mobile-actions {
-  display: none;
-  position: sticky;
-  bottom: -1px;
-  z-index: 2;
-  gap: 8px;
-  margin: 14px -16px -16px;
-  padding: 11px 16px;
-  border-top: 1px solid var(--line);
-  background: #fff;
-  box-shadow: 0 -8px 20px rgba(14, 51, 36, .07);
-}
-.filter-mobile-actions .btn { flex: 1; justify-content: center; }
-.filter-mobile-actions .btn:disabled { opacity: .45; }
-
 @media (min-width: 1025px) {
   .listing-layout .category-sidebar {
     position: sticky;
@@ -11124,18 +11091,6 @@ body {
   }
   .listing-layout .category-sidebar::-webkit-scrollbar { width: 4px; }
   .listing-layout .category-sidebar::-webkit-scrollbar-thumb { background: #d8d1c3; border-radius: 999px; }
-}
-
-@media (max-width: 1024px) {
-  .filter-mobile-actions { display: flex; }
-  .catalog-filter-body {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100dvh - 92px);
-  }
-  .filter-mobile-actions { margin-top: auto; }
-  .filter-mobile-actions .btn { font-size: 12px; }
-  .catalog-filters-head { align-items: center; }
 }
 
 .catalog-cat-rail {
@@ -11241,82 +11196,8 @@ body {
 }
 
 @media (max-width: 1024px) {
-  .listing-layout .category-sidebar {
-    box-shadow: -16px 0 40px rgba(14, 51, 36, .12);
-  }
-  .catalog-filters-head {
-    margin: -16px -16px 14px;
-    padding: 16px;
-    border-bottom: 1px solid #eee8dc;
-  }
-  .filter-mobile-actions {
-    margin-right: -16px;
-    margin-left: -16px;
-    padding-right: 16px;
-    padding-left: 16px;
-  }
-}
-
-@media (max-width: 1024px) {
   .filter-toggle { display: inline-flex; }
   .listing-layout { grid-template-columns: minmax(0, 1fr); }
-  .listing-layout .catalog-filters {
-    position: fixed;
-    inset: 0 0 0 auto;
-    z-index: 120;
-    width: min(420px, 92vw);
-    max-width: 100%;
-    height: 100dvh;
-    max-height: 100dvh;
-    overflow-x: hidden;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 0;
-    border-radius: 18px 0 0 18px;
-    padding: 16px;
-    box-shadow: -16px 0 40px rgba(14, 51, 36, .14);
-    transform: translateX(105%);
-    visibility: hidden;
-    transition: transform .25s ease, visibility .25s ease;
-  }
-  .listing-layout .catalog-filters.is-open {
-    transform: translateX(0);
-    visibility: visible;
-  }
-  .catalog-filters-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 110;
-    width: 100%;
-    height: 100%;
-    border: 0;
-    background: rgba(18, 61, 43, .38);
-    cursor: default;
-  }
-  .listing-layout .catalog-filters .catalog-filters-head {
-    position: sticky;
-    top: -16px;
-    z-index: 3;
-    margin: -16px -16px 14px;
-    padding: 16px;
-    background: #fff;
-  }
-  .listing-layout .catalog-filters .filter-mobile-actions {
-    position: sticky;
-    bottom: -16px;
-    z-index: 2;
-    margin-right: -16px;
-    margin-left: -16px;
-    padding: 11px 16px;
-    background: #fff;
-  }
-}
-@media (max-width: 540px) {
-  .listing-layout .catalog-filters {
-    width: min(340px, calc(100vw - 24px));
-    border-radius: 16px 0 0 16px;
-  }
 }
 
 /* Tighter product cards for a denser storefront grid. */
@@ -15683,187 +15564,6 @@ body {
   text-decoration: none;
 }
 
-.storefront-theme .auth-page.auth-login-page {
-  display: flex;
-  min-height: 100vh;
-  align-items: stretch;
-  justify-content: stretch;
-  gap: 0;
-  padding: 0;
-  background: #f7f6f2;
-}
-
-.storefront-theme .auth-login-page::before,
-.storefront-theme .auth-login-page::after {
-  display: none;
-  content: none;
-}
-
-.storefront-theme .auth-login-promo {
-  display: flex;
-  flex: 1 1 420px;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 32px;
-  min-width: 0;
-  min-height: 100vh;
-  box-sizing: border-box;
-  padding: 48px;
-  background: #1f5e3b;
-  color: #fff;
-}
-
-.storefront-theme .auth-login-brand {
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 24px;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.storefront-theme .auth-login-promo-copy {
-  max-width: 440px;
-}
-
-.storefront-theme .auth-login-promo-copy h2 {
-  margin: 0 0 14px;
-  color: #fff;
-  font-family: var(--font-display);
-  font-size: 40px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.storefront-theme .auth-login-promo-copy p {
-  margin: 0;
-  color: #d6e6db;
-  font-size: 16px;
-  line-height: 1.6;
-}
-
-.storefront-theme .auth-login-promo-note {
-  margin: 0;
-  color: #d6e6db;
-  font-size: 13px;
-}
-
-.storefront-theme .auth-login-form-panel {
-  display: grid;
-  flex: 1 1 420px;
-  min-width: 0;
-  min-height: 100vh;
-  place-items: center;
-  box-sizing: border-box;
-  padding: 32px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-card {
-  width: 100%;
-  max-width: 410px;
-  margin: 0;
-  padding: 25px;
-  border: 0;
-  border-radius: 14px;
-  box-shadow: 0 8px 26px rgba(18, 61, 43, .055);
-}
-
-.storefront-theme .auth-login-form-panel .auth-tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 3px;
-  margin-bottom: 18px;
-  padding: 3px;
-  border-radius: 8px;
-  background: #f5f4f0;
-}
-
-.storefront-theme .auth-login-form-panel .auth-tabs > * {
-  display: flex;
-  min-height: 34px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  color: #4c4e49;
-  font-size: 12px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.storefront-theme .auth-login-form-panel .auth-tabs .active {
-  background: #fff;
-  color: #174a2e;
-  box-shadow: 0 1px 5px rgba(18, 61, 43, .08);
-}
-
-.storefront-theme .auth-login-form-panel .auth-tabs a:hover {
-  color: #174a2e;
-}
-
-.storefront-theme .auth-login-form-panel .auth-card h1 {
-  margin-bottom: 4px;
-  color: #1c1b18;
-  font-size: 22px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-sub {
-  margin-bottom: 12px;
-  font-size: 12px;
-}
-
-.storefront-theme .auth-login-divider {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 0 0 12px;
-  color: #777972;
-  font-size: 10px;
-}
-
-.storefront-theme .auth-login-divider::before,
-.storefront-theme .auth-login-divider::after {
-  height: 1px;
-  flex: 1;
-  background: #eeece7;
-  content: '';
-}
-
-.storefront-theme .auth-login-form-panel .auth-form {
-  gap: 9px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form label {
-  gap: 4px;
-  color: #383a36;
-  font-size: 11px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form input {
-  min-height: 38px;
-  padding: 8px 10px;
-  border-color: #e8e6e0;
-  border-radius: 7px;
-  font-size: 12px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form .btn {
-  min-height: 38px;
-  border-radius: 7px;
-  font-size: 12px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-link {
-  align-self: flex-end;
-  padding: 0;
-  font-size: 10px;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-switch {
-  margin: 12px 0 0;
-  font-size: 11px;
-}
-
 @media (max-width: 760px) {
   .storefront-theme .profile-account-shell {
     grid-template-columns: minmax(0, 1fr);
@@ -15885,31 +15585,6 @@ body {
     min-height: 35px;
     padding: 8px 10px;
     font-size: 12px;
-  }
-
-  .storefront-theme .auth-page.auth-login-page {
-    flex-direction: column;
-  }
-
-  .storefront-theme .auth-login-promo {
-    flex: 0 0 auto;
-    min-height: 300px;
-    padding: 30px;
-  }
-
-  .storefront-theme .auth-login-promo-copy h2 {
-    max-width: 440px;
-    font-size: clamp(30px, 7vw, 40px);
-  }
-
-  .storefront-theme .auth-login-form-panel {
-    flex: 1 0 auto;
-    min-height: auto;
-    padding: 28px 20px;
-  }
-
-  .storefront-theme .auth-login-form-panel .auth-card {
-    max-width: 430px;
   }
 }
 
@@ -15942,29 +15617,6 @@ body {
   .storefront-theme .profile-settings-delete-row {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .storefront-theme .auth-login-promo {
-    min-height: 260px;
-    gap: 24px;
-    padding: 24px;
-  }
-
-  .storefront-theme .auth-login-brand {
-    font-size: 21px;
-  }
-
-  .storefront-theme .auth-login-promo-copy h2 {
-    margin-bottom: 9px;
-    font-size: 30px;
-  }
-
-  .storefront-theme .auth-login-promo-copy p {
-    font-size: 13px;
-  }
-
-  .storefront-theme .auth-login-promo-note {
-    font-size: 11px;
   }
 }
 
@@ -23265,293 +22917,6 @@ button.admin-review-photo-tile { cursor: zoom-in; }
   }
 }
 
-.storefront-theme .auth-page.auth-login-page {
-  min-height: 100vh;
-  background: #fff9ef;
-}
-
-.storefront-theme .auth-login-promo {
-  position: relative;
-  isolation: isolate;
-  overflow: hidden;
-  flex-basis: 50%;
-  padding: clamp(24px, 4vw, 52px);
-  border-right: 1px solid #d6b66e;
-  background-color: #650f20;
-  background-image:
-    radial-gradient(circle, rgba(226, 190, 105, .52) 1px, transparent 1.5px),
-    radial-gradient(circle, rgba(226, 190, 105, .24) 1px, transparent 1.5px);
-  background-position: 0 0, 6px 6px;
-  background-size: 12px 12px;
-}
-
-.storefront-theme .auth-login-promo::before {
-  position: absolute;
-  z-index: 0;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 19px;
-  border-bottom: 1px solid rgba(228, 195, 120, .82);
-  background:
-    radial-gradient(circle at 50% 100%, #edcf86 0 2px, transparent 2.5px) 0 0 / 18px 17px repeat-x,
-    repeating-linear-gradient(90deg, transparent 0 8px, rgba(228, 195, 120, .8) 8px 9px, transparent 9px 18px);
-  content: '';
-  pointer-events: none;
-}
-
-.storefront-theme .auth-login-promo::after {
-  position: absolute;
-  z-index: 0;
-  inset: 20px 14px 14px;
-  border: 1px solid rgba(228, 195, 120, .2);
-  content: '';
-  pointer-events: none;
-}
-
-.storefront-theme .auth-login-brand,
-.storefront-theme .auth-login-promo-copy,
-.storefront-theme .auth-login-promo-note {
-  position: relative;
-  z-index: 1;
-}
-
-.storefront-theme .auth-login-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 9px;
-  width: fit-content;
-  font-family: var(--font-sans);
-  font-size: inherit;
-}
-
-.storefront-theme .auth-login-brand-logo {
-  display: grid;
-  width: 36px;
-  height: 36px;
-  flex: 0 0 36px;
-  place-items: center;
-  overflow: hidden;
-  border: 1px solid #d6b66e;
-  border-radius: 50%;
-  background: #fffaf0;
-}
-
-.storefront-theme .auth-login-brand-logo img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.storefront-theme .auth-login-brand-copy strong {
-  display: block;
-  font-family: var(--font-display);
-  font-size: 16px;
-  line-height: 1.1;
-}
-
-.storefront-theme .auth-login-brand-copy small {
-  display: block;
-  margin-top: 3px;
-  color: #e6ce9a;
-  font-size: 9px;
-  letter-spacing: .04em;
-}
-
-.storefront-theme .auth-login-promo-copy {
-  max-width: 430px;
-  padding: 18px;
-  border: 1px solid rgba(229, 194, 117, .55);
-  border-radius: 9px;
-  background: rgba(57, 5, 16, .78);
-  box-shadow: 0 8px 24px rgba(30, 0, 7, .16);
-}
-
-.storefront-theme .auth-login-promo-copy h2 {
-  margin-bottom: 8px;
-  font-size: clamp(24px, 2.8vw, 34px);
-  line-height: 1.12;
-}
-
-.storefront-theme .auth-login-promo-copy p {
-  color: #f0dfc0;
-  font-size: 12px;
-  line-height: 1.55;
-}
-
-.storefront-theme .auth-login-promo-note {
-  color: #efdbb3;
-  font-size: 10px;
-}
-
-.storefront-theme .auth-login-form-panel {
-  flex-basis: 50%;
-  padding: clamp(16px, 4vw, 48px);
-  background-color: #fff9ef;
-  background-image: radial-gradient(rgba(138, 82, 43, .11) .7px, transparent .8px);
-  background-size: 9px 9px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-card {
-  max-width: 390px;
-  padding: 22px;
-  border: 1px solid #ecdcb9;
-  border-radius: 12px;
-  box-shadow: 0 7px 22px rgba(73, 32, 19, .08);
-}
-
-.storefront-theme .auth-login-form-panel .auth-tabs {
-  margin-bottom: 14px;
-  background: #f5ecdc;
-}
-
-.storefront-theme .auth-login-form-panel .auth-tabs .active {
-  color: #650f20;
-}
-
-.storefront-theme .auth-login-form-panel .auth-tabs a:hover {
-  color: #650f20;
-}
-
-.storefront-theme .auth-login-form-panel .auth-card h1 {
-  font-size: 20px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-sub {
-  margin-bottom: 10px;
-  font-size: 11px;
-}
-
-.storefront-theme .auth-login-divider {
-  margin-bottom: 10px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form {
-  gap: 8px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form label {
-  gap: 4px;
-  font-size: 10px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form input,
-.storefront-theme .auth-login-form-panel .auth-form select {
-  min-height: 35px;
-  padding: 7px 9px;
-  border: 1px solid #eadcc3;
-  border-radius: 6px;
-  font-size: 11px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form input:focus,
-.storefront-theme .auth-login-form-panel .auth-form select:focus {
-  border-color: #a46142;
-  box-shadow: 0 0 0 2px rgba(166, 97, 66, .1);
-}
-
-.storefront-theme .auth-login-form-panel .auth-form .btn {
-  min-height: 36px;
-  border-radius: 6px;
-  background: #711326;
-  font-size: 11px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form .btn:hover {
-  background: #570d1c;
-}
-
-.storefront-theme .auth-login-form-panel .auth-link {
-  color: #711326;
-  font-size: 9px;
-}
-
-.storefront-theme .auth-login-form-panel .field-hint {
-  font-size: 9px;
-  line-height: 1.35;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form .checkbox {
-  align-items: center;
-  font-size: 10px;
-}
-
-.storefront-theme .auth-login-form-panel .auth-form .checkbox input {
-  width: 14px;
-  min-height: 14px;
-  height: 14px;
-  padding: 0;
-  accent-color: #711326;
-}
-
-.storefront-theme .auth-login-form-panel .auth-error {
-  padding: 7px 9px;
-  font-size: 10px;
-}
-
-@media (max-width: 760px) {
-  .storefront-theme .auth-login-page {
-    flex-direction: column;
-    min-height: 100vh;
-  }
-
-  .storefront-theme .auth-login-promo {
-    flex: 0 0 auto;
-    min-height: 218px;
-    gap: 20px;
-    padding: 24px;
-    border-right: 0;
-    border-bottom: 1px solid #d6b66e;
-  }
-
-  .storefront-theme .auth-login-promo-copy {
-    max-width: 440px;
-    padding: 12px 14px;
-  }
-
-  .storefront-theme .auth-login-promo-copy h2 {
-    max-width: 380px;
-    font-size: clamp(22px, 6vw, 30px);
-  }
-
-  .storefront-theme .auth-login-promo-copy p {
-    font-size: 10px;
-  }
-
-  .storefront-theme .auth-login-form-panel {
-    display: flex;
-    flex: 0 0 auto;
-    align-items: flex-start;
-    justify-content: center;
-    min-height: auto;
-    padding: 20px 16px 28px;
-  }
-
-  .storefront-theme .auth-login-form-panel .auth-card {
-    max-width: 430px;
-    padding: 18px;
-  }
-}
-
-@media (max-width: 420px) {
-  .storefront-theme .auth-login-promo {
-    min-height: 198px;
-    padding: 20px 16px;
-  }
-
-  .storefront-theme .auth-login-promo-copy {
-    margin-left: 0;
-  }
-
-  .storefront-theme .auth-login-form-panel {
-    padding: 14px 12px 22px;
-  }
-
-  .storefront-theme .auth-login-form-panel .auth-card {
-    padding: 15px;
-  }
-}
-
 .storefront-theme .orders-account-shell {
   display: grid;
   grid-template-columns: 150px minmax(0, 1fr);
@@ -26941,9 +26306,7 @@ button, input, select, textarea { max-width: 100%; }
 }
 
 /* ---------- Catalog Filters Drawer - Mobile ---------- */
-.catalog-filters-backdrop { position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,0.3); }
 @media (min-width: 1025px) {
-  .catalog-filters-backdrop { display: none; }
   .catalog-filters { position: static; }
 }
 
@@ -28737,9 +28100,6 @@ h1, h2, h3, h4, h5, h6, p, span, div, td, th, b, strong {
 /* The open filter drawer is fixed and 100dvh tall; the sticky-sidebar offset
    (.storefront-theme .category-sidebar { top: 160px }) pushed it down so its
    bottom – including "Show results" – could not be reached on phones. */
-@media (max-width: 1024px) {
-  .storefront-theme .listing-layout .catalog-filters.is-open { top: 0; }
-}
 /* When the card is narrow, let the original price drop under the sale price
    instead of being clipped by the nowrap/ellipsis price rule. */
 .storefront-theme .home-page .product-card-template .product-price,
@@ -29387,13 +28747,6 @@ html:has(.admin-shell) { scroll-padding-top: calc(var(--admin-header-h) + 12px);
   font-size: 11.5px;
   line-height: 1.4;
 }
-
-.admin-footer-link {
-  color: #7a2430;
-  font-weight: 600;
-}
-
-.admin-footer-link:hover { text-decoration: underline; }
 
 /* ---------- Tablet & mobile: off-canvas sidebar ---------- */
 @media (max-width: 1024px) {
@@ -31289,7 +30642,6 @@ body .storefront-theme .section-head h2 {
 body .storefront-theme .promo-feature-copy h2 { font-size: clamp(21px, 2.2vw, 30px); font-weight: 600; }
 body .storefront-theme .promo-collection-copy h3 { font-size: 18px; font-weight: 600; }
 body .storefront-theme .home-collection-copy h2 { font-size: clamp(20px, 2vw, 26px); font-weight: 600; }
-body .storefront-theme .auth-login-promo-copy h2 { font-size: clamp(22px, 2.4vw, 30px); }
 body .storefront-theme .listing-page-head h1,
 body .storefront-theme .cart-page-head h1,
 body .storefront-theme .checkout-head h1,
@@ -31319,5 +30671,205 @@ body .storefront-theme .product-page .related-section .section-head h2 { font-si
     left: 12px;
     max-width: none;
     text-align: center;
+  }
+}
+
+/* ---------- Product filters: sidebar from 1025px, drawer below ---------- */
+.filter-mobile-actions,
+.catalog-filters-backdrop {
+  display: none;
+}
+
+.storefront-theme .listing-content.is-plp .filter-category-block .filter-chip,
+.storefront-theme .listing-content.is-plp .filter-price-block .filter-chip {
+  position: relative;
+}
+
+.storefront-theme .listing-content.is-plp .filter-segment {
+  grid-template-columns: repeat(3, auto);
+}
+
+@media (min-width: 1025px) {
+  .storefront-theme .listing-content.is-plp .filter-toggle {
+    display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .storefront-theme .listing-content.is-plp .listing-toolbar {
+    margin-top: 8px;
+  }
+
+  .storefront-theme .listing-content.is-plp .filter-toggle,
+  .storefront-theme .listing-content.is-plp .sort-control {
+    min-height: 38px;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filters {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 120;
+    display: flex;
+    width: min(400px, calc(100vw - 32px));
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 0;
+    border-width: 0 0 0 1px;
+    border-radius: 14px 0 0 14px;
+    box-shadow: -16px 0 40px rgba(74, 20, 28, .16);
+    transform: translateX(105%);
+    visibility: hidden;
+    transition: transform .28s ease, visibility 0s linear .28s;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filters.is-open {
+    transform: none;
+    visibility: visible;
+    transition: transform .28s ease, visibility 0s;
+  }
+
+  .catalog-filters-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 110;
+    display: block;
+    background: rgba(58, 20, 24, .42);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .28s ease;
+  }
+
+  .catalog-filters-backdrop.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filters-head {
+    flex-shrink: 0;
+    margin: 0;
+    padding: 10px 16px;
+    border-bottom: 1px solid #EFE5D6;
+  }
+
+  .storefront-theme .listing-content.is-plp .filters-close {
+    width: 38px;
+    height: 38px;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filter-body {
+    min-height: 0;
+    flex: 1;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px 16px;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filter-search {
+    flex-shrink: 0;
+    min-height: 42px;
+    padding-block: 4px;
+  }
+
+  .storefront-theme .listing-content.is-plp .filter-clear-input {
+    width: 32px;
+    height: 32px;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filters .filter-chip-scroll {
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
+  }
+
+  /* Checkbox-style lists: two tidy columns with room to tap. */
+  .storefront-theme .listing-content.is-plp .filter-category-block .filter-chip-list,
+  .storefront-theme .listing-content.is-plp .filter-price-block .filter-chip-list,
+  .storefront-theme .listing-content.is-plp .catalog-filters .apparel-facet-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 8px;
+  }
+
+  .storefront-theme .listing-content.is-plp .filter-category-block .filter-chip,
+  .storefront-theme .listing-content.is-plp .filter-price-block .filter-chip {
+    min-height: 38px;
+    padding: 6px 8px 6px 32px;
+    overflow-wrap: anywhere;
+  }
+
+  .storefront-theme .listing-content.is-plp .filter-category-block .filter-chip::before,
+  .storefront-theme .listing-content.is-plp .filter-price-block .filter-chip::before {
+    top: calc(50% - 8px);
+    left: 8px;
+    width: 16px;
+    height: 16px;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filters .apparel-facet-option {
+    min-height: 38px;
+    padding: 0 8px;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filters .apparel-facet-option input {
+    width: 16px;
+    height: 16px;
+    flex-basis: 16px;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filters .filter-block:not(.filter-category-block):not(.filter-price-block) .filter-chip,
+  .storefront-theme .listing-content.is-plp .catalog-filters .filter-segment button {
+    min-height: 36px;
+  }
+
+  .storefront-theme .listing-content.is-plp .catalog-filters .filter-segment {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .storefront-theme .listing-content.is-plp .filter-reset {
+    min-height: 28px;
+    padding: 0 6px;
+  }
+
+  .storefront-theme .listing-content.is-plp .filter-price-custom input {
+    min-height: 40px;
+    padding-inline: 10px;
+  }
+
+  /* 16px keeps iOS from zooming in on focus. */
+  .storefront-theme .listing-content.is-plp .catalog-filters .catalog-filter-search input,
+  .storefront-theme .listing-content.is-plp .catalog-filters .filter-price-custom input {
+    font-size: 16px !important;
+  }
+
+  .filter-mobile-actions {
+    display: grid;
+    flex-shrink: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid #EFE5D6;
+    background: #FFFCF6;
+  }
+
+  .filter-mobile-actions .btn {
+    min-height: 42px;
+    padding-inline: 8px;
+    white-space: nowrap;
+  }
+
+  .filter-mobile-actions .btn:disabled {
+    opacity: .5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storefront-theme .listing-content.is-plp .catalog-filters,
+  .storefront-theme .listing-content.is-plp .catalog-filters.is-open,
+  .catalog-filters-backdrop {
+    transition: none;
   }
 }

@@ -19,5 +19,7 @@ export const authService = {
   changePassword: (data: ChangePasswordRequest, token?: string | null) =>
     apiFetch('/api/v1/auth/change-password', { method: 'POST', body: JSON.stringify(data) }, token ?? undefined),
   logoutAll: (token?: string | null) => apiFetch('/api/v1/auth/logout-all', { method: 'POST' }, token ?? undefined),
-  logout: (token?: string | null) => apiFetch('/api/v1/auth/logout', { method: 'POST' }, token ?? undefined),
+  // keepalive lets the request finish while the page navigates away.
+  logout: (data: RefreshRequest) =>
+    apiFetch('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify(data), keepalive: true }),
 };

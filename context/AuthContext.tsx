@@ -6,8 +6,10 @@ import { authService } from '../services/auth.service';
 import { accountService } from '../services/account.service';
 import { tokenStorage } from '../lib/tokenStorage';
 import { getCartToken } from '../lib/cartStorage';
+import { refreshStoredSession, setSessionExpiredListener } from '../lib/api';
+import { postLoginPath, staffLandingPath } from '../lib/areaAccess';
 import { safeRedirectPath } from '../lib/safeRedirect';
-import { normalizeAuthResponse, isAdminRole, isStaffRole, isSuperAdminRole, isWarehouseRole } from '../lib/authHelpers';
+import { normalizeAuthResponse, isAccessTokenFresh, isAdminRole, isStaffRole, isSuperAdminRole, normalizeRole } from '../lib/authHelpers';
 import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, PendingAction } from '../types/auth.types';
 import type { CustomerProfile } from '../types/customer-profile.types';
 
@@ -36,20 +38,13 @@ interface AuthContextValue {
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   resendOtp: (email: string) => Promise<void>;
-  googleLogin: (idToken: string) => Promise<AuthSession | null>;
+  googleLogin: (idToken: string, options?: { redirectTo?: string | null }) => Promise<AuthSession | null>;
   refreshSession: () => Promise<string | null>;
   requireAuth: (action: () => void | Promise<void>) => void;
   fetchProfile: () => Promise<void>;
   updateProfile: (data: { fullName: string; phone: string }) => Promise<CustomerProfile | null>;
   deleteAccount: (currentPassword: string) => Promise<void>;
   updateMarketingConsent: (optIn: boolean) => Promise<boolean | null>;
-}
-
-function staffLandingPath(role: unknown): string | null {
-  if (isAdminRole(role)) return '/admin/dashboard';
-  if (isWarehouseRole(role)) return '/admin/warehouse';
-  if (isStaffRole(role)) return '/admin/orders';
-  return null;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -71,6 +66,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const applySession = useCallback((session: AuthSession | null) => {
     if (!session) return;
+    // The account's role decides which session this is, not the page it signed in from.
+    const scope = isStaffRole(session.user.role) ? 'admin' : 'customer';
+    if (scope === 'customer') tokenStorage.clear('admin');
+    tokenStorage.setScope(scope);
     setUser(session.user);
     setAccessToken(session.tokens.accessToken);
     if (session.tokens.refreshToken) setRefreshToken(session.tokens.refreshToken);
@@ -85,15 +84,45 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     tokenStorage.clear();
   }, []);
 
+  useEffect(() => {
+    setSessionExpiredListener(clearSession);
+    return () => setSessionExpiredListener(null);
+  }, [clearSession]);
+
+  // Follow sign-ins and sign-outs from other tabs instead of mixing two sessions.
+  const signedIn = !!accessToken;
+  useEffect(() => {
+    const onStorage = () => {
+      if (tokenStorage.isOutOfSync(signedIn)) window.location.reload();
+    };
+    // The Back button can restore a page exactly as it was before sign-out.
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) onStorage();
+    };
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [signedIn]);
+
   const refreshSession = useCallback(async (): Promise<string | null> => {
     if (refreshPromiseRef.current) return refreshPromiseRef.current;
-    const rt = refreshToken ?? tokenStorage.getRefresh();
-    if (!rt) { clearSession(); return null; }
     const fallbackUser = user ?? tokenStorage.getUser();
     const p = (async () => {
       try {
-        const raw = await authService.refresh({ refreshToken: rt });
-        const session = normalizeAuthResponse(raw, fallbackUser ? {
+        const previousScope = tokenStorage.getScope();
+        const result = await refreshStoredSession();
+        if (result.status === 'expired') { clearSession(); return null; }
+        // Offline or a backend outage is not a sign-out; keep the stored session.
+        if (result.status === 'unavailable') return tokenStorage.getAccess();
+        if (result.status === 'superseded') {
+          setAccessToken(result.accessToken);
+          setRefreshToken(tokenStorage.getRefresh());
+          return result.accessToken;
+        }
+        const session = normalizeAuthResponse(result.raw, fallbackUser ? {
           id: fallbackUser.id,
           email: fallbackUser.email,
           fullName: fallbackUser.fullName,
@@ -104,19 +133,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         } : undefined);
         if (!session) { clearSession(); return null; }
         applySession(session);
+        // A customer promoted to staff: the old slot holds a spent refresh token.
+        if (previousScope === 'customer' && tokenStorage.getScope() === 'admin') tokenStorage.clear('customer');
         return session.tokens.accessToken;
-      } catch {
-        clearSession();
-        return null;
       } finally {
         refreshPromiseRef.current = null;
       }
     })();
     refreshPromiseRef.current = p;
     return p;
-  }, [refreshToken, user, applySession, clearSession]);
+  }, [user, applySession, clearSession]);
 
   useEffect(() => {
+    tokenStorage.init();
     const at = tokenStorage.getAccess();
     const rt = tokenStorage.getRefresh();
     const storedUser = tokenStorage.getUser();
@@ -131,7 +160,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         tokenStorage.setUser(session.user);
       }
     }
-    if (rt) {
+    // Only renew when needed: the refresh token is single use, so leaving the page before
+    // the response arrives would lose the session.
+    if (rt && !isAccessTokenFresh(at)) {
       refreshSession().finally(() => {
         setLoading(false);
         if (!initializedRef.current) {
@@ -160,37 +191,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  /** Applies a new session. Shopping actions queued by a guest only resume for customers. */
+  const startSession = useCallback(async (session: AuthSession) => {
+    if (isStaffRole(session.user.role)) pendingActionRef.current = null;
+    applySession(session);
+    await runPending();
+  }, [applySession, runPending]);
+
+  /** Starts the session and opens the area that belongs to the account's role. */
+  const enterByRole = useCallback(async (session: AuthSession, redirectTo?: string | null) => {
+    const role = session.user.role;
+    if (!role || (normalizeRole(role) !== 'CUSTOMER' && !isAdminRole(role))) {
+      throw new Error('Unauthorized role. Please contact support.');
+    }
+    await startSession(session);
+    router.push(postLoginPath(role, safeRedirectPath(redirectTo)));
+  }, [startSession, router]);
+
   const login = useCallback(async (data: LoginRequest, options?: { redirectTo?: string | null }) => {
     if (loginSubmittingRef.current) {
       return null;
     }
     loginSubmittingRef.current = true;
     try {
-      const raw = await authService.login(data, getCartToken());
+      // The guest cart is not sent here: the role is still unknown and an admin account must
+      // not receive it. CartContext merges it once a customer is signed in.
+      const raw = await authService.login(data);
       const session = normalizeAuthResponse(raw, { email: data.email });
       if (!session) throw new Error('Invalid login response');
 
-      const role = session.user.role;
-      if (!role || (role !== 'CUSTOMER' && !isAdminRole(role) && !isSuperAdminRole(role))) {
-        throw new Error('Unauthorized role. Please contact support.');
-      }
-
-      const hadPending = !!pendingActionRef.current;
-      applySession(session);
-      await runPending();
-
-      if (isAdminRole(role) || isSuperAdminRole(role)) {
-        router.push('/admin/dashboard');
-      } else {
-        router.push(safeRedirectPath(options?.redirectTo) ?? '/');
-      }
+      await enterByRole(session, options?.redirectTo);
       return session;
     } catch (err) {
       throw err;
     } finally {
       loginSubmittingRef.current = false;
     }
-  }, [applySession, runPending, router]);
+  }, [enterByRole]);
 
   const register = useCallback(async (data: RegisterRequest) => {
     return authService.register(data);
@@ -201,25 +238,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const session = normalizeAuthResponse(raw, { email });
     if (session) {
       const hadPending = !!pendingActionRef.current;
-      applySession(session);
-      await runPending();
+      await startSession(session);
       const landing = staffLandingPath(session.user.role);
       if (landing) router.push(landing);
       else if (!hadPending) router.push('/account');
     }
     return session;
-  }, [applySession, runPending, router]);
+  }, [startSession, router]);
+
+  // Full page load: nothing held in memory survives into the next session. State is left alone
+  // so route guards don't start a competing redirect.
+  const leave = useCallback(() => {
+    tokenStorage.clear();
+    window.location.replace('/');
+  }, []);
 
   const logout = useCallback(() => {
-    clearSession();
-    window.location.replace('/');
-  }, [clearSession]);
+    const rt = tokenStorage.getRefresh();
+    if (rt) authService.logout({ refreshToken: rt }).catch(() => { /* signed out locally either way */ });
+    leave();
+  }, [leave]);
 
   const logoutAll = useCallback(async () => {
     try { await authService.logoutAll(accessToken); } catch { /* ignore */ }
-    clearSession();
-    window.location.replace('/');
-  }, [accessToken, clearSession]);
+    leave();
+  }, [accessToken, leave]);
 
   const changePassword = useCallback(async (currentPassword: string, newPassword: string) => {
     const raw = await authService.changePassword({ currentPassword, newPassword }, accessToken);
@@ -240,19 +283,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await authService.resendOtp({ email });
   }, []);
 
-  const googleLogin = useCallback(async (idToken: string) => {
-    const raw = await authService.google({ idToken }, getCartToken());
+  const googleLogin = useCallback(async (idToken: string, options?: { redirectTo?: string | null }) => {
+    const raw = await authService.google({ idToken });
     const session = normalizeAuthResponse(raw);
-    if (session) {
-      const hadPending = !!pendingActionRef.current;
-      applySession(session);
-      await runPending();
-      const landing = staffLandingPath(session.user.role);
-      if (landing) router.push(landing);
-      else if (!hadPending) router.push('/account');
-    }
+    if (session) await enterByRole(session, options?.redirectTo);
     return session;
-  }, [applySession, runPending, router]);
+  }, [enterByRole]);
 
   const mergeProfileIntoUser = useCallback((p: CustomerProfile) => {
     setUser((prev) => prev ? { ...prev, fullName: p.fullName, email: p.email, phone: p.phone ?? undefined } : prev);

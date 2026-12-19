@@ -9,6 +9,7 @@ import { useCart } from '../../context/CartContext';
 import { AuthNavbarLink } from '../auth/AuthNavbarLink';
 import NotificationBell from '../notifications/NotificationBell';
 import { publicCategoryService } from '../../services/public/public-category.service';
+import { isAdminPath } from '../../lib/areaAccess';
 import { categoryHref, flattenCategories } from '../../lib/catalog';
 import type { CategoryNode } from '../../types/category.types';
 
@@ -19,7 +20,15 @@ interface StoreHeaderProps {
   onSearchSubmit?: (q: string) => void;
 }
 
-export default function StoreHeader({
+/** Customer navigation. Never shown to admin accounts or inside the admin area. */
+export default function StoreHeader(props: StoreHeaderProps) {
+  const { isStaff } = useAuth();
+  const pathname = usePathname();
+  if (isStaff || isAdminPath(pathname)) return null;
+  return <StoreHeaderContent {...props} />;
+}
+
+function StoreHeaderContent({
   showSubNav = true,
   initialQuery = '',
   onSearchSubmit,

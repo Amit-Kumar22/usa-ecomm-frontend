@@ -105,6 +105,63 @@ function catalogQueryFromParams(
   };
 }
 
+type ParamUpdates = Record<string, string | string[] | null>;
+
+function applyParamUpdates(paramsKey: string, updates: ParamUpdates, resetPage = true): string {
+  const params = new URLSearchParams(paramsKey);
+  Object.entries(updates).forEach(([key, value]) => {
+    params.delete(key);
+    if (key === 'fabrics') params.delete('fabric');
+    if (value === null || value === undefined || value === '') return;
+    if (Array.isArray(value)) value.forEach((v) => params.append(key, v));
+    else params.set(key, String(value));
+  });
+  if (resetPage && !('page' in updates)) params.set('page', '0');
+  return params.toString();
+}
+
+/** Drops every filter but keeps the product type, sort order and page size. */
+function clearedParams(query: PublicProductQuery): string {
+  const params = new URLSearchParams();
+  if (query.type) params.set('type', query.type);
+  if (query.sort) params.set('sort', query.sort);
+  if (query.size && query.size !== 12) params.set('size', String(query.size));
+  return params.toString();
+}
+
+function filterValuesFromParams(paramsKey: string, query: PublicProductQuery): CatalogFilterValues {
+  const params = new URLSearchParams(paramsKey);
+  return {
+    q: params.get('q') || '',
+    category: query.category ?? '',
+    collection: params.get('collection') || '',
+    minPrice: params.get('minPrice') || '',
+    maxPrice: params.get('maxPrice') || '',
+    tags: query.tags ?? [],
+    veg: query.veg === undefined ? '' : String(query.veg),
+    inStock: query.inStock === true,
+    type: query.type ?? '',
+    sizes: query.sizes ?? [],
+    colours: query.colours ?? [],
+    fabrics: query.fabrics ?? [],
+    gender: query.gender ?? '',
+  };
+}
+
+function toggleValue(list: string[], value: string): string[] | null {
+  const next = list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+  return next.length ? next : null;
+}
+
+const hrefWith = (path: string, paramsKey: string) => (paramsKey ? `${path}?${paramsKey}` : path);
+
+/** Choices made in the mobile/tablet drawer, held back until "Apply Filters". */
+interface FilterDraft {
+  path: string;
+  params: string;
+  lockedCategory?: string;
+}
+
 const EMPTY_APPAREL_FACETS: PublicCatalogFilters = { sizes: [], colours: [], fabrics: [] };
 
 export default function CatalogListing({
@@ -136,9 +193,6 @@ export default function CatalogListing({
   const sizeRaw = Number(searchParams.get('size') || '12');
   const size = SIZE_OPTIONS.includes(sizeRaw) ? sizeRaw : 12;
 
-  const category = lockedCategory || queryCategory;
-  const collection = lockedCollection || queryCollection;
-
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -148,6 +202,9 @@ export default function CatalogListing({
   const [home, setHome] = useState<HomeFeed | null>(null);
   const [knownTags, setKnownTags] = useState<string[]>([]);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draft, setDraft] = useState<FilterDraft | null>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const filterToggleRef = useRef<HTMLButtonElement>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [apparelFacets, setApparelFacets] = useState<PublicCatalogFilters>(EMPTY_APPAREL_FACETS);
   const [apparelFacetsLoading, setApparelFacetsLoading] = useState(false);
@@ -159,18 +216,50 @@ export default function CatalogListing({
   useEffect(() => {
     if (!filtersOpen) return;
 
+    const drawer = drawerRef.current;
+    const toggle = filterToggleRef.current;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const closeOnEscape = (event: KeyboardEvent) => {
+    drawer?.querySelector<HTMLElement>('.filters-close')?.focus();
+
+    const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setFiltersOpen(false);
+      if (event.key !== 'Tab' || !drawer) return;
+      // Keep keyboard focus inside the open drawer.
+      const focusable = drawer.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled)');
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !drawer.contains(active))) {
+        event.preventDefault();
+        last?.focus();
+      } else if (!event.shiftKey && (active === last || !drawer.contains(active))) {
+        event.preventDefault();
+        first?.focus();
+      }
     };
-    window.addEventListener('keydown', closeOnEscape);
+    // At desktop width the panel is the sidebar, which filters straight away.
+    const desktop = window.matchMedia('(min-width: 1025px)');
+    const onDesktop = () => {
+      if (desktop.matches) setFiltersOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    desktop.addEventListener('change', onDesktop);
 
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('keydown', onKeyDown);
+      desktop.removeEventListener('change', onDesktop);
+      toggle?.focus({ preventScroll: true });
     };
   }, [filtersOpen]);
+
+  // Unapplied choices are dropped once the drawer has finished sliding out.
+  useEffect(() => {
+    if (filtersOpen || !draft) return;
+    const timer = setTimeout(() => setDraft(null), 300);
+    return () => clearTimeout(timer);
+  }, [filtersOpen, draft]);
 
   useEffect(() => {
     let cancelled = false;
@@ -205,8 +294,23 @@ export default function CatalogListing({
     () => catalogQueryFromParams(paramsKey, lockedCategory, lockedCollection),
     [paramsKey, lockedCategory, lockedCollection],
   );
-  const isApparel = catalogQuery.type === 'apparel';
-  const isFoodOnly = catalogQuery.type === 'food';
+
+  // What the filter panel shows: the drawer's unapplied choices, or the live filters.
+  const panelParams = draft ? draft.params : paramsKey;
+  const panelCategory = draft ? draft.lockedCategory : lockedCategory;
+  const panelQuery = useMemo(
+    () => catalogQueryFromParams(panelParams, panelCategory, lockedCollection),
+    [panelParams, panelCategory, lockedCollection],
+  );
+  const isDrafting = draft !== null;
+  const isApparel = panelQuery.type === 'apparel';
+  const isFoodOnly = panelQuery.type === 'food';
+
+  // Back/forward while the drawer is open changes the listing under it.
+  useEffect(() => {
+    setFiltersOpen(false);
+  }, [pathname, paramsKey]);
+
   const sizes = catalogQuery.sizes ?? [];
   const colours = catalogQuery.colours ?? [];
   const fabrics = catalogQuery.fabrics ?? [];
@@ -258,8 +362,8 @@ export default function CatalogListing({
     const id = ++apparelFacetsRequestId.current;
     setApparelFacetsLoading(true);
     setApparelFacetsError('');
-    publicProductService
-      .filters(catalogQuery)
+    const load = () => publicProductService
+      .filters(panelQuery)
       .then((facets) => {
         if (id === apparelFacetsRequestId.current) setApparelFacets(facets);
       })
@@ -274,43 +378,55 @@ export default function CatalogListing({
           setApparelFacetsLoading(false);
         }
       });
+    // Drawer text fields update on every key press, so wait for a pause there.
+    const timer = setTimeout(load, isDrafting ? 300 : 0);
     return () => {
+      clearTimeout(timer);
       if (apparelFacetsRequestId.current === id) apparelFacetsRequestId.current += 1;
     };
-  }, [catalogQuery, isFoodOnly, apparelFacetsReloadKey]);
+    // isDrafting only sets the delay; opening the drawer must not refetch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [panelQuery, isFoodOnly, apparelFacetsReloadKey]);
 
   const updateParams = useCallback(
-    (updates: Record<string, string | string[] | null>, resetPage = true) => {
-      const params = new URLSearchParams(searchParams.toString());
-      Object.entries(updates).forEach(([key, value]) => {
-        params.delete(key);
-        if (key === 'fabrics') params.delete('fabric');
-        if (value === null || value === undefined || value === '') return;
-        if (Array.isArray(value)) value.forEach((v) => params.append(key, v));
-        else params.set(key, String(value));
-      });
-      if (resetPage && !('page' in updates)) params.set('page', '0');
-      const qs = params.toString();
-      router.push(qs ? `${pathname}?${qs}` : pathname);
+    (updates: ParamUpdates, resetPage = true) => {
+      router.push(hrefWith(pathname, applyParamUpdates(searchParams.toString(), updates, resetPage)));
     },
     [searchParams, router, pathname],
   );
 
   const clearAll = useCallback(() => {
-    const params = new URLSearchParams();
-    if (catalogQuery.type) params.set('type', catalogQuery.type);
-    if (sort) params.set('sort', sort);
-    if (size !== 12) params.set('size', String(size));
-    const qs = params.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname);
-  }, [catalogQuery.type, sort, size, router, pathname]);
+    router.push(hrefWith(pathname, clearedParams(catalogQuery)));
+  }, [catalogQuery, router, pathname]);
+
+  /** Filter panel changes: held in the drawer's draft, applied at once in the sidebar. */
+  const updateFilters = (updates: ParamUpdates) => {
+    if (draft) setDraft({ ...draft, params: applyParamUpdates(draft.params, updates) });
+    else updateParams(updates);
+  };
+
+  const openFilters = () => {
+    setDraft({ path: pathname, params: paramsKey, lockedCategory });
+    setFiltersOpen(true);
+  };
+
+  const resetDraft = () => {
+    setDraft({ path: pathname, params: clearedParams(panelQuery), lockedCategory });
+  };
+
+  const applyDraft = () => {
+    if (draft && (draft.path !== pathname || draft.params !== paramsKey)) {
+      router.push(hrefWith(draft.path, draft.params));
+    }
+    setFiltersOpen(false);
+  };
 
   // Apparel filters show for clothing listings, and for mixed listings (no type
   // chosen) whenever the current results include clothing options.
   const hasApparelFacets =
     apparelFacets.sizes.length > 0 || apparelFacets.colours.length > 0 || apparelFacets.fabrics.length > 0;
   const showApparelFilters =
-    isApparel || (!isFoodOnly && (hasApparelFacets || sizes.length > 0 || colours.length > 0 || fabrics.length > 0 || Boolean(catalogQuery.gender)));
+    isApparel || (!isFoodOnly && (hasApparelFacets || Boolean(panelQuery.sizes?.length || panelQuery.colours?.length || panelQuery.fabrics?.length || panelQuery.gender)));
   const showDietFilter = !isApparel;
 
   const flatCategories = useMemo(() => flattenCategories(categoriesTree), [categoriesTree]);
@@ -409,21 +525,20 @@ export default function CatalogListing({
     });
   });
 
-  const filterValues: CatalogFilterValues = {
-    q,
-    category,
-    collection: queryCollection,
-    minPrice,
-    maxPrice,
-    tags,
-    veg,
-    inStock,
-    type: catalogQuery.type ?? '',
-    sizes,
-    colours,
-    fabrics,
-    gender,
-  };
+  const filterValues = filterValuesFromParams(panelParams, panelQuery);
+  const draftCount = [
+    filterValues.q,
+    !panelCategory && filterValues.category,
+    !lockedCollection && filterValues.collection,
+    filterValues.minPrice || filterValues.maxPrice,
+    filterValues.veg,
+    filterValues.inStock,
+    filterValues.gender,
+    ...filterValues.tags,
+    ...filterValues.sizes,
+    ...filterValues.colours,
+    ...filterValues.fabrics,
+  ].filter(Boolean).length;
 
   const displayBreadcrumbs = isSearch
     ? [{ label: 'Home', href: '/' }, { label: 'Search' }]
@@ -476,9 +591,10 @@ export default function CatalogListing({
 
           <div className="listing-toolbar">
             <button
+              ref={filterToggleRef}
               type="button"
               className="filter-toggle"
-              onClick={() => setFiltersOpen(true)}
+              onClick={openFilters}
               aria-label="Open filters"
               aria-expanded={filtersOpen}
               aria-controls="catalog-filter-drawer"
@@ -500,6 +616,7 @@ export default function CatalogListing({
 
         <div className="listing-layout">
           <aside
+            ref={drawerRef}
             id="catalog-filter-drawer"
             className={`category-sidebar catalog-filters${filtersOpen ? ' is-open' : ''}`}
             aria-label="Product filters"
@@ -509,23 +626,16 @@ export default function CatalogListing({
             <div className="catalog-filters-head">
               <span>
                 <SlidersHorizontal size={15} /> Filters
-                {chips.length > 0 && <i className="filter-count">{chips.length}</i>}
+                {draftCount > 0 && <i className="filter-count">{draftCount}</i>}
               </span>
-              <div className="catalog-filters-head-actions">
-                {chips.length > 0 && (
-                  <button type="button" className="filters-clear" onClick={clearAll}>
-                    Clear
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className="filters-close"
-                  onClick={() => setFiltersOpen(false)}
-                  aria-label="Close filters"
-                >
-                  <X size={16} />
-                </button>
-              </div>
+              <button
+                type="button"
+                className="filters-close"
+                onClick={() => setFiltersOpen(false)}
+                aria-label="Close filters"
+              >
+                <X size={16} />
+              </button>
             </div>
             <CatalogFilters
               mode={mode}
@@ -538,66 +648,57 @@ export default function CatalogListing({
               apparelFacets={apparelFacets}
               apparelFacetsLoading={apparelFacetsLoading}
               apparelFacetsError={apparelFacetsError}
-              hasFilters={hasFilters}
-              onSearch={(next) => updateParams({ q: next || null })}
+              instant={!isDrafting}
+              onSubmit={applyDraft}
+              onSearch={(next) => updateFilters({ q: next || null })}
               onCategoryChange={(slug) => {
                 if (mode === 'category') {
                   const target = slug ? categoryHref(slug) : '/shop';
-                  const params = new URLSearchParams(searchParams.toString());
-                  params.delete('category');
-                  params.set('page', '0');
-                  const qs = params.toString();
-                  router.push(qs ? `${target}?${qs}` : target);
+                  const params = applyParamUpdates(panelParams, { category: null });
+                  if (draft) setDraft({ path: target, params, lockedCategory: slug || undefined });
+                  else router.push(hrefWith(target, params));
                 } else {
-                  updateParams({ category: slug || null });
+                  updateFilters({ category: slug || null });
                 }
               }}
-              onCollectionChange={(slug) => updateParams({ collection: slug || null })}
+              onCollectionChange={(slug) => updateFilters({ collection: slug || null })}
               onTypeChange={(value) => {
                 // Drop filters that cannot apply to the new type so they do not
                 // silently empty the results.
-                const updates: Record<string, string | string[] | null> = { type: value || null };
+                const updates: ParamUpdates = { type: value || null };
                 if (value === 'food') Object.assign(updates, { sizes: null, colours: null, fabrics: null, gender: null });
                 if (value === 'apparel') updates.veg = null;
-                updateParams(updates);
+                updateFilters(updates);
               }}
-              onPriceApply={(min, max) => updateParams({ minPrice: min || null, maxPrice: max || null })}
-              onVegChange={(value) => updateParams({ veg: value || null })}
-              onInStockChange={(value) => updateParams({ inStock: value ? 'true' : null })}
-              onToggleTag={(tag) => {
-                const next = tags.includes(tag) ? tags.filter((x) => x !== tag) : [...tags, tag];
-                updateParams({ tags: next.length ? next : null });
-              }}
-              onToggleSize={(value) => {
-                const next = sizes.includes(value) ? sizes.filter((sizeValue) => sizeValue !== value) : [...sizes, value];
-                updateParams({ sizes: next.length ? next : null });
-              }}
-              onToggleColour={(value) => {
-                const next = colours.includes(value)
-                  ? colours.filter((colourValue) => colourValue !== value)
-                  : [...colours, value];
-                updateParams({ colours: next.length ? next : null });
-              }}
-              onToggleFabric={(value) => {
-                const next = fabrics.includes(value)
-                  ? fabrics.filter((fabricValue) => fabricValue !== value)
-                  : [...fabrics, value];
-                updateParams({ fabrics: next.length ? next : null });
-              }}
-              onGenderChange={(value) => updateParams({ gender: value || null })}
+              onPriceApply={(min, max) => updateFilters({ minPrice: min || null, maxPrice: max || null })}
+              onVegChange={(value) => updateFilters({ veg: value || null })}
+              onInStockChange={(value) => updateFilters({ inStock: value ? 'true' : null })}
+              onToggleTag={(tag) => updateFilters({ tags: toggleValue(filterValues.tags, tag) })}
+              onToggleSize={(value) => updateFilters({ sizes: toggleValue(filterValues.sizes, value) })}
+              onToggleColour={(value) => updateFilters({ colours: toggleValue(filterValues.colours, value) })}
+              onToggleFabric={(value) => updateFilters({ fabrics: toggleValue(filterValues.fabrics, value) })}
+              onGenderChange={(value) => updateFilters({ gender: value || null })}
               onRetryApparelFacets={() => setApparelFacetsReloadKey((key) => key + 1)}
-              onClearAll={clearAll}
-              onClose={() => setFiltersOpen(false)}
             />
+            <div className="filter-mobile-actions">
+              <button
+                type="button"
+                className="btn ghost small"
+                onClick={resetDraft}
+                disabled={draftCount === 0 && (!draft || draft.path === pathname)}
+              >
+                Reset Filters
+              </button>
+              <button type="button" className="btn primary small" onClick={applyDraft}>
+                Apply Filters
+              </button>
+            </div>
           </aside>
-          {filtersOpen && (
-            <button
-              type="button"
-              className="catalog-filters-backdrop"
-              onClick={() => setFiltersOpen(false)}
-              aria-label="Close filters"
-            />
-          )}
+          <div
+            className={`catalog-filters-backdrop${filtersOpen ? ' is-open' : ''}`}
+            onClick={() => setFiltersOpen(false)}
+            aria-hidden="true"
+          />
 
           <div className="catalog-results">
             <ActiveFilters chips={chips} onClearAll={clearAll} />

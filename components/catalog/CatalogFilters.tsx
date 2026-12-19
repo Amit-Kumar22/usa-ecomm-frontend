@@ -64,7 +64,10 @@ interface CatalogFiltersProps {
   apparelFacets: PublicCatalogFilters;
   apparelFacetsLoading: boolean;
   apparelFacetsError: string;
-  hasFilters: boolean;
+  /** False in the drawer: typed values are reported as they change and applied together. */
+  instant: boolean;
+  /** Enter in the search box while not instant. */
+  onSubmit: () => void;
   onSearch: (q: string) => void;
   onCategoryChange: (slug: string) => void;
   onCollectionChange: (slug: string) => void;
@@ -78,8 +81,6 @@ interface CatalogFiltersProps {
   onToggleFabric: (fabric: string) => void;
   onGenderChange: (gender: PublicProductGender | '') => void;
   onRetryApparelFacets: () => void;
-  onClearAll: () => void;
-  onClose?: () => void;
 }
 
 function ApparelFacetGroup({
@@ -150,7 +151,8 @@ export default function CatalogFilters({
   apparelFacets,
   apparelFacetsLoading,
   apparelFacetsError,
-  hasFilters,
+  instant,
+  onSubmit,
   onSearch,
   onCategoryChange,
   onCollectionChange,
@@ -164,8 +166,6 @@ export default function CatalogFilters({
   onToggleFabric,
   onGenderChange,
   onRetryApparelFacets,
-  onClearAll,
-  onClose,
 }: CatalogFiltersProps) {
   const [search, setSearch] = useState(values.q);
   const [minInput, setMinInput] = useState(values.minPrice);
@@ -189,13 +189,17 @@ export default function CatalogFilters({
         className="catalog-filter-search"
         onSubmit={(e) => {
           e.preventDefault();
-          onSearch(search.trim());
+          if (instant) onSearch(search.trim());
+          else onSubmit();
         }}
       >
         <Search size={15} />
         <input
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => {
+            setSearch(e.target.value);
+            if (!instant) onSearch(e.target.value.trim());
+          }}
           placeholder="Search products..."
           aria-label="Search products"
         />
@@ -331,7 +335,10 @@ export default function CatalogFilters({
               inputMode="decimal"
               placeholder="Min"
               value={minInput}
-              onChange={(e) => setMinInput(e.target.value)}
+              onChange={(e) => {
+                setMinInput(e.target.value);
+                if (!instant) onPriceApply(e.target.value.trim(), maxInput.trim());
+              }}
               aria-label="Minimum price"
             />
             <span>to</span>
@@ -341,17 +348,22 @@ export default function CatalogFilters({
               inputMode="decimal"
               placeholder="Max"
               value={maxInput}
-              onChange={(e) => setMaxInput(e.target.value)}
+              onChange={(e) => {
+                setMaxInput(e.target.value);
+                if (!instant) onPriceApply(minInput.trim(), e.target.value.trim());
+              }}
               aria-label="Maximum price"
             />
           </div>
-          <button
-            type="button"
-            className="filter-apply-btn"
-            onClick={() => onPriceApply(minInput.trim(), maxInput.trim())}
-          >
-            Apply
-          </button>
+          {instant && (
+            <button
+              type="button"
+              className="filter-apply-btn"
+              onClick={() => onPriceApply(minInput.trim(), maxInput.trim())}
+            >
+              Apply
+            </button>
+          )}
         </div>
       </div>
 
@@ -477,16 +489,6 @@ export default function CatalogFilters({
         </div>
       )}
 
-      {onClose && (
-        <div className="filter-mobile-actions">
-          <button type="button" className="btn ghost small" onClick={onClearAll} disabled={!hasFilters}>
-            Clear all
-          </button>
-          <button type="button" className="btn primary small" onClick={onClose}>
-            Show results
-          </button>
-        </div>
-      )}
     </div>
   );
 }

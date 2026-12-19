@@ -34,7 +34,8 @@ export default function LoginForm({
       onSuccess?.(session);
     } catch (err) {
       const e2 = err as ApiError;
-      if (e2.status === 423) setError('Account locked. Try again in 15 minutes.');
+      if (e2.status === 423) setError('Too many attempts. Try again in 15 minutes.');
+      else if (e2.status === 429) setError('Too many attempts. Please wait a moment and try again.');
       else if (e2.status === 401) setError('Invalid email or password.');
       else setError(e2?.message || 'Unable to sign in. Please try again.');
     } finally {
@@ -54,9 +55,9 @@ export default function LoginForm({
           <button type="button" onClick={() => setShow(s => !s)} aria-label="Toggle password">{show ? <EyeOff size={16} /> : <Eye size={16} />}</button>
         </div>
       </label>
-      {error && <div className="auth-error">{error}</div>}
+      {error && <div className="auth-error" role="alert">{error}</div>}
       <a className="auth-link" href="/forgot-password">Forgot password?</a>
-      <button className="btn primary" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign In'}</button>
+      <button className="btn primary" type="submit" disabled={loading}>{loading ? 'Signing in...' : 'Sign in'}</button>
     </form>
   );
 }

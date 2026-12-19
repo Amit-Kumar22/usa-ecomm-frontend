@@ -8,11 +8,11 @@ export function safeRedirectPath(value?: string | null): string | null {
   if (!path.startsWith('/') || path.startsWith('//') || path.startsWith('/\\')) return null;
   if (/[\u0000-\u001f]/.test(path)) return null;
   // Never bounce back into the auth pages themselves.
-  if (/^\/(login|register)(\/|\?|#|$)/.test(path)) return null;
+  if (/^\/(admin\/login|login|register)(\/|\?|#|$)/.test(path)) return null;
   return path;
 }
 
-/** The login URL that returns the customer to `returnTo` after signing in. */
+/** The login URL that returns the user to `returnTo` after signing in. */
 export function loginUrlWithRedirect(returnTo: string): string {
   const safe = safeRedirectPath(returnTo);
   return safe ? `/login?redirect=${encodeURIComponent(safe)}` : '/login';

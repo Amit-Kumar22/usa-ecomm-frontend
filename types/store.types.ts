@@ -42,20 +42,27 @@ export interface StoreSettingsMoney {
   currency: string;
 }
 
+/** The API omits fields that are null. */
 export interface StoreSettings {
-  freeShippingThreshold: StoreSettingsMoney;
-  minOrderValue: StoreSettingsMoney;
-  reservationTtlMinutes: number;
+  /** Absent when shipping is never free. */
+  freeShippingThreshold?: StoreSettingsMoney | null;
+  minOrderValue?: StoreSettingsMoney | null;
+  reservationTtlMinutes?: number | null;
+  /** False while the server's default settings apply. */
   saved: boolean;
-  supportEmail: string;
-  supportWhatsapp: string;
-  updatedAt: string;
+  supportEmail?: string | null;
+  supportWhatsapp?: string | null;
+  updatedAt?: string | null;
 }
 
+/** PUT replaces every field, so all of them must be sent. Amounts are USD. */
 export interface StoreSettingsUpdateRequest {
-  freeShippingThreshold: number;
+  /** Null for never free. */
+  freeShippingThreshold: number | null;
+  /** 0 for no minimum. */
   minOrderValue: number;
   reservationTtlMinutes: number;
   supportEmail: string;
-  supportWhatsapp: string;
+  /** E.164; null for none. */
+  supportWhatsapp: string | null;
 }

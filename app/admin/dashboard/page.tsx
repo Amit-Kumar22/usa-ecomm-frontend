@@ -269,7 +269,7 @@ function DashboardInner() {
         <div className={`panel ${styles.errorPanel}`} role="alert">
           <p className={styles.errorMessage}><AlertCircle size={15} /> {error}</p>
           {error.startsWith('Your admin session') ? (
-            <a className="btn ghost small" href="/admin/login">Sign in</a>
+            <a className="btn ghost small" href="/login">Sign in</a>
           ) : (
             <button
               type="button"

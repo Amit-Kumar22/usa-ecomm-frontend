@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  ArrowLeft, ChevronDown, ClipboardList, LifeBuoy, ShoppingCart, Users, Warehouse, X,
+  ChevronDown, ClipboardList, LifeBuoy, ShoppingCart, Users, Warehouse, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
@@ -239,9 +239,6 @@ export default function AdminSidebar({
           <strong title={user?.email || undefined}>{user?.email || user?.fullName || 'Admin'}</strong>
           <small>{displayRole(user?.role)}</small>
         </div>
-        <Link className={`admin-back ${styles.storeLink}`} href="/">
-          <ArrowLeft size={13} aria-hidden="true" /> Back to store
-        </Link>
       </div>
     </aside>
   );

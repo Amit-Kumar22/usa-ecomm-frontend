@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import Providers from '../components/Providers';
+import { STOREFRONT_REDIRECT_SCRIPT } from '../lib/areaAccess';
 import {
   getPublicPages,
   getPublicStoreInfo,
@@ -28,6 +29,7 @@ export default async function RootLayout({
   return (
     <html lang="en">
       <body>
+        <script dangerouslySetInnerHTML={{ __html: STOREFRONT_REDIRECT_SCRIPT }} />
         <Providers initialPages={initialPages} initialStore={initialStore}>
           {children}
         </Providers>

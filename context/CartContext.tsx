@@ -26,7 +26,7 @@ interface CartContextValue {
 const CartContext = createContext<CartContextValue | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { accessToken } = useAuth();
+  const { accessToken, isStaff } = useAuth();
   const [cart, setCart] = useState<Cart | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -62,6 +62,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   // Merge guest cart on login
   useEffect(() => {
+    // Admin accounts have no cart.
+    if (isStaff) { setCart(null); return; }
     const gt = getCartToken();
     if (accessToken && gt && !mergedRef.current) {
       mergedRef.current = true;
@@ -86,9 +88,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       fetchCart();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accessToken]);
+  }, [accessToken, isStaff]);
 
   const addItem = useCallback(async (variantId: string, quantity: number = 1) => {
+    if (isStaff) throw new Error('Admin accounts cannot shop. Sign in with a customer account.');
     setLoading(true);
     setError('');
     try {
