@@ -32,9 +32,7 @@ export function formatCmsDate(iso?: string | null): string {
 }
 
 /** Same body clean-up the public /pages/[slug] route applies before rendering. */
-export function normalizePageBody(body?: string | null): string {
-  return (body ?? '').replace(/•\s*/g, '\n- ').replace(/^\n+/, '');
-}
+export { normalizePageBody } from '../../../lib/pageBody';
 
 type ToastState = { type: 'success' | 'error'; message: string } | null;
 

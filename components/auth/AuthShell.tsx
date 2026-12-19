@@ -1,10 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
-import { Mukta, Rozha_One } from 'next/font/google';
+import { brandFontVariables } from '../../lib/brandFonts';
 import styles from './AuthShell.module.css';
-
-const display = Rozha_One({ weight: '400', subsets: ['latin', 'devanagari'], variable: '--auth-display' });
-const text = Mukta({ weight: ['400', '500', '600', '700'], subsets: ['latin', 'devanagari'], variable: '--auth-text' });
 
 interface AuthShellProps {
   active: 'login' | 'register';
@@ -25,7 +22,7 @@ export default function AuthShell({ active, title, heading, description, note, c
   );
 
   return (
-    <main className={`${styles.page} ${display.variable} ${text.variable}`}>
+    <main className={`${styles.page} ${brandFontVariables}`}>
       <section className={styles.promo}>
         <Link href="/" className={styles.brand} aria-label="Bihari Bazaar home">
           <img src="/logo.jpeg" alt="" />

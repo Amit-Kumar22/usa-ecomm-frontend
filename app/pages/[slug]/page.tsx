@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import StoreHeader from '../../../components/layout/StoreHeader';
 import MarkdownRenderer from '../../../components/common/MarkdownRenderer';
+import { normalizePageBody } from '../../../lib/pageBody';
 import {
   getPublicPageBySlug,
   getPublicPages,
@@ -87,9 +88,7 @@ export default async function DynamicStorePage({ params }: { params: { slug: str
       ? pagesResult.value.filter((p) => p.exists === true && p.published === true)
       : [];
   const lastUpdated = formatDate(page.updatedAt || page.publishedAt);
-  const formattedBody = page.body
-    ?.replace(/•\s*/g, '\n- ')
-    .replace(/^\n+/, '');
+  const formattedBody = normalizePageBody(page.body);
 
   return (
     <main className="policy-page">
@@ -127,7 +126,7 @@ export default async function DynamicStorePage({ params }: { params: { slug: str
             )}
           </header>
 
-          {formattedBody?.trim() ? (
+          {formattedBody.trim() ? (
             <MarkdownRenderer content={formattedBody} />
           ) : null}
         </article>
