@@ -30961,3 +30961,208 @@ body .storefront-theme .product-page .related-section .section-head h2 { font-si
   .storefront-theme.policy-pages-route .policy-sidebar-title { padding: 0 4px 2px !important; }
   .storefront-theme.policy-pages-route .policy-side-links a { width: auto; padding: 8px 12px !important; }
 }
+
+/* ==========================================================================
+   Header: brand | search | actions (no hamburger, no link row) + floral toran.
+   ========================================================================== */
+.storefront-theme .site-header .mobile-menu,
+.storefront-theme .site-header .mobile-nav-head,
+.storefront-theme .site-header .mobile-nav-backdrop { display: none !important; }
+
+.storefront-theme .site-header .topbar.wrap {
+  display: grid !important;
+  grid-template-columns: auto minmax(180px, 1fr) auto !important;
+  grid-template-rows: auto !important;
+  grid-template-areas: "brand search actions" !important;
+  align-items: center;
+  column-gap: clamp(14px, 2vw, 32px) !important;
+  row-gap: 6px !important;
+  height: auto !important;
+  min-height: 0 !important;
+  padding-block: 8px !important;
+}
+.storefront-theme .site-header .topbar > .brand { grid-area: brand !important; min-width: 0; }
+.storefront-theme .site-header .topbar > .search { grid-area: search !important; width: 100% !important; min-width: 0; max-width: 640px; margin: 0 auto !important; }
+.storefront-theme .site-header .topbar > .actions { grid-area: actions !important; min-width: 0; }
+
+/* Compact bar on tablet and desktop: logo, search and cart capped at ~48px. */
+@media (min-width: 721px) {
+  .storefront-theme .site-header .topbar .brand-logo,
+  .storefront-theme .site-header .topbar .brand-logo-image {
+    width: 48px !important;
+    height: 48px !important;
+    min-width: 48px !important;
+    flex-basis: 48px !important;
+  }
+  .storefront-theme .site-header .topbar > .brand { height: auto !important; min-height: 0 !important; padding-block: 0 !important; }
+  .storefront-theme .site-header .topbar > .search { height: 46px !important; min-height: 46px !important; }
+  .storefront-theme .site-header .topbar .actions .bag { min-height: 46px !important; height: 46px !important; }
+}
+
+@media (min-width: 1600px) {
+  .storefront-theme .site-header .topbar .brand strong { font-size: 27px !important; line-height: 1.15 !important; }
+  .storefront-theme .site-header .topbar .brand small { font-size: 15px !important; line-height: 1.2 !important; }
+}
+
+/* "Shop All" text link, first item in the header's action group. */
+.storefront-theme .site-header .topbar .actions > .nav-shop-all {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 40px;
+  padding: 0 4px;
+  color: #4A141C;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.storefront-theme .site-header .topbar .actions > .nav-shop-all:hover { color: #8A1C2B; }
+@media (max-width: 720px) {
+  .storefront-theme .site-header .topbar .actions > .nav-shop-all { height: 38px; padding: 0 2px; font-size: 13px; }
+}
+
+/* Phones: brand + actions, then search. */
+@media (max-width: 720px) {
+  .storefront-theme .site-header .topbar.wrap {
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-areas:
+      "brand actions"
+      "search search" !important;
+    padding-block: 6px 8px !important;
+  }
+  .storefront-theme .site-header .topbar > .brand { justify-self: start; }
+  .storefront-theme .site-header .topbar > .search { max-width: none; }
+}
+
+/* Floral toran: mango leaves and marigolds on a gold thread. */
+.storefront-theme .site-header .header-ornament.header-toran {
+  position: relative;
+  height: 28px;
+  overflow: hidden;
+  border-top: 1px solid #D9C7A0;
+  background: #FBF6EE;
+}
+.storefront-theme .site-header .header-ornament.header-toran::before,
+.storefront-theme .site-header .header-ornament.header-toran::after { display: none; }
+.storefront-theme .site-header .header-ornament.header-toran span {
+  position: absolute;
+  inset: 0;
+  top: 0;
+  height: auto;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='40' viewBox='0 0 56 40'%3E%3Cpath d='M0 3.5Q14 6.5 28 3.5T56 3.5' fill='none' stroke='%23B8862F' stroke-width='1.5'/%3E%3Cpath d='M14 5C7.6 12.5 8 25 14 35C20 25 20.4 12.5 14 5Z' fill='%233C7A32'/%3E%3Cpath d='M14 5C20.4 12.5 20 25 14 35Z' fill='%235C9C46'/%3E%3Cpath d='M14 7V33' stroke='%232A5A24' stroke-width='.8'/%3E%3Cpath d='M42 4.5V11' stroke='%23B8862F' stroke-width='1.1'/%3E%3Ccircle cx='47.60' cy='19.00' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='46.85' cy='21.80' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='44.80' cy='23.85' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='42.00' cy='24.60' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='39.20' cy='23.85' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='37.15' cy='21.80' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='36.40' cy='19.00' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='37.15' cy='16.20' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='39.20' cy='14.15' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='42.00' cy='13.40' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='44.80' cy='14.15' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='46.85' cy='16.20' r='3.3' fill='%23E8730C'/%3E%3Ccircle cx='42' cy='19' r='5.4' fill='%23F39A1E'/%3E%3Ccircle cx='44.77' cy='19.86' r='2.2' fill='%23FBB12F'/%3E%3Ccircle cx='43.35' cy='21.57' r='2.2' fill='%23FBB12F'/%3E%3Ccircle cx='41.14' cy='21.77' r='2.2' fill='%23FBB12F'/%3E%3Ccircle cx='39.43' cy='20.35' r='2.2' fill='%23FBB12F'/%3E%3Ccircle cx='39.23' cy='18.14' r='2.2' fill='%23FBB12F'/%3E%3Ccircle cx='40.65' cy='16.43' r='2.2' fill='%23FBB12F'/%3E%3Ccircle cx='42.86' cy='16.23' r='2.2' fill='%23FBB12F'/%3E%3Ccircle cx='44.57' cy='17.65' r='2.2' fill='%23FBB12F'/%3E%3Ccircle cx='42' cy='19' r='1.7' fill='%23C2500A'/%3E%3Ccircle cx='42' cy='31.5' r='1.8' fill='%23C9A24A'/%3E%3Cpath d='M42 33.3V37' stroke='%23C9A24A' stroke-width='1'/%3E%3C/svg%3E") center top / 40px 28px repeat-x;
+  opacity: 1;
+}
+@media (max-width: 720px) {
+  /* The header stays pinned on phones, so the strip is kept short. */
+  .storefront-theme .site-header .header-ornament.header-toran { height: 22px; }
+  .storefront-theme .site-header .header-ornament.header-toran span { background-size: 31px 22px; }
+}
+
+/* Product cards: photo presented exactly like the category cards
+   (.arch-category-frame > .arch-category-media > img): it fills the cream-bordered
+   arch and follows its curve (object-fit: cover, clipped to the arch). Frame size,
+   rim, border and card layout are unchanged. */
+body .storefront-theme .product.product-card-template.pc .product-img img {
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #FBF6EE;
+  border-radius: 50% 50% 4px 4px;
+  object-fit: cover;
+  object-position: center;
+}
+body .storefront-theme .product.product-card-template.pc .product-img-fallback { z-index: 1; }
+body .storefront-theme .product.product-card-template.pc .product-badges { z-index: 2; }
+
+/* Categories page: restore the gap under the header that a later rule removed. */
+.storefront-theme section.wrap.categories-page { padding-top: 22px; }
+
+/* ==========================================================================
+   Account menu: one design on every account page. The orders, reviews,
+   stock-alert and notification pages used to get their own (a plain list on
+   desktop, a two-column grid on phones); they now share the boxed sidebar,
+   which becomes a single scrolling row of tabs at 1024px and below.
+   ========================================================================== */
+.storefront-theme main.account-shell.orders-account-shell:not(.order-detail-account-shell) {
+  grid-template-columns: minmax(210px, 240px) minmax(0, 1fr) !important;
+  gap: 24px !important;
+  align-items: start;
+}
+.storefront-theme main.account-shell > aside.account-nav {
+  position: sticky;
+  top: 140px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: auto;
+  min-width: 0;
+  height: fit-content;
+  margin: 0;
+  padding: 10px;
+  overflow: visible;
+  border: 1px solid #e8e6e0;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: none;
+}
+.storefront-theme main.account-shell > aside.account-nav > a,
+.storefront-theme main.account-shell > aside.account-nav > .account-nav-signout {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 40px;
+  margin: 0;
+  padding: 9px 11px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #333a35;
+  font: 500 13px/1.2 var(--font-sans);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.storefront-theme main.account-shell > aside.account-nav > a.active {
+  background: #e7f1ea;
+  border: 0;
+  box-shadow: none;
+  color: #174a2e;
+  font-weight: 600;
+}
+.storefront-theme main.account-shell > aside.account-nav > a:hover,
+.storefront-theme main.account-shell > aside.account-nav > .account-nav-signout:hover {
+  background: #f3f6f1;
+  color: #174a2e;
+}
+
+@media (max-width: 1024px) {
+  .storefront-theme main.account-shell.orders-account-shell:not(.order-detail-account-shell) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+  .storefront-theme main.account-shell > aside.account-nav {
+    position: static;
+    display: flex;
+    flex-flow: row nowrap;
+    width: 100%;
+    padding: 4px !important;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .storefront-theme main.account-shell > aside.account-nav::-webkit-scrollbar { display: none; }
+  .storefront-theme main.account-shell > aside.account-nav > a,
+  .storefront-theme main.account-shell > aside.account-nav > .account-nav-signout {
+    width: auto;
+    height: 38px;
+    min-height: 38px;
+    padding: 0 12px !important;
+    font-size: 13px !important;
+  }
+}

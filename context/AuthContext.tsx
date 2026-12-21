@@ -286,7 +286,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const googleLogin = useCallback(async (idToken: string, options?: { redirectTo?: string | null }) => {
     const raw = await authService.google({ idToken });
     const session = normalizeAuthResponse(raw);
-    if (session) await enterByRole(session, options?.redirectTo);
+    if (!session) throw new Error('Unable to sign in with Google. Please try again.');
+    // Google sign-in is for customer accounts only; staff sign in with email and password.
+    if (normalizeRole(session.user.role) !== 'CUSTOMER') {
+      if (session.tokens.refreshToken) {
+        authService.logout({ refreshToken: session.tokens.refreshToken }).catch(() => { /* never stored */ });
+      }
+      throw new Error('Google sign-in is only available for customer accounts. Please sign in with your email and password.');
+    }
+    await enterByRole(session, options?.redirectTo);
     return session;
   }, [enterByRole]);
 

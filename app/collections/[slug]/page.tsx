@@ -1,9 +1,9 @@
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import CatalogListing from '../../../components/catalog/CatalogListing';
 import { publicProductService } from '../../../services/public/public-product.service';
-import { humanizeSlug } from '../../../lib/catalog';
+import { collectionHref, findCollection, humanizeSlug } from '../../../lib/catalog';
 import type { HomeCollection } from '../../../types/product.types';
 
 interface ResolvedCollection {
@@ -15,7 +15,7 @@ async function resolveCollection(slug: string): Promise<ResolvedCollection> {
   let collection: HomeCollection | null = null;
   try {
     const home = await publicProductService.home();
-    collection = (home?.collections || []).find((item) => item.slug === slug) || null;
+    collection = findCollection(home?.collections, slug);
   } catch {
     collection = null;
   }
@@ -45,6 +45,8 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function CollectionPage({ params }: { params: { slug: string } }) {
   const { collection, exists } = await resolveCollection(params.slug);
   if (!exists) notFound();
+  // An old or differently written link ("Haldi-Box", "haldi-box") opens the collection's own address.
+  if (collection && collection.slug !== params.slug) redirect(collectionHref(collection.slug));
 
   const name = collection?.name || humanizeSlug(params.slug);
 

@@ -2,8 +2,6 @@
 
 import { useEffect, useState } from 'react';
 import AuthShell from '../../components/auth/AuthShell';
-import styles from '../../components/auth/AuthShell.module.css';
-import GoogleSignInButton from '../../components/auth/GoogleSignInButton';
 import LoginForm from '../../components/auth/LoginForm';
 import { safeRedirectPath } from '../../lib/safeRedirect';
 
@@ -23,8 +21,6 @@ export default function LoginPage() {
       description="Track orders, save addresses, get back-in-stock alerts and review what you loved."
       note="Your cart stays with you when you sign in."
     >
-      <GoogleSignInButton redirectTo={redirectTo} />
-      <div className={styles.divider}>or with email</div>
       <LoginForm redirectTo={redirectTo} />
     </AuthShell>
   );

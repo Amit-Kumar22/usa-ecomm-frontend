@@ -8,7 +8,7 @@ import StoreHeader from '../layout/StoreHeader';
 import ProductGrid from './ProductGrid';
 import { publicProductService } from '../../services/public/public-product.service';
 import { bannerLink, categoryHref, collectionHref, formatMoney, moneyNumber, type BannerLink } from '../../lib/catalog';
-import type { Banner, HomeFeed } from '../../types/product.types';
+import type { Banner, HomeCollection, HomeFeed } from '../../types/product.types';
 import type { CategoryNode } from '../../types/category.types';
 
 const SKELETON_CATS = [0, 1, 2, 3, 4, 5];
@@ -70,8 +70,8 @@ function ArchCategoryCard({ category }: { category: CategoryNode }) {
   );
 }
 
-function PromoBannerCard({ banner }: { banner: Banner }) {
-  const link = bannerLink(banner);
+function PromoBannerCard({ banner, collections }: { banner: Banner; collections: HomeCollection[] }) {
+  const link = bannerLink(banner, collections);
   const content = (
     <>
       <div className="promo-collection-media">
@@ -134,7 +134,7 @@ export default function HomeClient() {
   useEffect(() => { if (heroIndex >= heroes.length) setHeroIndex(0); }, [heroes.length, heroIndex]);
 
   const activeHero = heroes.length > 0 ? heroes[heroIndex % heroes.length] : null;
-  const activeLink = bannerLink(activeHero);
+  const activeLink = bannerLink(activeHero, collections);
   const heroTitle = activeHero?.title || 'Shaadi Ki Mithaas,\nStraight From Bihar';
   const heroDesc = activeHero?.subtitle || 'Discover authentic Thekua, Khaja, Tilkut and traditional Bihari delicacies, carefully prepared in Bihar and delivered across the USA.';
   const heroTitleParts = heroTitle.split('\n');
@@ -191,9 +191,10 @@ export default function HomeClient() {
           <div className="hero-visual">
             <div className="hero-frame">
               <div className="hero-frame-arch" aria-hidden />
-              <div className="hero-main" role={activeLink ? 'button' : undefined} tabIndex={activeLink ? 0 : undefined}
-                onClick={() => activeLink && goToLink(router, activeLink)}
-                onKeyDown={(e) => { if (activeLink && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); goToLink(router, activeLink); } }}>
+              {/* Every hero image opens the main Shop page. */}
+              <div className="hero-main" role="link" tabIndex={0} aria-label="Shop all products" style={{ cursor: 'pointer' }}
+                onClick={() => router.push('/shop')}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push('/shop'); } }}>
                 {activeHero?.imageUrl ? (
                   <img src={activeHero.imageUrl} alt={activeHero.title || 'Bihari delicacies'} />
                 ) : (
@@ -260,7 +261,7 @@ export default function HomeClient() {
           </div>
 
           <div className="promo-collection-list">
-            {promoCards.length > 0 ? promoCards.map((banner, i) => <PromoBannerCard key={banner.publicId || i} banner={banner} />) : (
+            {promoCards.length > 0 ? promoCards.map((banner, i) => <PromoBannerCard key={banner.publicId || i} banner={banner} collections={collections} />) : (
               collections.slice(0, 3).map((col) => (
                 <Link key={col.slug} className="promo-collection-card" href={collectionHref(col.slug)}>
                   <div className="promo-collection-media">

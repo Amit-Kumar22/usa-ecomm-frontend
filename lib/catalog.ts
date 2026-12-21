@@ -101,13 +101,31 @@ export interface BannerLink {
   external: boolean;
 }
 
-export function bannerLink(banner?: Banner | null): BannerLink | null {
+/** Loose key for matching a collection: "Haldi-Box", "haldi box" and "haldibox" agree. */
+function collectionKey(value: string | null | undefined): string {
+  return (value || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+}
+
+/** The collection a slug or name refers to: exact slug first, then slug or name ignoring case and punctuation. */
+export function findCollection<T extends { slug: string; name?: string }>(collections: T[] | null | undefined, target: string): T | null {
+  const list = collections || [];
+  const wanted = target.trim();
+  if (!wanted) return null;
+  const exact = list.find((item) => item.slug === wanted);
+  if (exact) return exact;
+  const key = collectionKey(wanted);
+  if (!key) return null;
+  return list.find((item) => collectionKey(item.slug) === key || collectionKey(item.name) === key) || null;
+}
+
+/** collections: when given, a COLLECTION banner links to the matching collection's current slug. */
+export function bannerLink(banner?: Banner | null, collections?: { slug: string; name?: string }[] | null): BannerLink | null {
   if (!banner || !banner.linkType || banner.linkType === 'NONE') return null;
   const target = (banner.linkTarget || '').trim();
   if (!target) return null;
   switch (banner.linkType) {
     case 'COLLECTION':
-      return { href: collectionHref(target), external: false };
+      return { href: collectionHref(findCollection(collections, target)?.slug || target), external: false };
     case 'CATEGORY':
       return { href: categoryHref(target), external: false };
     case 'PRODUCT':

@@ -19,6 +19,21 @@ const links = [
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { logout } = useAuth();
+  const navRef = React.useRef<HTMLElement>(null);
+  // On narrow screens the menu is one scrolling row: bring the current page's tab into view.
+  React.useEffect(() => {
+    const centreActiveTab = () => {
+      const nav = navRef.current;
+      const active = nav?.querySelector<HTMLElement>('a.active');
+      if (!nav || !active || nav.scrollWidth <= nav.clientWidth) return;
+      const offset = active.getBoundingClientRect().left - nav.getBoundingClientRect().left;
+      nav.scrollLeft += offset - (nav.clientWidth - active.offsetWidth) / 2;
+    };
+    // Once now and again after the page's content and fonts have laid out.
+    centreActiveTab();
+    const timer = window.setTimeout(centreActiveTab, 400);
+    return () => window.clearTimeout(timer);
+  }, [pathname]);
   const isIssueReportPage = pathname.includes('/issues/new');
   const isNotificationsPage = pathname.startsWith('/account/notifications');
   const isOrderDetailsPage = pathname.startsWith('/account/orders/') && !isIssueReportPage;
@@ -27,7 +42,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
       <StoreHeader />
       <main className={`wrap account-shell ${pathname.startsWith('/account/orders') || pathname.startsWith('/account/reviews') || pathname.startsWith('/account/stock-alerts') || isNotificationsPage ? 'orders-account-shell' : ''} ${isOrderDetailsPage ? 'order-detail-account-shell' : ''} ${pathname.startsWith('/account/profile') ? 'profile-account-shell' : ''} ${isIssueReportPage ? 'issue-report-account-shell' : ''} ${isNotificationsPage ? 'notifications-account-shell' : ''}`}>
         {!isOrderDetailsPage && (
-          <aside className="account-nav">
+          <aside className="account-nav" ref={navRef}>
             {links.map((l) => (
               <Link
                 key={l.href}

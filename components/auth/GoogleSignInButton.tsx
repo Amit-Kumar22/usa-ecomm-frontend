@@ -37,27 +37,51 @@ function loadGoogleIdentity(): Promise<GoogleIdentity> {
   return scriptPromise;
 }
 
+function googleErrorMessage(error: ApiError): string {
+  // fetch rejects with a TypeError when the network is down.
+  if (error instanceof TypeError) return 'Unable to connect. Check your internet connection and try again.';
+  switch (error.status) {
+    case 401: return 'Your Google sign-in could not be verified or has expired. Please try again.';
+    case 403: return error.message || 'This account has been blocked. Please contact support.';
+    case 409: return error.message || 'This email is already linked to a different Google account. Please sign in with your email and password.';
+    case 502:
+    case 503: return UNAVAILABLE;
+  }
+  if (error.status && error.status >= 500) return 'Something went wrong on our side. Please try again in a moment.';
+  return error.message || 'Unable to sign in with Google. Please try again.';
+}
+
 export default function GoogleSignInButton({ redirectTo }: { redirectTo?: string | null }) {
   const { googleLogin } = useAuth();
   const overlayRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [message, setMessage] = useState('');
 
+  const busy = useRef(false);
+
   // Google keeps the first callback it is given, so it always calls the latest one through a ref.
   const onCredential = useRef<(idToken?: string) => Promise<void>>(async () => {});
   onCredential.current = async (idToken) => {
+    if (busy.current) return;
     setMessage('');
-    if (!idToken) { setMessage(UNAVAILABLE); return; }
+    if (!idToken) { setMessage('Google sign-in did not complete. Please try again.'); return; }
+    busy.current = true;
     try {
       await googleLogin(idToken, { redirectTo });
     } catch (err) {
-      const error = err as ApiError;
-      setMessage(error.status === 503 ? UNAVAILABLE : error.message || 'Unable to sign in with Google.');
+      setMessage(googleErrorMessage(err as ApiError));
+    } finally {
+      busy.current = false;
     }
   };
 
   useEffect(() => {
-    if (!CLIENT_ID) return;
+    if (!CLIENT_ID) {
+      if (process.env.NODE_ENV !== 'production') {
+        console.warn('Google sign-in is off: set NEXT_PUBLIC_GOOGLE_CLIENT_ID and restart the dev server.');
+      }
+      return;
+    }
     let cancelled = false;
     loadGoogleIdentity()
       .then((google) => {
