@@ -14,7 +14,7 @@ export const adminService = {
   adjustStock: (data: unknown, token?: string | null) => apiFetch('/api/v1/admin/inventory/adjust', { method: 'POST', body: JSON.stringify(data) }, token ?? undefined),
   orders: (token?: string | null) => apiFetch('/api/v1/admin/orders', {}, token ?? undefined),
   updateOrderStatus: (id: string | number, status: string, token?: string | null) => apiFetch(`/api/v1/admin/orders/${id}/status`, { method: 'PUT', body: JSON.stringify({ status }) }, token ?? undefined),
-  customers: (token?: string | null) => apiFetch('/api/v1/admin/customers', {}, token ?? undefined),
+  customers: (token?: string | null) => apiFetch('/api/v1/admin/users?role=CUSTOMER&size=100', {}, token ?? undefined),
   suppliers: (token?: string | null) => apiFetch('/api/v1/admin/suppliers', {}, token ?? undefined),
   reports: (token?: string | null) => apiFetch('/api/v1/admin/reports', {}, token ?? undefined),
 };

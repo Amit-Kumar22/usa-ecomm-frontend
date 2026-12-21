@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { adminBannerService } from '../../../services/admin/admin-banner.service';
 import { adminMediaService } from '../../../services/admin/admin-media.service';
@@ -13,7 +13,8 @@ interface BannerFormProps {
   bannerId?: string | null;
   token: string | null;
   onClose: () => void;
-  onSaved: () => void;
+  /** `message` is passed only when a new item was created. */
+  onSaved: (message?: string) => void;
 }
 
 const PLACEMENTS = ['HOME_HERO', 'HOME_STRIP'] as const;
@@ -60,6 +61,7 @@ export default function BannerForm({
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -120,7 +122,7 @@ export default function BannerForm({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnly) return;
+    if (isReadOnly || savingRef.current) return;
     if (!title.trim()) {
       setError('Banner title is required.');
       return;
@@ -145,6 +147,7 @@ export default function BannerForm({
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     setError('');
     setSuccess('');
@@ -168,9 +171,10 @@ export default function BannerForm({
         saved = await adminBannerService.update(banner.publicId, payload, token);
         setSuccess('Banner updated successfully.');
       } else {
-        saved = await adminBannerService.create(payload, token);
-        setSuccess('Banner created successfully.');
-        setMode('edit');
+        await adminBannerService.create(payload, token);
+        onSaved('Banner created successfully.');
+        onClose();
+        return;
       }
       setBanner(saved);
       setTitle(saved.title ?? title);
@@ -188,6 +192,7 @@ export default function BannerForm({
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save banner');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -199,7 +204,7 @@ export default function BannerForm({
           <h3 style={{ margin: 0 }}>
             {mode === 'create' ? 'Add Banner' : mode === 'view' ? banner?.title || 'Banner Details' : `Edit: ${banner?.title || 'Banner'}`}
           </h3>
-          <button data-modal-close type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} disabled={saving} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>

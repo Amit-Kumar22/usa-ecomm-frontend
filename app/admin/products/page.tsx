@@ -196,6 +196,13 @@ function ProductsInner() {
     loadProducts();
   };
 
+  const handleProductSaved = (createdMessage?: string) => {
+    if (createdMessage) showToast(createdMessage);
+    // New products are listed first by default, so go back to page 1 (which reloads).
+    if (createdMessage && page !== 0) setPage(0);
+    else refreshAll();
+  };
+
   const openModal = (
     mode: 'create' | 'edit' | 'view',
     productId: string | null = null,
@@ -286,7 +293,7 @@ function ProductsInner() {
     setError('');
     refreshAll();
     showToast(
-      `Import complete: ${report.productsCreated} product(s) created, ${report.productsUpdated} updated.`,
+      `Import complete: ${report.productsCreated} product(s) created, ${report.productsUpdated} updated; ${report.variantsCreated} variant(s) created, ${report.variantsUpdated} updated.`,
     );
   };
 
@@ -420,7 +427,7 @@ function ProductsInner() {
         token={accessToken}
         aiDraftEnabled={aiDraftEnabled}
         onClose={() => setModalOpen(false)}
-        onSaved={refreshAll}
+        onSaved={handleProductSaved}
       />
 
       {archiveTarget && (

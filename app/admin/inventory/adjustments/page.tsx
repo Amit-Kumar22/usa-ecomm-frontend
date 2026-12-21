@@ -150,7 +150,7 @@ function AdjustmentApprovalsInner() {
 
   const submitDecision = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!decisionTarget) return;
+    if (!decisionTarget || saving) return;
     if (!note.trim()) {
       setDecisionError('Decision note is required.');
       return;
@@ -181,7 +181,7 @@ function AdjustmentApprovalsInner() {
   const selectedBatch = batches.find((batch) => batch.publicId === batchId) ?? null;
 
   const submitAdjustment = async () => {
-    if (!accessToken || !selectedBatch) return;
+    if (!accessToken || !selectedBatch || requesting) return;
     const delta = Number(quantityDelta);
     if (!Number.isInteger(delta) || delta === 0 || !adjustmentReason.trim()) {
       setRequestError('Enter a non-zero whole number adjustment and a reason.');

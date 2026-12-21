@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { adminCollectionService } from '../../../services/admin/admin-collection.service';
 import type { AdminCollection, CollectionRequest } from '../../../types/collection.types';
@@ -12,7 +12,8 @@ interface CollectionFormProps {
   collectionId?: string | null;
   token: string | null;
   onClose: () => void;
-  onSaved: () => void;
+  /** `message` is passed only when a new item was created. */
+  onSaved: (message?: string) => void;
 }
 
 function slugify(value: string) {
@@ -48,6 +49,7 @@ export default function CollectionForm({
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -106,7 +108,7 @@ export default function CollectionForm({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnly) return;
+    if (isReadOnly || savingRef.current) return;
 
     if (!name.trim()) {
       setError('Collection name is required.');
@@ -121,6 +123,7 @@ export default function CollectionForm({
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     setError('');
     setSuccess('');
@@ -141,9 +144,10 @@ export default function CollectionForm({
         saved = await adminCollectionService.update(collection.publicId, payload, token);
         setSuccess('Collection updated successfully.');
       } else {
-        saved = await adminCollectionService.create(payload, token);
-        setSuccess('Collection created successfully.');
-        setMode('edit');
+        await adminCollectionService.create(payload, token);
+        onSaved('Collection created successfully.');
+        onClose();
+        return;
       }
       setCollection(saved);
       setImageAssetId(saved.imageAssetId ?? imageAssetId);
@@ -152,6 +156,7 @@ export default function CollectionForm({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save collection');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -163,7 +168,7 @@ export default function CollectionForm({
           <h3 style={{ margin: 0 }}>
             {mode === 'create' ? 'Add Collection' : mode === 'view' ? collection?.name || 'Collection Details' : `Edit: ${collection?.name || 'Collection'}`}
           </h3>
-          <button data-modal-close type="button" className="icon-btn" onClick={onClose} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
+          <button data-modal-close type="button" className="icon-btn" onClick={onClose} disabled={saving} aria-label="Close" style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}>
             <X size={16} />
           </button>
         </div>

@@ -60,7 +60,8 @@ interface ProductFormProps {
   /** From GET /admin/catalog/products/ai-draft; shows "Fill with AI" when creating a product. */
   aiDraftEnabled?: boolean;
   onClose: () => void;
-  onSaved: () => void;
+  /** `message` is passed only when a new item was created. */
+  onSaved: (message?: string) => void;
 }
 
 interface FormState {
@@ -634,9 +635,10 @@ export default function ProductForm({
         saved = await adminProductService.update(product.publicId, payload, token);
         setSuccess('Product updated successfully.');
       } else {
-        saved = await adminProductService.create(payload, token);
-        setSuccess('Product created in DRAFT status. You can now add variants and images.');
-        setMode('edit');
+        await adminProductService.create(payload, token);
+        onSaved(`"${payload.name}" created as a draft. Use Edit to add variants and images.`);
+        onClose();
+        return;
       }
       setProduct(saved);
       setForm(toFormState(saved));

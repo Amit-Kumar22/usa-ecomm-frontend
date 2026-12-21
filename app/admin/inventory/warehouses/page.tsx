@@ -126,6 +126,7 @@ function WarehousesInner() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     if (!name.trim() || !code.trim()) {
       setFormError('Name and code are required.');
       return;

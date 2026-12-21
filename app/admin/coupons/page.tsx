@@ -217,7 +217,9 @@ function CouponsInner() {
         onClose={() => setModalOpen(false)}
         onSaved={(message) => {
           showToast('success', message ?? 'Coupon saved.');
-          loadCoupons();
+          // New coupons are listed first by default, so go back to page 1 (which reloads).
+          if (modalMode === 'create' && page !== 0) setPage(0);
+          else loadCoupons();
         }}
       />
 

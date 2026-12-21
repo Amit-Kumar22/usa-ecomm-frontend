@@ -236,7 +236,10 @@ function BannersInner() {
         bannerId={selectedBannerId}
         token={accessToken}
         onClose={() => setModalOpen(false)}
-        onSaved={() => { loadBanners(); }}
+        onSaved={(message) => {
+          if (message) showToast(message);
+          loadBanners();
+        }}
       />
 
       <BannerDetails

@@ -255,7 +255,8 @@ function CollectionsInner() {
         collectionId={selectedCollectionId}
         token={accessToken}
         onClose={() => setModalOpen(false)}
-        onSaved={() => {
+        onSaved={(message) => {
+          if (message) showToast(message);
           loadCollections();
         }}
       />
@@ -275,6 +276,7 @@ function CollectionsInner() {
         onClose={() => setProductManagerOpen(false)}
         onSaved={() => {
           setProductManagerOpen(false);
+          showToast('Collection products updated successfully.');
           loadCollections();
         }}
       />

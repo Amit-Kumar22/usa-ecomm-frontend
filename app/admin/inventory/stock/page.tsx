@@ -71,7 +71,7 @@ function StockOverviewInner() {
 
   const saveThreshold = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!thresholdTarget) return;
+    if (!thresholdTarget || savingThreshold) return;
     const val = Number(thresholdValue);
     if (!Number.isFinite(val) || val < 0) {
       setThresholdError('Threshold must be a non-negative number.');

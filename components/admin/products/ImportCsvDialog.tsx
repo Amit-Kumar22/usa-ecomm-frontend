@@ -123,6 +123,7 @@ export default function ImportCsvDialog({
         report.rowsWithErrors === 0
       ) {
         onImported(report);
+        onClose();
       }
     } catch (err: unknown) {
       const report = normalizeCsvImportReport(apiErrorData(err));

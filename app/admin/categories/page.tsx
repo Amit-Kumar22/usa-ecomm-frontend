@@ -229,7 +229,8 @@ function CategoriesInner() {
         categories={rows}
         token={accessToken}
         onClose={() => setModalOpen(false)}
-        onSaved={() => {
+        onSaved={(message) => {
+          if (message) showToast(message);
           loadCategories();
         }}
       />

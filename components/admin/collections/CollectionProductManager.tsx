@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Search, X } from 'lucide-react';
 import { adminCollectionService } from '../../../services/admin/admin-collection.service';
 import type { AdminProductSummary } from '../../../types/product.types';
@@ -25,6 +25,7 @@ export default function CollectionProductManager({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [query, setQuery] = useState('');
@@ -93,7 +94,8 @@ export default function CollectionProductManager({
   };
 
   const handleSave = async () => {
-    if (!collection) return;
+    if (!collection || savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     setError('');
     setSuccess('');
@@ -108,6 +110,7 @@ export default function CollectionProductManager({
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update collection products');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };

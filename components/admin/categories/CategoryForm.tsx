@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Edit3, ImagePlus, Upload, X } from 'lucide-react';
 import { adminCategoryService } from '../../../services/admin/admin-category.service';
 import { adminMediaService } from '../../../services/admin/admin-media.service';
@@ -13,7 +13,8 @@ interface CategoryFormProps {
   categories: AdminCategory[];
   token: string | null;
   onClose: () => void;
-  onSaved: () => void;
+  /** `message` is passed only when a new item was created. */
+  onSaved: (message?: string) => void;
 }
 
 function slugify(input: string): string {
@@ -48,6 +49,7 @@ export default function CategoryForm({
 
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -139,12 +141,13 @@ export default function CategoryForm({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (isReadOnly) return;
+    if (isReadOnly || savingRef.current) return;
     if (!name.trim()) {
       setError('Category name is required.');
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     setError('');
     setSuccess('');
@@ -156,9 +159,10 @@ export default function CategoryForm({
         saved = await adminCategoryService.update(category.publicId, payload, token);
         setSuccess('Category updated successfully.');
       } else {
-        saved = await adminCategoryService.create(payload, token);
-        setSuccess('Category created successfully.');
-        setMode('edit');
+        await adminCategoryService.create(payload, token);
+        onSaved('Category created successfully.');
+        onClose();
+        return;
       }
       setCategory(saved);
       setName(saved.name ?? name);
@@ -177,6 +181,7 @@ export default function CategoryForm({
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Failed to save category');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -208,6 +213,7 @@ export default function CategoryForm({
             type="button"
             className="icon-btn"
             onClick={onClose}
+            disabled={saving}
             aria-label="Close modal"
             style={{ borderRadius: '50%', width: 32, height: 32, display: 'grid', placeItems: 'center' }}
           >

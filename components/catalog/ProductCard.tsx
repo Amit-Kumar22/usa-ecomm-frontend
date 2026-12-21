@@ -9,7 +9,6 @@ import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
 import type { ProductSummary } from '../../types/product.types';
 import { discountPercent, formatMoney } from '../../lib/catalog';
-import { useArchFitImage } from '../../lib/useArchFitImage';
 
 export default function ProductCard({
   product,
@@ -21,8 +20,6 @@ export default function ProductCard({
   available?: boolean | null;
 }) {
   const discount = discountPercent(product.price, product.compareAtPrice);
-  // Fits the whole photo inside the card's arched image frame (no cropping).
-  const { boxRef: imageBoxRef, imgRef } = useArchFitImage({ gap: 5 });
   const { isWishlisted, toggle } = useWishlist();
   const { items: cartItems } = useCart();
   const liked = isWishlisted(product.publicId);
@@ -67,9 +64,9 @@ export default function ProductCard({
   return (
     <article className="product product-card-template pc">
       <Link className="product-link" href={`/products/${encodeURIComponent(product.slug)}`}>
-        <div className="product-img" ref={imageBoxRef}>
+        <div className="product-img">
           {product.imageUrl ? (
-            <img ref={imgRef} src={product.imageUrl} alt={product.name} loading="lazy" />
+            <img src={product.imageUrl} alt={product.name} loading="lazy" />
           ) : (
             <div className="product-img-fallback" aria-hidden>
               <ShoppingBag size={26} strokeWidth={1.4} />
