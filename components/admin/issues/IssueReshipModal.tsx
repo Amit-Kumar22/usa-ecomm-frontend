@@ -14,6 +14,7 @@ import {
   validateIssueNote,
 } from '../../../lib/issues';
 import type { AdminIssue } from '../../../types/issue.types';
+import type { IssueDecisionDraft } from './IssueDetailsDrawer';
 
 interface IssueReshipModalProps {
   issue: AdminIssue | null;
@@ -22,6 +23,8 @@ interface IssueReshipModalProps {
   onResolved: (updated: AdminIssue, message: string) => void;
   /** Called when the report was decided meanwhile, so the list and details reload. */
   onStale?: () => void;
+  /** Values from the inline decision form: the popup opens at its confirmation step. */
+  draft?: IssueDecisionDraft | null;
 }
 
 export default function IssueReshipModal({
@@ -30,6 +33,7 @@ export default function IssueReshipModal({
   onClose,
   onResolved,
   onStale,
+  draft = null,
 }: IssueReshipModalProps) {
   const { logout } = useAuth();
   const [note, setNote] = useState('');
@@ -41,8 +45,8 @@ export default function IssueReshipModal({
 
   useEffect(() => {
     if (!issue) return;
-    setNote('');
-    setStep('form');
+    setNote(draft?.note ?? '');
+    setStep(draft?.note ? 'confirm' : 'form');
     setNoteError('');
     setError('');
     setSubmitting(false);

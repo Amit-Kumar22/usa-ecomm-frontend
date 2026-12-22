@@ -30405,6 +30405,134 @@ body .storefront-theme .product-page > .detail-grid .product-specs .spec-row spa
 }
 
 /* ==========================================================================
+   Product details page — image frame matches the Home product cards
+   (10:7 arch, 4px gold rim, 2px cream border; the photo fills the arch and
+   follows its curve). Plus a slightly more compact info column.
+   ========================================================================== */
+body .storefront-theme .product-page > .detail-grid {
+  gap: clamp(20px, 2.8vw, 36px);
+  padding-top: 8px;
+  padding-bottom: 22px;
+}
+body .storefront-theme .product-page > .detail-grid .detail-gallery { gap: 8px; }
+body .storefront-theme .product-page > .detail-grid .detail-main-image {
+  width: 100%;
+  max-width: 520px;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 10 / 7;
+  margin: 0 auto;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+/* Gold rim — same arch as .product-card-template .product-img::before. */
+body .storefront-theme .product-page > .detail-grid .detail-main-image::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50% 50% 6px 6px;
+  background: #E1C78F;
+  box-shadow: 0 0 0 1px rgba(107, 31, 43, .08);
+  pointer-events: none;
+}
+/* The photo itself is the cream-bordered arch, exactly as on the Home cards:
+   it fills the arch and follows its curve. */
+body .storefront-theme .product-page > .detail-grid .detail-main-image img,
+body .storefront-theme .product-page > .detail-grid .detail-image-fallback {
+  position: absolute;
+  inset: 4px;
+  z-index: 1;
+  box-sizing: border-box;
+  width: calc(100% - 8px);
+  height: calc(100% - 8px);
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 2px solid #FBF6EE;
+  border-radius: 50% 50% 4px 4px;
+  background: #F6E2BC;
+  object-fit: cover;
+  object-position: center;
+  filter: none;
+  transform: none;
+}
+body .storefront-theme .product-page > .detail-grid .detail-image-fallback {
+  display: grid;
+  place-items: center;
+  color: rgba(122, 36, 48, .45);
+}
+/* Badges sit on the flat bottom edge, like the cards, clear of the arch. */
+body .storefront-theme .product-page > .detail-grid .detail-main-image .detail-sale,
+body .storefront-theme .product-page > .detail-grid .detail-main-image .detail-badge {
+  top: auto;
+  bottom: 12px;
+  z-index: 2;
+}
+body .storefront-theme .product-page > .detail-grid .detail-main-image .detail-sale { left: 12px; right: auto; }
+body .storefront-theme .product-page > .detail-grid .detail-main-image .detail-badge { right: 12px; left: auto; }
+
+/* ---- Compact info column ---- */
+body .storefront-theme .product-page > .detail-grid { padding-bottom: 18px; }
+body .storefront-theme .product-page > .detail-grid .detail-copy { padding-top: 2px; }
+body .storefront-theme .product-page > .detail-grid .detail-copy .product-type-row { margin-bottom: 4px; }
+body .storefront-theme .product-page > .detail-grid .detail-copy .eyebrow { margin-bottom: 2px; font-size: 10px !important; }
+body .storefront-theme .product-page > .detail-grid .detail-copy h1 {
+  margin-bottom: 4px;
+  font-size: clamp(20px, 1.75vw, 24px) !important;
+  line-height: 1.18;
+}
+body .storefront-theme .product-page > .detail-grid .detail-copy .detail-sub {
+  max-width: 56ch;
+  margin-bottom: 8px;
+  font-size: 13px !important;
+  line-height: 1.5;
+}
+body .storefront-theme .product-page > .detail-grid .detail-meta { gap: 5px; margin-bottom: 10px; }
+body .storefront-theme .product-page > .detail-grid .detail-meta > * {
+  min-height: 22px;
+  padding: 0 8px;
+  font-size: 11px !important;
+}
+body .storefront-theme .product-page > .detail-grid .detail-price { margin-bottom: 10px; padding: 7px 0; }
+body .storefront-theme .product-page > .detail-grid .detail-price b { font-size: 21px !important; }
+body .storefront-theme .product-page > .detail-grid .variant-block { margin-bottom: 10px; }
+body .storefront-theme .product-page > .detail-grid .option-label { margin-bottom: 5px; }
+body .storefront-theme .product-page > .detail-grid .option-label b { font-size: 12.5px !important; }
+body .storefront-theme .product-page > .detail-grid .pack-options { gap: 6px; margin-bottom: 9px; }
+body .storefront-theme .product-page > .detail-grid .variant-details { gap: 5px 12px; padding: 6px 10px; }
+body .storefront-theme .product-page > .detail-grid .variant-details span,
+body .storefront-theme .product-page > .detail-grid .variant-details b { font-size: 11.5px !important; }
+body .storefront-theme .product-page > .detail-grid .detail-buy { gap: 8px; margin: 0 0 10px; }
+body .storefront-theme .product-page > .detail-grid .product-detail-disclosure summary { padding: 9px 13px; font-size: 13px; }
+body .storefront-theme .product-page > .detail-grid .product-detail-disclosure > :not(summary) {
+  margin-left: 13px;
+  margin-right: 13px;
+}
+body .storefront-theme .product-page > .detail-grid .detail-description {
+  margin-top: 9px;
+  margin-bottom: 7px;
+  font-size: 13px !important;
+  line-height: 1.6;
+}
+body .storefront-theme .product-page > .detail-grid .product-specs .spec-row { gap: 10px; padding: 6px 0; }
+body .storefront-theme .product-page > .detail-grid .product-specs .spec-row span { font-size: 12.5px !important; line-height: 1.5; }
+
+@media (max-width: 900px) {
+  body .storefront-theme .product-page > .detail-grid { gap: 20px; }
+}
+@media (max-width: 720px) {
+  body .storefront-theme .product-page > .detail-grid { gap: 14px; padding-top: 4px; }
+  body .storefront-theme .product-page > .detail-grid .detail-main-image {
+    width: min(100%, 420px);
+    height: auto;
+  }
+}
+
+/* ==========================================================================
    Admin — Notifications monitor (/admin/notifications)
    ========================================================================== */
 .admin-content .notif-head { justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; }
@@ -31165,4 +31293,316 @@ body .storefront-theme .product.product-card-template.pc .product-badges { z-ind
     padding: 0 12px !important;
     font-size: 13px !important;
   }
+}
+
+/* ==========================================================================
+   Admin — Problem reports (/admin/issues and its status routes)
+   Report list on the left, the selected report and its decision on the right.
+   Same admin palette, fonts and buttons; nothing outside .issue-board changes.
+   ========================================================================== */
+.admin-content .issues-board-head {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.admin-content .issues-board-head .issues-board-head-note {
+  margin-left: auto;
+  color: #756457;
+  font-size: 10.5px;
+}
+.admin-content .issues-board-head .btn.small { padding: 5px 9px; font-size: 10.5px; }
+
+.issue-board {
+  display: grid;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+
+/* ---- Report list ---- */
+.issue-board-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.issue-board-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.issue-board-list-head select {
+  min-width: 0;
+  flex: 1 1 auto;
+  padding: 5px 8px;
+  border: 1px solid #e5d4bd;
+  border-radius: 6px;
+  background: #fffdf9;
+  color: #3b1a1d;
+  font-size: 11px;
+}
+.issue-board-list-head small {
+  flex: 0 0 auto;
+  color: #8a7a6d;
+  font-size: 10px;
+}
+.issue-board-card {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 11px;
+  border: 1px solid #eadcc8;
+  border-radius: 8px;
+  background: #fff;
+  color: #3b1a1d;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.issue-board-card:hover { border-color: #c9a26b; }
+.issue-board-card.is-active {
+  border-color: #7a2430;
+  box-shadow: 0 0 0 1px #7a2430 inset;
+}
+.issue-board-card.is-loading { cursor: default; }
+.issue-board-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.issue-board-card-top b {
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  overflow-wrap: anywhere;
+}
+.issue-board-card-meta {
+  color: #756457;
+  font-size: 10px;
+}
+.issue-board-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  color: #756457;
+  font-size: 10.5px;
+}
+.issue-board-pager .icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+}
+
+/* Status in the card/detail head: uppercase text, coloured by tone. */
+.issue-status-text {
+  flex: 0 0 auto;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: .02em;
+}
+.issue-status-text.tone-saffron { color: #b45309; }
+.issue-status-text.tone-green { color: #2f6b3c; }
+.issue-status-text.tone-blue { color: #1d4ed8; }
+.issue-status-text.tone-red { color: #b42318; }
+.issue-status-text.tone-gray { color: #756457; }
+
+.issue-board-empty {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  padding: 16px;
+  border: 1px dashed #eadcc8;
+  border-radius: 8px;
+  background: #fffdf9;
+  color: #756457;
+  font-size: 11px;
+}
+.issue-board-empty b { color: #3b1a1d; font-size: 12px; }
+
+/* ---- Detail card ---- */
+.issue-board-detail { min-width: 0; }
+.issue-board-loading,
+.issue-detail-card {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid #eadcc8;
+  border-radius: 10px;
+  background: #fff;
+}
+.issue-detail-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.issue-detail-head h2 {
+  margin: 0;
+  color: #3b1a1d;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.issue-detail-head .issue-status-text { font-size: 11px; }
+.issue-detail-meta,
+.issue-detail-ids {
+  margin: -4px 0 0;
+  color: #756457;
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+.issue-detail-meta a { color: #64202a; font-weight: 600; text-decoration: underline; }
+.issue-detail-ids { margin-top: -8px; padding-bottom: 10px; border-bottom: 1px solid #f0e4d3; font-size: 10px; }
+.issue-detail-ids .mono { overflow-wrap: anywhere; }
+
+.issue-detail-section { font-size: 11px; }
+.issue-detail-label { color: #3b1a1d; font-size: 10.5px; font-weight: 700; }
+.issue-detail-items {
+  display: grid;
+  gap: 5px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.issue-detail-items li { display: grid; gap: 1px; }
+.issue-detail-items li > span { color: #3b1a1d; font-size: 11px; }
+.issue-detail-items small { color: #8a7a6d; font-size: 9.5px; overflow-wrap: anywhere; }
+.issue-detail-exchange {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px;
+  color: #2f6b3c !important;
+}
+
+.issue-detail-quote {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fbf4e8;
+  color: #3b1a1d;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.issue-detail-photos .issue-photo-grid {
+  grid-template-columns: repeat(auto-fill, minmax(72px, 72px));
+  gap: 6px;
+}
+.issue-detail-photos .issue-photo-tile {
+  width: 72px;
+  height: 54px;
+  min-height: 0;
+  border-radius: 6px;
+}
+.issue-detail-photos .issue-photo-tile.is-error {
+  width: auto;
+  min-width: 160px;
+  height: auto;
+  padding: 8px;
+  font-size: 10px;
+}
+
+.issue-detail-decision {
+  display: grid;
+  gap: 9px;
+  padding-top: 10px;
+  border-top: 1px solid #f0e4d3;
+}
+.issue-detail-decision h3 { margin: 0; color: #3b1a1d; font-size: 12px; font-weight: 700; }
+.issue-detail-field { display: grid; gap: 4px; }
+.issue-detail-field > span { color: #3b1a1d; font-size: 10px; font-weight: 700; }
+.issue-detail-field input,
+.issue-detail-field textarea {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid #e5d4bd;
+  border-radius: 6px;
+  background: #fff;
+  color: #3b1a1d;
+  font: inherit;
+  font-size: 11px;
+}
+.issue-detail-field input { max-width: 160px; }
+.issue-detail-field textarea { resize: vertical; min-height: 56px; }
+.issue-detail-field input:focus,
+.issue-detail-field textarea:focus { border-color: #7a2430; outline: none; }
+.issue-detail-field.has-error input,
+.issue-detail-field.has-error textarea { border-color: #b42318; }
+.issue-detail-field small { font-size: 9.5px; }
+.issue-detail-warning { margin: 0; color: #8a5a12; font-size: 10.5px; }
+.issue-detail-readonly { margin: 0; font-size: 11px; }
+
+.issue-detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.admin-content .issue-detail-actions .issue-decision-btn {
+  padding: 7px 13px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.issue-detail-resolution { display: grid; gap: 4px; font-size: 11px; }
+.issue-detail-resolution p { margin: 0; }
+.issue-detail-note {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: #fbf4e8;
+  white-space: pre-line;
+}
+
+.issue-detail-timeline summary {
+  color: #64202a;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.issue-detail-timeline[open] summary { margin-bottom: 8px; }
+
+/* Exchange popup: the replacement variant's id. */
+.issue-exchange-variant-id {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+.issue-exchange-variant-id .mono { color: var(--ink); overflow-wrap: anywhere; }
+
+/* Refund: "use the full refundable balance" shortcut. */
+.issue-refund-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.issue-refund-full {
+  padding: 1px 8px;
+  border: 1px solid #eadcc8;
+  border-radius: 999px;
+  background: #fffaf2;
+  color: #64202a;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.issue-refund-full:hover:not(:disabled) { border-color: #c9a26b; }
+
+@media (max-width: 900px) {
+  .issue-board { grid-template-columns: minmax(0, 1fr); }
+  .issue-board-list {
+    max-height: 300px;
+    overflow-y: auto;
+    padding-right: 2px;
+  }
+}
+@media (max-width: 560px) {
+  .admin-content .issues-board-head .issues-board-head-note { flex-basis: 100%; margin-left: 0; order: 3; }
+  .issue-detail-card { padding: 12px; }
+  .issue-detail-field input { max-width: none; }
+  .issue-detail-actions .issue-decision-btn { flex: 1 1 auto; justify-content: center; }
 }

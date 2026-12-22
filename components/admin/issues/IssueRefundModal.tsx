@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, Loader2, Undo2, X } from 'lucide-react';
 import IssueResolutionContext from './IssueResolutionContext';
 import { useAuth } from '../../../context/AuthContext';
+import { useIssueRefundable } from '../../../hooks/use-issues';
+import { formatMoney } from '../../../lib/payments';
 import { adminIssueService } from '../../../services/admin/admin-issue.service';
 import {
   adminIssueErrorMessage,
@@ -15,6 +17,7 @@ import {
   validateIssueNote,
 } from '../../../lib/issues';
 import type { AdminIssue } from '../../../types/issue.types';
+import type { IssueDecisionDraft } from './IssueDetailsDrawer';
 
 interface IssueRefundModalProps {
   issue: AdminIssue | null;
@@ -23,6 +26,8 @@ interface IssueRefundModalProps {
   onResolved: (updated: AdminIssue, message: string) => void;
   /** Called when the report was decided meanwhile, so the list and details reload. */
   onStale?: () => void;
+  /** Values from the inline decision form: the popup opens at its confirmation step. */
+  draft?: IssueDecisionDraft | null;
 }
 
 interface FieldErrors {
@@ -36,6 +41,7 @@ export default function IssueRefundModal({
   onClose,
   onResolved,
   onStale,
+  draft = null,
 }: IssueRefundModalProps) {
   const { logout } = useAuth();
   const [amount, setAmount] = useState('');
@@ -46,13 +52,18 @@ export default function IssueRefundModal({
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const savingRef = useRef(false);
+  const refundable = useIssueRefundable(issue);
+  const remainingMinor = refundable.remainingMinor;
+  const money = (minor: number) => formatMoney({ amount: (minor / 100).toFixed(2), amountMinor: minor, currency: refundable.currency });
+  const nothingRefundable = remainingMinor !== null && remainingMinor <= 0;
 
   useEffect(() => {
     if (!issue) return;
-    setAmount('');
-    setNote('');
-    setReviewAmount(null);
-    setStep('form');
+    const ready = Boolean(draft?.note && draft.amount !== undefined);
+    setAmount(draft?.amount !== undefined ? draft.amount.toFixed(2) : '');
+    setNote(draft?.note ?? '');
+    setReviewAmount(ready ? draft!.amount! : null);
+    setStep(ready ? 'confirm' : 'form');
     setFieldErrors({});
     setError('');
     setSubmitting(false);
@@ -80,6 +91,10 @@ export default function IssueRefundModal({
     const noteError = validateIssueNote(note);
     const nextErrors: FieldErrors = {};
     if (parsed.error) nextErrors.amount = parsed.error;
+    else if (nothingRefundable) nextErrors.amount = 'Nothing is left to refund on this order.';
+    else if (parsed.amount !== undefined && remainingMinor !== null && Math.round(parsed.amount * 100) > remainingMinor) {
+      nextErrors.amount = `The most that can still be refunded on this order is ${money(remainingMinor)}.`;
+    }
     if (noteError) nextErrors.note = noteError;
     setFieldErrors(nextErrors);
     setError('');
@@ -158,10 +173,26 @@ export default function IssueRefundModal({
         {step === 'form' ? (
           <>
             <label className={`field issue-modal-field ${fieldErrors.amount ? 'has-error' : ''}`}>
-              <span>Refund Amount (order currency) *</span>
+              <span className="issue-refund-label">
+                Refund Amount (order currency) *
+                {remainingMinor !== null && remainingMinor > 0 && (
+                  <button
+                    type="button"
+                    className="issue-refund-full"
+                    onClick={() => {
+                      setAmount((remainingMinor / 100).toFixed(2));
+                      setFieldErrors((current) => ({ ...current, amount: undefined }));
+                    }}
+                    disabled={submitting}
+                  >
+                    Refund full {money(remainingMinor)}
+                  </button>
+                )}
+              </span>
               <input
                 type="number"
                 min="0.01"
+                max={remainingMinor !== null && remainingMinor > 0 ? (remainingMinor / 100).toFixed(2) : undefined}
                 step="0.01"
                 value={amount}
                 onChange={(event) => {
@@ -177,7 +208,11 @@ export default function IssueRefundModal({
                 <small className="field-hint shipping-field-error">{fieldErrors.amount}</small>
               ) : (
                 <small className="field-hint">
-                  Enter the full or partial amount to refund through PayPal. The backend enforces the refundable limit.
+                  {refundable.loading
+                    ? 'Checking the refundable balance on this order…'
+                    : remainingMinor !== null
+                      ? <>Still refundable on this order: <b>{money(remainingMinor)}</b>. Enter the full or a partial amount.</>
+                      : 'Enter the full or partial amount to refund through PayPal. The refundable balance is not available to your role, so the server checks the limit.'}
                 </small>
               )}
             </label>
@@ -205,13 +240,20 @@ export default function IssueRefundModal({
               )}
             </label>
 
+            {refundable.pendingRefund && (
+              <div className="shipping-inline-warning issue-modal-error">
+                <AlertTriangle size={15} />
+                <span>A refund on this order is still waiting for PayPal. The refundable balance may change once it completes.</span>
+              </div>
+            )}
+
             {error && <div className="auth-error issue-modal-error">{error}</div>}
 
             <div className="modal-actions">
               <button type="button" className="btn ghost" onClick={handleClose} disabled={submitting}>
                 Cancel
               </button>
-              <button type="button" className="btn primary" onClick={goToConfirm}>
+              <button type="button" className="btn primary" onClick={goToConfirm} disabled={nothingRefundable}>
                 <Undo2 size={15} /> Review Refund
               </button>
             </div>
@@ -227,6 +269,9 @@ export default function IssueRefundModal({
               </p>
               <div className="issue-confirm-summary">
                 <div><span>Refund amount</span><b>{reviewAmount?.toFixed(2)}</b></div>
+                {remainingMinor !== null && (
+                  <div><span>Refundable before this</span><b>{money(remainingMinor)}</b></div>
+                )}
                 <div><span>Order</span><b>{issue.orderNumber || '—'}</b></div>
                 <div><span>Issue type</span><b>{issue.issue.type.replace(/_/g, ' ')}</b></div>
               </div>

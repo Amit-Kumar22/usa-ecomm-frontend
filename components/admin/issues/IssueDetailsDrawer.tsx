@@ -1,31 +1,15 @@
 'use client';
 
-import React, { useEffect } from 'react';
-import {
-  AlertCircle,
-  ArrowRight,
-  ChevronLeft,
-  ChevronRight,
-  FileText,
-  History,
-  Image as ImageIcon,
-  LifeBuoy,
-  Package,
-  PackageCheck,
-  ReceiptText,
-  RefreshCw,
-  Repeat2,
-  ShieldCheck,
-  Undo2,
-  UserCheck,
-  UserRound,
-  X,
-  XCircle,
-} from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import IssuePhotoGallery from './IssuePhotoGallery';
 import OrderTimeline from '../../orders/OrderTimeline';
 import { useAdminOrderDetail } from '../../../hooks/use-admin-orders';
+import { useIssueRefundable } from '../../../hooks/use-issues';
+import { formatMoney } from '../../../lib/payments';
 import {
+  formatDateShort,
   formatDateTime,
   ISSUE_STATUS_TABS,
   issueActionsFor,
@@ -33,11 +17,13 @@ import {
   issueStatusLabel,
   issueStatusTone,
   issueTypeLabel,
-  issueTypeTone,
+  MAX_ISSUE_NOTE_LENGTH,
+  parseRefundAmount,
+  validateIssueNote,
 } from '../../../lib/issues';
 import type { AdminIssue, IssueAction, IssueStatusFilter } from '../../../types/issue.types';
 
-/** Server-side page of the report list shown beside the details. */
+/** Server-side page of the report list. */
 export interface IssueListPaging {
   page: number;
   totalPages: number;
@@ -45,31 +31,17 @@ export interface IssueListPaging {
   onPageChange: (page: number) => void;
 }
 
-const ACTION_CARDS: Record<IssueAction, { className: string; icon: React.ReactNode; title: string; help: string }> = {
-  exchange: {
-    className: 'is-exchange',
-    icon: <Repeat2 size={18} />,
-    title: 'Approve Exchange',
-    help: 'Hold stock for the requested sizes and send them.',
-  },
-  refund: {
-    className: 'is-refund',
-    icon: <Undo2 size={18} />,
-    title: 'Approve Refund',
-    help: 'Issue a full or partial PayPal refund.',
-  },
-  reship: {
-    className: 'is-reship',
-    icon: <PackageCheck size={18} />,
-    title: 'Approve Reshipment',
-    help: 'Send replacement items through the warehouse workflow.',
-  },
-  reject: {
-    className: 'is-reject',
-    icon: <XCircle size={18} />,
-    title: 'Reject Issue',
-    help: 'Close the report with a customer-visible note.',
-  },
+/** Values entered in the inline decision form; the confirmation popup starts from them. */
+export interface IssueDecisionDraft {
+  note: string;
+  amount?: number;
+}
+
+const ACTION_LABELS: Record<IssueAction, string> = {
+  refund: 'Approve refund',
+  reship: 'Send replacement',
+  exchange: 'Approve exchange',
+  reject: 'Reject',
 };
 
 interface IssueDetailsDrawerProps {
@@ -78,390 +50,389 @@ interface IssueDetailsDrawerProps {
   loading: boolean;
   error: string;
   canDecide: boolean;
-  escapeDisabled?: boolean;
   issues?: AdminIssue[];
   issuesLoading?: boolean;
   /** Status filter of the list, used to describe the backend sort order. */
   listStatus?: IssueStatusFilter;
+  /** Report counts per status ('' = all), shown in the status filter. */
+  statusCounts?: Record<string, number | undefined>;
   /** Switches the list's status filter; the page owns the routing. */
   onStatusChange?: (status: IssueStatusFilter) => void;
   paging?: IssueListPaging;
   onSelect?: (issue: AdminIssue) => void;
-  onClose: () => void;
   onReload: () => void;
-  onAction: (issue: AdminIssue, action: IssueAction) => void;
+  onAction: (issue: AdminIssue, action: IssueAction, draft: IssueDecisionDraft) => void;
 }
 
-function Field({ label, children, mono }: { label: string; children?: React.ReactNode; mono?: boolean }) {
-  const empty = children === undefined || children === null || children === '';
-  return (
-    <div className="kv">
-      <label>{label}</label>
-      <div className={mono ? 'mono' : undefined}>{empty ? '—' : children}</div>
-    </div>
-  );
-}
-
+/** Problem reports: report list on the left, the selected report and its decision on the right. */
 export default function IssueDetailsDrawer({
   issueId,
   issue,
   loading,
   error,
   canDecide,
-  escapeDisabled = false,
   issues = [],
   issuesLoading = false,
   listStatus = null,
+  statusCounts,
   onStatusChange,
   paging,
   onSelect,
-  onClose,
   onReload,
   onAction,
 }: IssueDetailsDrawerProps) {
-  useEffect(() => {
-    if (!issueId || escapeDisabled) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [issueId, escapeDisabled, onClose]);
+  return (
+    <div className="issue-board">
+      <aside className="issue-board-list" aria-label="Problem reports">
+        <div className="issue-board-list-head">
+          {onStatusChange && (
+            <select
+              value={listStatus ?? ''}
+              onChange={(event) => onStatusChange((event.target.value || null) as IssueStatusFilter)}
+              aria-label="Filter by status"
+            >
+              {ISSUE_STATUS_TABS.map((tab) => {
+                const count = statusCounts?.[tab.status ?? ''];
+                const label = tab.status ? tab.label : 'All statuses';
+                return (
+                  <option value={tab.status ?? ''} key={tab.href}>
+                    {count === undefined ? label : `${label} (${count})`}
+                  </option>
+                );
+              })}
+            </select>
+          )}
+          <small>{issueSortNote(listStatus)}</small>
+        </div>
 
-  const orderDetail = useAdminOrderDetail(issue?.orderId ?? null);
+        {issuesLoading ? (
+          Array.from({ length: 4 }).map((_, index) => (
+            <div className="issue-board-card is-loading" key={index}>
+              <span className="skeleton" style={{ width: '70%', height: 11 }} />
+              <span className="skeleton" style={{ width: '50%', height: 10 }} />
+            </div>
+          ))
+        ) : issues.length === 0 ? (
+          <div className="issue-board-empty">
+            <b>No problem reports</b>
+            <span>{listStatus ? 'Nothing with this status right now.' : 'Customers have not reported any problems.'}</span>
+          </div>
+        ) : issues.map((entry) => {
+          const report = entry.issue;
+          return (
+            <button
+              type="button"
+              key={report.publicId}
+              className={`issue-board-card ${report.publicId === issueId ? 'is-active' : ''}`}
+              onClick={() => onSelect?.(entry)}
+              aria-current={report.publicId === issueId ? 'true' : undefined}
+            >
+              <span className="issue-board-card-top">
+                <b>{report.publicId} · {report.type}</b>
+                <em className={`issue-status-text tone-${issueStatusTone(report.status)}`}>{report.status}</em>
+              </span>
+              <span className="issue-board-card-meta">
+                {entry.orderNumber || '—'} · {formatDateShort(report.createdAt)}
+              </span>
+            </button>
+          );
+        })}
 
-  if (!issueId) return null;
+        {paging && paging.totalPages > 1 && (
+          <nav className="issue-board-pager" aria-label="Report pages">
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={paging.page <= 0 || issuesLoading}
+              onClick={() => paging.onPageChange(paging.page - 1)}
+              aria-label="Previous page of reports"
+            >
+              <ChevronLeft size={14} />
+            </button>
+            <span>Page {paging.page + 1} of {paging.totalPages} · {paging.totalElements}</span>
+            <button
+              type="button"
+              className="icon-btn"
+              disabled={paging.page + 1 >= paging.totalPages || issuesLoading}
+              onClick={() => paging.onPageChange(paging.page + 1)}
+              aria-label="Next page of reports"
+            >
+              <ChevronRight size={14} />
+            </button>
+          </nav>
+        )}
+      </aside>
 
-  const report = issue?.issue;
+      <section className="issue-board-detail" aria-live="polite">
+        {!issueId ? (
+          <div className="issue-board-empty">
+            <b>{issuesLoading ? 'Loading reports…' : 'Select a report'}</b>
+            <span>Its details, photos and decision appear here.</span>
+          </div>
+        ) : loading && !issue ? (
+          <div className="issue-board-loading">
+            <span className="skeleton" style={{ width: 220, height: 16 }} />
+            <span className="skeleton" style={{ width: '70%', height: 11 }} />
+            <span className="skeleton" style={{ width: '100%', height: 60 }} />
+            <span className="skeleton" style={{ width: '100%', height: 140 }} />
+          </div>
+        ) : !issue ? (
+          <div className="issue-board-empty">
+            <div className="auth-error"><AlertCircle size={15} /> {error || 'The issue report could not be loaded.'}</div>
+            <button type="button" className="btn ghost small" onClick={onReload}>
+              <RefreshCw size={13} /> Try again
+            </button>
+          </div>
+        ) : (
+          <IssueDetail
+            key={issue.issue.publicId}
+            issue={issue}
+            error={error}
+            canDecide={canDecide}
+            onReload={onReload}
+            onAction={onAction}
+          />
+        )}
+      </section>
+    </div>
+  );
+}
+
+function IssueDetail({
+  issue,
+  error,
+  canDecide,
+  onReload,
+  onAction,
+}: {
+  issue: AdminIssue;
+  error: string;
+  canDecide: boolean;
+  onReload: () => void;
+  onAction: (issue: AdminIssue, action: IssueAction, draft: IssueDecisionDraft) => void;
+}) {
+  const report = issue.issue;
+  const items = report.items ?? [];
+  const open = report.status === 'OPEN';
+  const actions = canDecide ? issueActionsFor(report) : [];
+  const orderDetail = useAdminOrderDetail(issue.orderId || null);
   const adminOrder = orderDetail.order;
-  const open = report?.status === 'OPEN';
-  const photoIds = report?.photoIds ?? [];
-  const items = report?.items ?? [];
-  const hasExchange = items.some((item) => item.exchange) || report?.type === 'SIZE_EXCHANGE';
-  const actions = issueActionsFor(report);
+  const customer = adminOrder?.customerName || issue.customerName;
+  const refundable = useIssueRefundable(open && actions.includes('refund') ? issue : null);
+
+  const [amount, setAmount] = useState('');
+  const [note, setNote] = useState('');
+  const [amountError, setAmountError] = useState('');
+  const [noteError, setNoteError] = useState('');
+
+  useEffect(() => {
+    setAmount('');
+    setNote('');
+    setAmountError('');
+    setNoteError('');
+  }, [report.publicId, report.status]);
+
+  const money = (minor: number) => formatMoney({
+    amount: (minor / 100).toFixed(2),
+    amountMinor: minor,
+    currency: refundable.currency,
+  });
+
+  const decide = (action: IssueAction) => {
+    const nextNoteError = validateIssueNote(note) ?? '';
+    let nextAmountError = '';
+    let refundAmount: number | undefined;
+    if (action === 'refund') {
+      const parsed = parseRefundAmount(amount);
+      refundAmount = parsed.amount;
+      if (parsed.error) nextAmountError = parsed.error;
+      else if (refundable.remainingMinor !== null && refundable.remainingMinor <= 0) {
+        nextAmountError = 'Nothing is left to refund on this order.';
+      } else if (
+        refundAmount !== undefined
+        && refundable.remainingMinor !== null
+        && Math.round(refundAmount * 100) > refundable.remainingMinor
+      ) {
+        nextAmountError = `The most that can still be refunded is ${money(refundable.remainingMinor)}.`;
+      }
+    }
+    setNoteError(nextNoteError);
+    setAmountError(nextAmountError);
+    if (nextNoteError || nextAmountError) return;
+    onAction(issue, action, { note: note.trim(), amount: refundAmount });
+  };
 
   return (
-    <div className="payment-drawer-backdrop issue-drawer-backdrop" onClick={onClose}>
-      <aside
-        className="payment-drawer issue-drawer"
-        onClick={(event) => event.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-        aria-label="Issue details"
-      >
-        <header className="payment-drawer-head issue-drawer-head">
-          <div className="issue-drawer-identity">
-            <span className="issue-drawer-icon" aria-hidden="true"><LifeBuoy size={22} /></span>
-            <div className="issue-drawer-title">
-              <span className="payment-drawer-eyebrow">Customer Support</span>
-              <h2>{issue?.orderNumber || 'Issue Report'}</h2>
-              {report && (
-                <div className="issue-drawer-tags">
-                  <span className={`badge ${issueTypeTone(report.type)}`}>{issueTypeLabel(report.type)}</span>
-                  <span className={`badge ${issueStatusTone(report.status)}`}>{issueStatusLabel(report.status)}</span>
-                </div>
-              )}
-            </div>
-          </div>
-          <button type="button" className="payment-drawer-close" onClick={onClose} aria-label="Close details">
-            <X size={18} />
+    <article className="issue-detail-card">
+      <header className="issue-detail-head">
+        <h2>{report.publicId} · {report.type}</h2>
+        <em className={`issue-status-text tone-${issueStatusTone(report.status)}`}>{report.status}</em>
+      </header>
+
+      <p className="issue-detail-meta">
+        Order{' '}
+        {issue.orderId ? (
+          <Link href={`/admin/orders/${encodeURIComponent(issue.orderId)}`}>{issue.orderNumber || issue.orderId}</Link>
+        ) : (issue.orderNumber || '—')}
+        {customer ? ` · ${customer}` : ''}
+        {adminOrder?.deliveredAt ? ` · delivered ${formatDateShort(adminOrder.deliveredAt)}` : ''}
+        {` · reported ${formatDateShort(report.createdAt)}`}
+      </p>
+      <p className="issue-detail-ids">
+        Issue <span className="mono">{report.publicId}</span> · Order ID <span className="mono">{issue.orderId || '—'}</span>
+        {' · '}{issueTypeLabel(report.type)}
+      </p>
+
+      {error && (
+        <div className="shipping-inline-warning">
+          <AlertCircle size={14} />
+          <span>{error}</span>
+          <button type="button" className="btn ghost small" onClick={onReload}>
+            <RefreshCw size={12} /> Retry
           </button>
-        </header>
-
-        <div className="issue-master-layout">
-          <aside className="issue-report-list" aria-label="Problem reports">
-            <div className="issue-report-list-head">
-              <span>Problem reports</span>
-              <b title={paging ? `${paging.totalElements} in total` : undefined}>{paging ? paging.totalElements : issues.length}</b>
-            </div>
-            {onStatusChange && (
-              <select
-                className="issue-report-list-status"
-                value={listStatus ?? ''}
-                onChange={(event) => onStatusChange((event.target.value || null) as IssueStatusFilter)}
-                aria-label="Filter by status"
-              >
-                {ISSUE_STATUS_TABS.map((tab) => (
-                  <option value={tab.status ?? ''} key={tab.href}>{tab.status ? tab.label : 'All statuses'}</option>
-                ))}
-              </select>
-            )}
-            <small className="issue-report-list-sort">{issueSortNote(listStatus)}</small>
-            {issuesLoading ? (
-              <div className="issue-report-list-empty">Loading reports...</div>
-            ) : issues.length === 0 ? (
-              <div className="issue-report-list-empty">No reports found.</div>
-            ) : issues.map((entry) => {
-              const report = entry.issue;
-              const active = report.publicId === issueId;
-              return (
-                <button
-                  type="button"
-                  key={report.publicId}
-                  className={`issue-report-card ${active ? 'is-active' : ''}`}
-                  onClick={() => onSelect?.(entry)}
-                >
-                  <span className="issue-report-card-name">{entry.customerName || 'Customer'}</span>
-                  <b>{entry.orderNumber || '—'}</b>
-                  <span className="issue-report-card-meta">
-                    {issueStatusLabel(report.status)} · {issueTypeLabel(report.type)}
-                  </span>
-                </button>
-              );
-            })}
-            {paging && paging.totalPages > 1 && (
-              <nav className="issue-report-list-pager" aria-label="Report pages">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  disabled={paging.page <= 0 || issuesLoading}
-                  onClick={() => paging.onPageChange(paging.page - 1)}
-                  aria-label="Previous page of reports"
-                >
-                  <ChevronLeft size={14} />
-                </button>
-                <span>Page {paging.page + 1} of {paging.totalPages}</span>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  disabled={paging.page + 1 >= paging.totalPages || issuesLoading}
-                  onClick={() => paging.onPageChange(paging.page + 1)}
-                  aria-label="Next page of reports"
-                >
-                  <ChevronRight size={14} />
-                </button>
-              </nav>
-            )}
-          </aside>
-
-          <div className="payment-drawer-body issue-detail-body">
-          {loading && !issue ? (
-            <div className="issue-drawer-loading">
-              <span className="skeleton" style={{ width: 200, height: 16 }} />
-              <span className="skeleton" style={{ width: '100%', height: 120 }} />
-              <span className="skeleton" style={{ width: '100%', height: 150 }} />
-              <span className="skeleton" style={{ width: '100%', height: 180 }} />
-            </div>
-          ) : error && !issue ? (
-            <div className="issue-drawer-state">
-              <div className="auth-error" style={{ textAlign: 'left' }}>
-                <AlertCircle size={15} /> {error}
-              </div>
-              <button type="button" className="btn ghost small" onClick={onReload}>
-                <RefreshCw size={14} /> Try Again
-              </button>
-            </div>
-          ) : !issue || !report ? (
-            <div className="issue-drawer-state">
-              <p className="muted">The issue report could not be loaded.</p>
-              <button type="button" className="btn ghost small" onClick={onReload}>
-                <RefreshCw size={14} /> Try Again
-              </button>
-            </div>
-          ) : (
-            <>
-              {error && (
-                <div className="shipping-inline-warning">
-                  <AlertCircle size={15} />
-                  <span>{error}</span>
-                  <button type="button" className="btn ghost small" onClick={onReload}>
-                    <RefreshCw size={13} /> Retry
-                  </button>
-                </div>
-              )}
-
-              <section className="payment-section">
-                <h4><ReceiptText size={15} /> Order Information</h4>
-                <div className="payment-kv">
-                  <Field label="Order Number">{issue.orderNumber || '—'}</Field>
-                  <Field label="Order ID" mono>{issue.orderId || '—'}</Field>
-                  <Field label="Issue ID" mono>{report.publicId || '—'}</Field>
-                  <Field label="Order Status">{adminOrder?.order?.status || '—'}</Field>
-                  <Field label="Payment Status">{adminOrder?.order?.paymentStatus || '—'}</Field>
-                  <Field label="Placed">{formatDateTime(adminOrder?.order?.createdAt)}</Field>
-                </div>
-              </section>
-
-              <section className="payment-section">
-                <h4><UserRound size={15} /> Customer Information</h4>
-                <div className="payment-kv">
-                  <Field label="Customer Name">{adminOrder?.customerName || issue.customerName || '—'}</Field>
-                  <Field label="Email">{adminOrder?.customerEmail || issue.customerEmail || '—'}</Field>
-                  <Field label="Customer ID" mono>{adminOrder?.customerId || issue.customerId || '—'}</Field>
-                </div>
-                {orderDetail.loading && !adminOrder && (
-                  <p className="muted issue-customer-loading"><RefreshCw size={13} className="spin" /> Loading customer and order context…</p>
-                )}
-                {orderDetail.error && !adminOrder && (
-                  <div className="shipping-inline-warning">
-                    <AlertCircle size={14} />
-                    <span>{orderDetail.error}</span>
-                    <button type="button" className="btn ghost small" onClick={orderDetail.reload}>
-                      <RefreshCw size={13} /> Retry
-                    </button>
-                  </div>
-                )}
-              </section>
-
-              <section className="payment-section">
-                <h4><FileText size={15} /> Issue Information</h4>
-                <div className="payment-kv">
-                  <Field label="Order Number">{issue.orderNumber || '—'}</Field>
-                  <Field label="Order ID" mono>{issue.orderId || '—'}</Field>
-                  <Field label="Issue Report ID" mono>{report.publicId || '—'}</Field>
-                  <Field label="Issue Type">
-                    <span className={`badge ${issueTypeTone(report.type)}`}>{issueTypeLabel(report.type)}</span>
-                  </Field>
-                  <Field label="Reported Date">{formatDateTime(report.createdAt)}</Field>
-                  <Field label="Current Status">
-                    <span className={`badge ${issueStatusTone(report.status)}`}>{issueStatusLabel(report.status)}</span>
-                  </Field>
-                  <Field label="Reported Items">{items.length}</Field>
-                </div>
-                <div className="issue-description-block">
-                  <span>Customer Description</span>
-                  <p>{report.description || 'No description provided.'}</p>
-                </div>
-              </section>
-
-              <section className="payment-section">
-                <h4><Package size={15} /> Reported Products</h4>
-                {items.length === 0 ? (
-                  <div className="payment-empty small">
-                    <b>No products listed</b>
-                    <span>This report does not contain product line items.</span>
-                  </div>
-                ) : (
-                  <div className="table-wrap">
-                    <table className="data-table issue-products-table">
-                      <thead>
-                        <tr>
-                          <th>Product Name</th>
-                          <th>{hasExchange ? 'Original Variant' : 'Variant Name'}</th>
-                          <th>{hasExchange ? 'Original SKU' : 'SKU'}</th>
-                          {hasExchange && <th>Exchange Variant</th>}
-                          {hasExchange && <th>Exchange SKU</th>}
-                          <th>Variant ID</th>
-                          <th className="text-right">Quantity</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {items.map((item, index) => (
-                          <tr key={`${item.variantId || item.sku || item.productName}-${index}`}>
-                            <td>{item.productName || '—'}</td>
-                            <td>{item.variantName || '—'}</td>
-                            <td><span className="mono">{item.sku || '—'}</span></td>
-                            {hasExchange && (
-                              <td className="issue-exchange-cell">
-                                {item.exchange?.variantName || (item.exchange ? '—' : 'Not specified')}
-                              </td>
-                            )}
-                            {hasExchange && <td><span className="mono">{item.exchange?.sku || '—'}</span></td>}
-                            <td><span className="mono" title={item.variantId || undefined}>{item.variantId || '—'}</span></td>
-                            <td className="text-right issue-qty">{item.quantity}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </section>
-
-              <section className="payment-section">
-                <h4><ImageIcon size={15} /> Reported Photos <span className="payment-count">{photoIds.length}</span></h4>
-                <IssuePhotoGallery issueId={report.publicId} photoIds={photoIds} />
-              </section>
-
-              <section className="payment-section">
-                <h4><ShieldCheck size={15} /> Resolution Information</h4>
-                <div className="payment-kv">
-                  <Field label="Decision Status">
-                    <span className={`badge ${issueStatusTone(report.status)}`}>{issueStatusLabel(report.status)}</span>
-                  </Field>
-                  <Field label="Decision Date">{formatDateTime(report.decidedAt)}</Field>
-                  <Field label="Decided By">{issue.decidedBy || '—'}</Field>
-                </div>
-                {report.status === 'EXCHANGE_APPROVED' && (
-                  <div className="issue-approved-exchange">
-                    <span><Repeat2 size={13} /> Approved exchange</span>
-                    {items.filter((item) => item.exchange).length === 0 ? (
-                      <p className="muted">The replacement sizes were not included in the response.</p>
-                    ) : (
-                      <ul>
-                        {items.filter((item) => item.exchange).map((item, index) => (
-                          <li key={`${item.variantId}-${index}`}>
-                            <b>{item.quantity}× {item.productName || 'Item'}</b>
-                            <span>
-                              {item.variantName || '—'}{item.sku ? ` (${item.sku})` : ''}
-                              <ArrowRight size={12} aria-hidden="true" />
-                              <strong>{item.exchange?.variantName || '—'}</strong>{item.exchange?.sku ? ` (${item.exchange.sku})` : ''}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                )}
-                <div className="issue-resolution-note">
-                  <span><UserCheck size={13} /> Resolution Note</span>
-                  <p>{report.resolutionNote || (open ? 'No decision has been made yet.' : 'No resolution note was provided.')}</p>
-                </div>
-              </section>
-
-              <section className="payment-section">
-                <h4><History size={15} /> Order Timeline</h4>
-                <OrderTimeline entries={adminOrder?.history} />
-              </section>
-
-              <section className="payment-section">
-                <h4><PackageCheck size={15} /> Available Actions</h4>
-                {open && canDecide && actions.length > 0 ? (
-                  <div className="issue-action-grid">
-                    {actions.map((action) => {
-                      const card = ACTION_CARDS[action];
-                      return (
-                        <button
-                          type="button"
-                          key={action}
-                          className={`issue-action-card ${card.className}`}
-                          onClick={() => onAction(issue, action)}
-                        >
-                          <span className="issue-action-card-icon">{card.icon}</span>
-                          <span>
-                            <b>{card.title}</b>
-                            <small>{card.help}</small>
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : open ? (
-                  <div className="issue-support-note">
-                    <ShieldCheck size={17} />
-                    <div>
-                      <b>Read-only support access</b>
-                      <span>Refund, reshipment, exchange, and rejection decisions require ADMIN or SUPER_ADMIN.</span>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="issue-decided-note">
-                    <ShieldCheck size={17} />
-                    <div>
-                      <b>Decision already recorded</b>
-                      <span>This issue is {issueStatusLabel(report.status).toLowerCase()}. Decisions are final and no further actions are available.</span>
-                    </div>
-                  </div>
-                )}
-              </section>
-            </>
-          )}
         </div>
-        </div>
+      )}
 
-        <footer className="payment-drawer-foot">
-          <button type="button" className="btn ghost" onClick={onClose}>Close</button>
-        </footer>
-      </aside>
-    </div>
+      <div className="issue-detail-section">
+        <b className="issue-detail-label">Items:</b>
+        {items.length === 0 ? (
+          <span className="muted"> No products listed.</span>
+        ) : (
+          <ul className="issue-detail-items">
+            {items.map((item, index) => (
+              <li key={`${item.variantId || item.sku}-${index}`}>
+                <span>
+                  {item.productName || 'Unknown product'}
+                  {item.variantName ? ` ${item.variantName}` : ''} × {item.quantity}
+                </span>
+                <small>
+                  SKU <span className="mono">{item.sku || '—'}</span>
+                  {item.variantId ? <> · Variant <span className="mono">{item.variantId}</span></> : null}
+                </small>
+                {item.exchange && (
+                  <small className="issue-detail-exchange">
+                    <ArrowRight size={11} aria-hidden="true" /> Exchange for <b>{item.exchange.variantName || '—'}</b>
+                    {item.exchange.sku ? <> · SKU <span className="mono">{item.exchange.sku}</span></> : null}
+                    {item.exchange.variantId ? <> · Variant <span className="mono">{item.exchange.variantId}</span></> : null}
+                  </small>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <blockquote className="issue-detail-quote">
+        {report.description ? `“${report.description}”` : 'No description provided.'}
+      </blockquote>
+
+      {report.photoIds.length > 0 && (
+        <div className="issue-detail-photos">
+          <IssuePhotoGallery issueId={report.publicId} photoIds={report.photoIds} compact />
+        </div>
+      )}
+
+      <div className="issue-detail-decision">
+        <h3>Decision</h3>
+        {!open ? (
+          <div className="issue-detail-resolution">
+            <p>
+              <em className={`issue-status-text tone-${issueStatusTone(report.status)}`}>{issueStatusLabel(report.status)}</em>
+              {' · '}{formatDateTime(report.decidedAt)}{issue.decidedBy ? ` · by ${issue.decidedBy}` : ''}
+            </p>
+            <span className="issue-detail-label">Message to customer</span>
+            <p className="issue-detail-note">{report.resolutionNote || 'No resolution note was provided.'}</p>
+            <small className="muted">Decisions are final; no further action is available.</small>
+          </div>
+        ) : actions.length === 0 ? (
+          <p className="muted issue-detail-readonly">
+            Waiting for a decision. Decisions can be made by Admin, Super Admin and Support.
+          </p>
+        ) : (
+          <>
+            {actions.includes('refund') && (
+              <label className={`issue-detail-field ${amountError ? 'has-error' : ''}`}>
+                <span>Refund amount ({refundable.currency})</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  min="0.01"
+                  step="0.01"
+                  max={refundable.remainingMinor ? (refundable.remainingMinor / 100).toFixed(2) : undefined}
+                  value={amount}
+                  onChange={(event) => {
+                    setAmount(event.target.value);
+                    setAmountError('');
+                  }}
+                  placeholder="0.00"
+                />
+                <small className={amountError ? 'shipping-field-error' : 'muted'}>
+                  {amountError || (refundable.loading
+                    ? 'Checking the refundable balance…'
+                    : refundable.remainingMinor !== null
+                      ? <>Refundable on this order: <b>{money(refundable.remainingMinor)}</b>{' '}
+                        {refundable.remainingMinor > 0 && (
+                          <button
+                            type="button"
+                            className="issue-refund-full"
+                            onClick={() => setAmount((refundable.remainingMinor! / 100).toFixed(2))}
+                          >
+                            Use full amount
+                          </button>
+                        )}
+                      </>
+                      : 'Only needed for a refund. The server checks the refundable limit.')}
+                </small>
+              </label>
+            )}
+
+            <label className={`issue-detail-field ${noteError ? 'has-error' : ''}`}>
+              <span>Message to customer</span>
+              <textarea
+                rows={3}
+                maxLength={MAX_ISSUE_NOTE_LENGTH}
+                value={note}
+                onChange={(event) => {
+                  setNote(event.target.value);
+                  setNoteError('');
+                }}
+                placeholder={report.type === 'SIZE_EXCHANGE'
+                  ? 'Sorry about the fit. Your new size is on its way; please return the original item…'
+                  : 'Sorry about that! We have refunded the damaged pack.'}
+              />
+              <small className={noteError ? 'shipping-field-error' : 'muted'}>
+                {noteError || `${note.length}/${MAX_ISSUE_NOTE_LENGTH} · The customer sees this message.`}
+              </small>
+            </label>
+
+            {refundable.pendingRefund && (
+              <p className="issue-detail-warning">A refund on this order is still waiting for PayPal.</p>
+            )}
+
+            <div className="issue-detail-actions">
+              {actions.map((action, index) => (
+                <button
+                  type="button"
+                  key={action}
+                  className={`btn ${index === 0 ? 'primary' : 'ghost'} issue-decision-btn`}
+                  onClick={() => decide(action)}
+                >
+                  {ACTION_LABELS[action]}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      <details className="issue-detail-timeline">
+        <summary>Order timeline</summary>
+        {orderDetail.loading && !adminOrder ? (
+          <p className="muted">Loading…</p>
+        ) : (
+          <OrderTimeline entries={adminOrder?.history} />
+        )}
+      </details>
+    </article>
   );
 }

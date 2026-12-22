@@ -1,4 +1,5 @@
 import { formatDateTime } from './payments';
+import { isAdminRole, normalizeRole } from './authHelpers';
 import type { BadgeTone } from './payments';
 import type {
   AdminIssue,
@@ -155,6 +156,11 @@ export function issueActionsFor(issue?: Pick<Issue, 'status' | 'type'> | null): 
     : ['refund', 'reship', 'reject'];
 }
 
+/** ADMIN, SUPER_ADMIN and SUPPORT may view reports and record decisions; the API enforces the same rule. */
+export function canDecideIssues(role: unknown): boolean {
+  return isAdminRole(role) || normalizeRole(role).includes('SUPPORT');
+}
+
 export function canTakeIssueAction(issue: Pick<Issue, 'status' | 'type'> | null | undefined, action: IssueAction): boolean {
   return issueActionsFor(issue).includes(action);
 }
@@ -189,11 +195,16 @@ export function adminIssueErrorMessage(error: unknown, fallback: string): string
     case 401:
       return 'Your session has expired. Please sign in again.';
     case 403:
-      return 'Your role is not allowed to do this. Ask an Admin or Super Admin.';
+      return 'Your role is not allowed to do this. Issue reports are available to Admin, Super Admin and Support.';
     case 404:
       return 'This issue report was not found. It may have been removed.';
     case 409:
       return errorMessage(error, 'This report changed in the meantime. Refresh and try again.');
+    case 502:
+    case 503:
+    case 504:
+      // Refunds go to PayPal; a gateway failure means nothing was decided.
+      return errorMessage(error, 'The payment provider could not be reached. Nothing was changed; please try again shortly.');
     default:
       return errorMessage(error, fallback);
   }

@@ -7,10 +7,15 @@ export interface ProductDraftStatus {
   enabled: boolean;
 }
 
+/** AI provider that writes the draft; sent as `provider` on POST. */
+export type ProductDraftProvider = 'GEMINI' | 'CLAUDE';
+
 export interface ProductDraftRequest {
   /** READY media asset publicIds, in display order. */
   mediaAssetIds: string[];
   notes?: string;
+  /** Which AI writes the draft. */
+  provider?: ProductDraftProvider;
   /** Optional on the API; when set, the draft is for this type. */
   productType?: ProductType;
 }

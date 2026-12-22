@@ -23,12 +23,20 @@ export default function IssuePhotoGallery({
 }: IssuePhotoGalleryProps) {
   const { photos, reload } = useIssuePhotos(issueId, photoIds);
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  /** Photos whose bytes arrived but could not be decoded; shown as "unavailable", never as a broken image. */
+  const [undecodable, setUndecodable] = useState<Set<string>>(() => new Set());
   const ids = photoIds ?? [];
   const photoKey = ids.join('|');
 
   useEffect(() => {
     setPreview(null);
+    setUndecodable(new Set());
   }, [photoKey]);
+
+  const retry = () => {
+    setUndecodable(new Set());
+    reload();
+  };
 
   useEffect(() => {
     if (!preview) return;
@@ -64,13 +72,14 @@ export default function IssuePhotoGallery({
             );
           }
 
-          if (photo.status === 'error' || !photo.url) {
+          if (photo.status === 'error' || !photo.url || undecodable.has(id)) {
+            const reason = photo.status === 'error' && photo.error ? photo.error : 'The image could not be loaded.';
             return (
-              <div className="issue-photo-tile is-error" key={id} title={photo.error || 'Photo unavailable'}>
+              <div className="issue-photo-tile is-error" key={id} title={reason}>
                 <ImageOff size={20} />
                 <b>Photo unavailable</b>
-                <span>{photo.error || 'The image could not be loaded.'}</span>
-                <button type="button" className="btn ghost small" onClick={reload}>
+                <span>{reason}</span>
+                <button type="button" className="btn ghost small" onClick={retry}>
                   <RefreshCw size={12} /> Retry
                 </button>
               </div>
@@ -86,7 +95,12 @@ export default function IssuePhotoGallery({
               title={`Inspect photo ${index + 1}`}
               aria-label={`Inspect customer photo ${index + 1}`}
             >
-              <img src={photo.url} alt={`Customer issue photo ${index + 1}`} loading="lazy" />
+              <img
+                src={photo.url}
+                alt={`Customer issue photo ${index + 1}`}
+                loading="lazy"
+                onError={() => setUndecodable((current) => new Set(current).add(id))}
+              />
               <span className="issue-photo-zoom"><ZoomIn size={16} /></span>
             </button>
           );

@@ -13,7 +13,7 @@ import {
   type ProductType,
 } from '../types/product.types';
 import type { AdminCategory } from '../types/category.types';
-import type { ProductDraftResponse, ProductDraftVariant } from '../types/product-ai-draft.types';
+import type { ProductDraftProvider, ProductDraftResponse, ProductDraftVariant } from '../types/product-ai-draft.types';
 import { categoryPath, getCategoryProductType } from './product-categories';
 
 export const NUTRITION_FIELDS = [
@@ -315,3 +315,11 @@ export function displayValue(suggestion: Pick<DraftSuggestion, 'kind' | 'options
   if (suggestion.options) return suggestion.options.find((o) => o.value === value)?.label ?? value;
   return value;
 }
+
+/** Providers offered in the "Fill with AI" popup; `value` is sent to the API as-is. */
+export const PRODUCT_DRAFT_PROVIDERS: ReadonlyArray<{ value: ProductDraftProvider; label: string }> = [
+  { value: 'GEMINI', label: 'Gemini' },
+  { value: 'CLAUDE', label: 'Claude' },
+];
+
+export const DEFAULT_PRODUCT_DRAFT_PROVIDER: ProductDraftProvider = 'GEMINI';

@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { adminIssueErrorMessage, errorMessage } from '../lib/issues';
 import { adminIssueService } from '../services/admin/admin-issue.service';
 import { adminOrdersService } from '../services/admin/admin-orders.service';
+import { adminPaymentService } from '../services/admin/admin-payment.service';
+import { remainingRefundableMinor } from '../lib/payments';
 import type {
   AdminIssue,
   IssueFilterValues,
@@ -493,4 +495,73 @@ export function useIssuePhotos(
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
   return { photos, reload };
+}
+
+export interface IssueRefundableState {
+  loading: boolean;
+  /** Amount still refundable on the order, in minor units; null when the payments API did not provide it. */
+  remainingMinor: number | null;
+  currency: string;
+  /** A refund is still waiting for PayPal, so the balance may drop further. */
+  pendingRefund: boolean;
+}
+
+const REFUNDABLE_PAYMENT_STATUSES = new Set(['CAPTURED', 'PARTIALLY_REFUNDED']);
+
+/**
+ * Refundable balance of the issue's order, from GET /api/v1/admin/payments.
+ * Roles that cannot read payments (or a failed lookup) leave it unknown; the
+ * refund endpoint still enforces the limit (REFUND_LIMIT_EXCEEDED).
+ */
+export function useIssueRefundable(issue: AdminIssue | null): IssueRefundableState {
+  const { accessToken } = useAuth();
+  const orderId = issue?.orderId ?? '';
+  const orderNumber = issue?.orderNumber ?? '';
+  const [state, setState] = useState<IssueRefundableState>({
+    loading: false,
+    remainingMinor: null,
+    currency: 'USD',
+    pendingRefund: false,
+  });
+
+  useEffect(() => {
+    if (!accessToken || !orderNumber) {
+      setState({ loading: false, remainingMinor: null, currency: 'USD', pendingRefund: false });
+      return;
+    }
+    let active = true;
+    setState((current) => ({ ...current, loading: true, remainingMinor: null, pendingRefund: false }));
+
+    adminPaymentService
+      .search({ orderNumber, page: 0, size: 50 }, accessToken)
+      .then((response) => {
+        if (!active) return;
+        const payments = (response?.content ?? []).filter((payment) => (
+          (orderId && payment.orderId === orderId) || payment.orderNumber === orderNumber
+        ));
+        if (payments.length === 0) {
+          setState({ loading: false, remainingMinor: null, currency: 'USD', pendingRefund: false });
+          return;
+        }
+        const remainingMinor = payments
+          .filter((payment) => REFUNDABLE_PAYMENT_STATUSES.has(String(payment.status ?? '')))
+          .reduce((total, payment) => total + remainingRefundableMinor(payment), 0);
+        const currency = payments.find((payment) => payment.capturedAmount?.currency || payment.amount?.currency);
+        setState({
+          loading: false,
+          remainingMinor,
+          currency: currency?.capturedAmount?.currency || currency?.amount?.currency || 'USD',
+          pendingRefund: payments.some((payment) => (payment.refunds ?? []).some((refund) => refund.status === 'PENDING')),
+        });
+      })
+      .catch(() => {
+        if (active) setState({ loading: false, remainingMinor: null, currency: 'USD', pendingRefund: false });
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken, orderId, orderNumber]);
+
+  return state;
 }

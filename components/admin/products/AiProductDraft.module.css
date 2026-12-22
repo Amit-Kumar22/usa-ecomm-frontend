@@ -742,3 +742,15 @@ textarea.input {
     animation: none;
   }
 }
+
+/* AI provider dropdown (Gemini / Claude) */
+.providerSelect {
+  max-width: 240px;
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .providerSelect {
+    max-width: none;
+  }
+}

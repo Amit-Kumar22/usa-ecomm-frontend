@@ -20,7 +20,6 @@ import {
   stockLabel,
   stockTone,
 } from '../../lib/catalog';
-import { useArchFitImage } from '../../lib/useArchFitImage';
 import type { ProductDetail, ProductSummary, NutritionFacts } from '../../types/product.types';
 import type { CategoryRef } from '../../types/category.types';
 import type { ProductVariant } from '../../types/variant.types';
@@ -206,8 +205,6 @@ export default function ProductDetailClient({
   /** Variant whose "Notify me" was started before signing in; finished once on return. */
   const [pendingNotifyId, setPendingNotifyId] = useState<string | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
-  // Shows the whole photo inside the arched gallery frame (no cropping).
-  const { boxRef: mainImageBoxRef, imgRef: mainImgRef } = useArchFitImage({ gap: 12 });
   const [qty, setQty] = useState(1);
 
   const selectedVariant = useMemo(
@@ -346,9 +343,9 @@ export default function ProductDetailClient({
 
       <section className="wrap detail-grid">
         <div className="detail-gallery">
-          <div className="detail-main-image" ref={mainImageBoxRef}>
+          <div className="detail-main-image">
             {mainImage ? (
-              <img ref={mainImgRef} src={mainImage.url} alt={mainImage.altText || product.name} />
+              <img src={mainImage.url} alt={mainImage.altText || product.name} />
             ) : (
               <div className="detail-image-fallback" aria-hidden>
                 <UtensilsCrossed size={48} strokeWidth={1.2} />

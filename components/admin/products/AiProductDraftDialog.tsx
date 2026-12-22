@@ -22,6 +22,8 @@ import type { ApiError } from '../../../lib/api';
 import {
   buildDraftSuggestions,
   currentValueOf,
+  DEFAULT_PRODUCT_DRAFT_PROVIDER,
+  PRODUCT_DRAFT_PROVIDERS,
   displayValue,
   isEmptySuggestionValue,
   suggestionsToFormValues,
@@ -35,6 +37,7 @@ import {
   type SuggestionValue,
 } from '../../../lib/product-ai-draft';
 import { ALLERGEN_OPTIONS, type ProductType } from '../../../types/product.types';
+import type { ProductDraftProvider } from '../../../types/product-ai-draft.types';
 import type { AdminCategory } from '../../../types/category.types';
 import styles from './AiProductDraft.module.css';
 
@@ -122,6 +125,7 @@ export default function AiProductDraftDialog({
 }: AiProductDraftDialogProps) {
   const [productType, setProductType] = useState<ProductType | ''>(initialProductType);
   const [notes, setNotes] = useState('');
+  const [provider, setProvider] = useState<ProductDraftProvider>(DEFAULT_PRODUCT_DRAFT_PROVIDER);
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [step, setStep] = useState<Step>('input');
   const [phase, setPhase] = useState<Phase>('upload');
@@ -309,7 +313,7 @@ export default function AiProductDraftDialog({
         controller.abort();
       }, GENERATE_TIMEOUT_MS);
       const response = await adminProductAiDraftService.generate(
-        { mediaAssetIds, notes: notes.trim(), productType },
+        { mediaAssetIds, notes: notes.trim(), productType, provider },
         token,
         controller.signal,
       );
@@ -586,6 +590,20 @@ export default function AiProductDraftDialog({
                   </span>
                   <span>{notes.length}/{MAX_NOTES}</span>
                 </div>
+              </fieldset>
+
+              <fieldset className={styles.section} disabled={working}>
+                <legend><label htmlFor="ai-draft-provider">AI provider</label></legend>
+                <select
+                  id="ai-draft-provider"
+                  className={`${styles.input} ${styles.providerSelect}`}
+                  value={provider}
+                  onChange={(event) => setProvider(event.target.value as ProductDraftProvider)}
+                >
+                  {PRODUCT_DRAFT_PROVIDERS.map((option) => (
+                    <option key={option.value} value={option.value}>{option.label}</option>
+                  ))}
+                </select>
               </fieldset>
 
               {inputError && (

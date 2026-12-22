@@ -15,6 +15,7 @@ import {
   validateIssueNote,
 } from '../../../lib/issues';
 import type { AdminIssue } from '../../../types/issue.types';
+import type { IssueDecisionDraft } from './IssueDetailsDrawer';
 
 interface IssueExchangeModalProps {
   issue: AdminIssue | null;
@@ -23,6 +24,8 @@ interface IssueExchangeModalProps {
   onResolved: (updated: AdminIssue, message: string) => void;
   /** Called when the report was decided meanwhile, so the list and details reload. */
   onStale?: () => void;
+  /** Values from the inline decision form: the popup opens at its confirmation step. */
+  draft?: IssueDecisionDraft | null;
 }
 
 /** Approves a SIZE_EXCHANGE report through POST /admin/issues/{issueId}/exchange. */
@@ -32,6 +35,7 @@ export default function IssueExchangeModal({
   onClose,
   onResolved,
   onStale,
+  draft = null,
 }: IssueExchangeModalProps) {
   const { logout } = useAuth();
   const [note, setNote] = useState('');
@@ -43,8 +47,8 @@ export default function IssueExchangeModal({
 
   useEffect(() => {
     if (!issue) return;
-    setNote('');
-    setStep('form');
+    setNote(draft?.note ?? '');
+    setStep(draft?.note ? 'confirm' : 'form');
     setNoteError('');
     setError('');
     setSubmitting(false);
@@ -155,6 +159,11 @@ export default function IssueExchangeModal({
                 <ArrowRight size={13} aria-hidden="true" />
                 <span className="issue-exchange-to">{item.exchange?.variantName || '—'}{item.exchange?.sku ? <small className="mono">{item.exchange.sku}</small> : null}</span>
               </span>
+              {item.exchange?.variantId && (
+                <small className="issue-exchange-variant-id">
+                  Exchange variant ID <span className="mono" title={item.exchange.variantId}>{item.exchange.variantId}</span>
+                </small>
+              )}
             </div>
           ))}
         </div>
