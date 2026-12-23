@@ -4,6 +4,7 @@ import React from 'react';
 import { Edit3, Plus, Trash2 } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import { formatHsCode, formatTaxRate } from '../../../lib/duties';
+import { classificationForRate } from '../../../lib/hs-classifications';
 import type { DutyRate } from '../../../types/duties.types';
 
 interface DutyRatesTableProps {
@@ -67,7 +68,10 @@ export default function DutyRatesTable({ rates, total, loading, onEdit, onDelete
               <tr key={rate.publicId}>
                 <td><span className="mono" title={rate.hsCode}>{formatHsCode(rate.hsCode)}</span></td>
                 <td><b>{formatTaxRate(rate.ratePercent)}%</b></td>
-                <td>{rate.description || <span className="muted">—</span>}</td>
+                <td>
+                  {classificationForRate(rate) && <span className="badge green" style={{ marginRight: 6 }}>Classification</span>}
+                  {rate.description || <span className="muted">—</span>}
+                </td>
                 <td>{formatDateTimeSafe(rate.updatedAt)}</td>
                 <td>
                   <AdminRowActions

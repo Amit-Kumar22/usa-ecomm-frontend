@@ -28,6 +28,9 @@ import SalesTaxRuleForm from '../../../components/admin/duties/SalesTaxRuleForm'
 import DutyRatesTable from '../../../components/admin/duties/DutyRatesTable';
 import DutyRateForm from '../../../components/admin/duties/DutyRateForm';
 import DeleteDutyRateDialog from '../../../components/admin/duties/DeleteDutyRateDialog';
+import HsClassificationsPanel from '../../../components/admin/duties/HsClassificationsPanel';
+import HsClassificationForm from '../../../components/admin/duties/HsClassificationForm';
+import { resolveClassifications, type ResolvedClassification } from '../../../lib/hs-classifications';
 
 type DutiesTab = 'customs' | 'rates' | 'sales-tax';
 
@@ -65,6 +68,7 @@ function DutiesInner() {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
   const [togglingState, setTogglingState] = useState<string | null>(null);
+  const [classTarget, setClassTarget] = useState<ResolvedClassification | null>(null);
 
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -208,6 +212,8 @@ function DutiesInner() {
       setTogglingState(null);
     }
   };
+
+  const classifications = useMemo(() => resolveClassifications(rates), [rates]);
 
   const filteredRates = useMemo(() => {
     const search = rateQuery.trim().toLowerCase();
@@ -359,6 +365,15 @@ function DutiesInner() {
       )}
 
       {tab === 'rates' && (
+        <HsClassificationsPanel
+          classifications={classifications}
+          loading={ratesLoading}
+          onConfigure={setClassTarget}
+          activeKey={classTarget?.key ?? null}
+        />
+      )}
+
+      {tab === 'rates' && (
         <div className="panel">
           <div className="duties-section-head">
             <div>
@@ -488,6 +503,17 @@ function DutiesInner() {
           loadRates();
         }}
         onStale={loadRates}
+      />
+
+      <HsClassificationForm
+        classification={classTarget}
+        rates={rates}
+        token={accessToken}
+        onClose={() => setClassTarget(null)}
+        onSaved={(message) => {
+          showToast('success', message);
+          loadRates();
+        }}
       />
 
       <DeleteDutyRateDialog

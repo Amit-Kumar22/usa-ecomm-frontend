@@ -189,7 +189,10 @@ export default function DutyRateForm({ open, rate, token, onClose, onSaved, onSt
               placeholder="e.g. Bakery products"
               maxLength={MAX_DUTY_DESCRIPTION_LENGTH}
             />
-            <span className="field-hint">{description.length}/{MAX_DUTY_DESCRIPTION_LENGTH}</span>
+            <span className="field-hint">
+              {description.length}/{MAX_DUTY_DESCRIPTION_LENGTH}. A description of &quot;Apparel / Clothing&quot;, &quot;Ready-to-Eat Food&quot; or
+              &quot;Packaged / Stored Food&quot; makes this rate that classification; changing it unlinks the classification.
+            </span>
           </label>
         </form>
 

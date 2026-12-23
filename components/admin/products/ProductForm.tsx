@@ -28,6 +28,7 @@ import {
   type SizeChartRow,
 } from '../../../types/product.types';
 import ProductStatusBadge from './ProductStatusBadge';
+import HsCodeField from './HsCodeField';
 import ProductVariants from './ProductVariants';
 import ProductImages from './ProductImages';
 import ProductDetailsView from './ProductDetailsView';
@@ -1145,15 +1146,14 @@ export default function ProductForm({
                             />
                           </label>
                         )}
-                        <label className="field">
-                          HS code
-                          <input
-                            value={form.hsCode}
-                            disabled={isReadOnly}
-                            onChange={(e) => setForm({ ...form, hsCode: e.target.value })}
-                            placeholder="1905.90"
-                          />
-                        </label>
+                        <HsCodeField
+                          label="HS code classification"
+                          value={form.hsCode}
+                          disabled={isReadOnly}
+                          token={token}
+                          productType={form.productType}
+                          onChange={(hsCode) => setForm((current) => ({ ...current, hsCode }))}
+                        />
                         {isFood && (
                           <label className="field">
                             Dietary type
@@ -1220,17 +1220,14 @@ export default function ProductForm({
                       </label>
                     )}
 
-                    <label className="field">
-                      HS Code (Required to publish)
-                      <input
-                        value={form.hsCode}
-                        disabled={isReadOnly}
-                        onChange={(e) => setForm({ ...form, hsCode: e.target.value })}
-                        placeholder="1905.90"
-                        pattern="^\d{4}\.?\d{2}(\.?\d{2}){0,2}$"
-                        title="6–10 digits; dots allowed (e.g. 1905.90)"
-                      />
-                    </label>
+                    <HsCodeField
+                      label="HS Code Classification (Required to publish)"
+                      value={form.hsCode}
+                      disabled={isReadOnly}
+                      token={token}
+                      productType={form.productType}
+                      onChange={(hsCode) => setForm((current) => ({ ...current, hsCode }))}
+                    />
 
                     {isFood && (
                       <label className="field">

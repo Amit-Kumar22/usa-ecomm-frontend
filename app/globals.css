@@ -32221,3 +32221,64 @@ body .storefront-theme .detail-main-image .detail-main-zoom:focus-visible img {
   font-weight: 600;
   line-height: 1.2;
 }
+
+/* Product form: HS code picker backed by duty rates */
+.hs-code-field { display: flex; flex-direction: column; gap: 6px; }
+.hs-code-field > span { font-weight: 600; }
+.hs-code-hint.is-ok { color: var(--green-dark, #1f6b45); }
+.hs-code-hint.is-error { color: #b42318; }
+
+/* HS code classifications (Duties & Tax panel + product form picker) */
+.admin-content .hs-class-panel { margin-bottom: 14px; padding-top: 14px; padding-bottom: 14px; }
+.admin-content .hs-class-panel .duties-section-head { margin-bottom: 10px; }
+.hs-class-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.hs-class-card {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 10px 12px; border: 1px solid #ecdcc3; border-radius: 10px; background: #fffdf9;
+  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+.hs-class-card:hover { border-color: #d9bf98; }
+.hs-class-card.is-empty { border-style: dashed; background: #fbf8f2; }
+.hs-class-card.is-active { border-color: #711326; background: #fff; box-shadow: 0 0 0 2px rgba(113, 19, 38, 0.12); }
+.hs-class-card-head { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.hs-class-name { flex: 1; min-width: 0; }
+.hs-class-name b { display: block; overflow: hidden; color: var(--ink); font-size: 13px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.hs-class-name small { color: var(--muted); font-size: 10.5px; font-weight: 600; letter-spacing: .05em; }
+.hs-class-icon { display: grid; flex-shrink: 0; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: rgba(113, 19, 38, 0.08); color: #711326; }
+.hs-class-edit {
+  display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px;
+  height: 26px; padding: 0 9px; border: 1px solid #e2cfb2; border-radius: 7px;
+  background: #fff; color: #711326; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.hs-class-edit:hover:not(:disabled) { border-color: #711326; background: #fffaf2; }
+.hs-class-edit:disabled { opacity: .55; cursor: default; }
+.hs-class-values {
+  display: flex; align-items: center; gap: 10px; min-height: 30px;
+  padding: 5px 10px; border-radius: 8px; background: #f8f2e8;
+}
+.hs-class-values > span:not(.hs-class-sep):not(.skeleton) { display: inline-flex; align-items: baseline; gap: 5px; }
+.hs-class-values small { color: var(--muted); font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.hs-class-values b { color: var(--ink); font-size: 13px; }
+.hs-class-sep { width: 1px; height: 14px; background: #e2cfb2; }
+.hs-class-missing { color: #9a6210; font-size: 12px; font-weight: 600; }
+.hs-class-conflict { display: flex; align-items: flex-start; gap: 5px; margin: 0; color: #b42318; font-size: 11px; line-height: 1.4; }
+.hs-class-conflict svg { flex-shrink: 0; margin-top: 1px; }
+.hs-class-warning { display: flex; gap: 8px; margin-top: 4px; padding: 10px 12px; border: 1px solid #f1c27d; border-radius: 10px; background: #fff8ec; color: #7a4a06; font-size: 12.5px; line-height: 1.5; }
+.hs-class-warning svg { flex-shrink: 0; margin-top: 2px; color: #b45309; }
+.hs-class-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; }
+.hs-class-option {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+  padding: 10px 12px; border: 1px solid var(--line, #e7dfd2); border-radius: 12px;
+  background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  transition: border-color .15s ease, background-color .15s ease;
+}
+.hs-class-option b { font-size: 13px; }
+.hs-class-option small { color: var(--muted); font-size: 11.5px; font-weight: 500; }
+.hs-class-option small.is-missing { color: #9a6210; }
+.hs-class-option:hover:not(:disabled) { border-color: #c9a77c; background: #fffaf2; }
+.hs-class-option.is-selected { border-color: var(--green, #2f855a); background: #f3faf6; box-shadow: inset 0 0 0 1px var(--green, #2f855a); }
+.hs-class-option:disabled { cursor: default; }
+.hs-class-option:disabled:not(.is-selected) { opacity: .6; }
+.hs-class-option:disabled.is-selected { opacity: 1; }
+@media (max-width: 1100px) and (min-width: 861px) { .hs-class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .hs-class-grid { grid-template-columns: 1fr; } }
