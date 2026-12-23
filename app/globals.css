@@ -32439,3 +32439,71 @@ body .storefront-theme .detail-main-image .detail-main-zoom:focus-visible img {
   .notif-pref-control,
   .notif-pref-always { margin-top: 2px; }
 }
+
+/* ==========================================================================
+   Report a problem page (/account/orders/[id]/issues/new): responsive fixes
+   ========================================================================== */
+/* This page hides the account menu (the "← Order" link goes back). The shared account-menu block
+   above re-showed it, stacking every menu link full-width above the form on desktop. */
+.storefront-theme main.account-shell.issue-report-account-shell {
+  display: block !important;
+}
+.storefront-theme main.account-shell.issue-report-account-shell > aside.account-nav {
+  display: none !important;
+}
+
+/* Submit: a later rule gave the page's buttons maroon text, which vanished on the maroon button. */
+.storefront-theme .order-issue-report-form .order-issue-page-actions .btn.primary,
+.storefront-theme .order-issue-report-form .order-issue-page-actions .btn.primary:disabled {
+  color: #fff;
+}
+.storefront-theme .order-issue-report-form .order-issue-page-actions .btn.primary:disabled {
+  opacity: .55;
+}
+
+/* Photos header: label + badge on one line, the size hint wraps under it on small screens. */
+.storefront-theme .order-issue-report-form .order-issue-label-row {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.storefront-theme .order-issue-report-form .order-issue-label-row .order-issue-label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+.storefront-theme .order-issue-report-form .order-issue-label-row .order-issue-photo-rule {
+  margin-left: 0;
+}
+
+/* Photo tiles: room for the icon and "Add photo" on one line each. */
+.storefront-theme .order-issue-report-form .order-issue-photo-previews {
+  grid-template-columns: repeat(auto-fill, 72px);
+  gap: 8px;
+}
+.storefront-theme .order-issue-report-form .order-issue-photo-preview,
+.storefront-theme .order-issue-report-form .order-issue-photo-add {
+  width: 72px;
+  height: 72px;
+}
+.storefront-theme .order-issue-report-form .order-issue-photo-add {
+  gap: 5px;
+  padding: 6px;
+  font-size: 11.5px !important;
+  line-height: 1.2;
+}
+.storefront-theme .order-issue-report-form .order-issue-photo-add svg {
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+.storefront-theme .order-issue-report-form .order-issue-photo-add span {
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .storefront-theme .order-issue-report-form .order-issue-label-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

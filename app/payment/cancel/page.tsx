@@ -89,14 +89,14 @@ export default function PayPalCancelPage() {
             <XCircle size={38} aria-hidden="true" />
           )}
           <h1 className="page-title">
-            {paymentConfirmed ? 'Payment Confirmed' : paymentPending ? 'Payment Under Review' : 'Payment Cancelled'}
+            {paymentConfirmed ? 'Payment Confirmed' : paymentPending ? 'Payment Under Review' : 'Payment Not Completed'}
           </h1>
           <p>
             {paymentConfirmed
               ? 'The backend has confirmed this order as paid.'
               : paymentPending
                 ? 'The backend is still confirming this payment. Please do not start another payment attempt.'
-                : 'Payment was not completed. Your order has not been cancelled or marked as paid.'}
+                : 'The PayPal payment was cancelled or could not be completed. Your order has not been cancelled or marked as paid. You can retry the payment or return to checkout.'}
           </p>
           {orderLabel && <p>Order: <b>{orderLabel}</b></p>}
           {loadingStatus && <p className="muted">Checking whether this order is still payable...</p>}
