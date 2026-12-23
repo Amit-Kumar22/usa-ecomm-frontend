@@ -2,13 +2,13 @@
 
 import React from 'react';
 import {
-  Eye,
   Pencil,
   SlidersHorizontal,
   Trash2,
   Truck,
 } from 'lucide-react';
 import StateChips from './StateChips';
+import AdminRowActions from '../AdminRowActions';
 import {
   formatMoney,
   ratesForService,
@@ -118,45 +118,23 @@ export default function ShippingZonesTable({
                     </span>
                   </td>
                   <td>
-                    <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onView(zone)}
-                        title="View zone details"
-                        aria-label={`View ${zone.name}`}
-                      >
-                        <Eye size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onEdit(zone)}
-                        title="Edit zone"
-                        aria-label={`Edit ${zone.name}`}
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onManageRates(zone, 'STANDARD')}
-                        title="Manage rates"
-                        aria-label={`Manage rates for ${zone.name}`}
-                      >
-                        <SlidersHorizontal size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn danger"
-                        onClick={() => onDelete(zone)}
-                        disabled={hasRates}
-                        title={hasRates ? 'Remove all rates before deleting this zone' : 'Delete zone'}
-                        aria-label={`Delete ${zone.name}`}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
+                    <AdminRowActions
+                      style={{ flexWrap: 'nowrap' }}
+                      view={{ onClick: () => onView(zone), title: 'View zone details', ariaLabel: `View ${zone.name}` }}
+                      menuLabel={`More actions for ${zone.name || 'zone'}`}
+                      items={[
+                        { label: 'Edit zone', icon: <Pencil size={14} />, onClick: () => onEdit(zone) },
+                        { label: 'Manage rates', icon: <SlidersHorizontal size={14} />, onClick: () => onManageRates(zone, 'STANDARD') },
+                        {
+                          label: 'Delete zone',
+                          icon: <Trash2 size={14} />,
+                          onClick: () => onDelete(zone),
+                          danger: true,
+                          disabled: hasRates,
+                          title: hasRates ? 'Remove all rates before deleting this zone' : 'Delete zone',
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               );

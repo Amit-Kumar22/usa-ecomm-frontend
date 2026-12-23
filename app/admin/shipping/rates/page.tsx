@@ -160,6 +160,7 @@ function ShippingRatesInner() {
         mode="edit"
         zone={editTarget}
         token={accessToken}
+        zones={zones}
         onClose={() => setEditTarget(null)}
         onSaved={(_zone, message) => afterMutation(message)}
       />

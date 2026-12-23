@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
+import AdminRowActions from '../../../../components/admin/AdminRowActions';
 import { useAuth } from '../../../../context/AuthContext';
 import { warehouseService } from '../../../../services/inventory/warehouse.service';
 import type { Warehouse, WarehouseRequest } from '../../../../types/inventory.types';
@@ -211,10 +212,13 @@ function WarehousesInner() {
                     <td>{w.region || '—'}</td>
                     <td><span className={`badge ${w.active === false ? 'red' : 'green'}`}>{w.active === false ? 'Inactive' : 'Active'}</span></td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-                        <button type="button" className="icon-btn" onClick={() => openModal('view', w)}>View</button>
-                        <button type="button" className="icon-btn" onClick={() => openModal('edit', w)}>Edit</button>
-                      </div>
+                      <AdminRowActions
+                        view={{ onClick: () => openModal('view', w), title: 'View details', icon: 'View' }}
+                        menuLabel={`More actions for ${w.name || 'warehouse'}`}
+                        items={[
+                          { label: 'Edit warehouse', onClick: () => openModal('edit', w) },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

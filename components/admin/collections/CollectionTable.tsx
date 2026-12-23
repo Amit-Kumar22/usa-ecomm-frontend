@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { ChevronLeft, ChevronRight, Eye, Image as ImageIcon, Pencil, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Image as ImageIcon, Pencil, Trash2 } from 'lucide-react';
+import AdminRowActions from '../AdminRowActions';
 import type { AdminCollection } from '../../../types/collection.types';
 
 interface CollectionTableProps {
@@ -123,40 +124,15 @@ export default function CollectionTable({
                   <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{formatDate(collection.createdAt)}</td>
                   <td style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{formatDate(collection.updatedAt)}</td>
                   <td>
-                    <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onView(collection)}
-                        title="View details"
-                      >
-                        <Eye size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onEdit(collection)}
-                        title="Edit collection"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onManageProducts(collection)}
-                        title="Manage products"
-                      >
-                        Products
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn danger"
-                        onClick={() => onDelete(collection)}
-                        title="Delete collection"
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
+                    <AdminRowActions
+                      view={{ onClick: () => onView(collection), title: 'View details' }}
+                      menuLabel={`More actions for ${collection.name || 'collection'}`}
+                      items={[
+                        { label: 'Edit collection', icon: <Pencil size={14} />, onClick: () => onEdit(collection) },
+                        { label: 'Manage products', onClick: () => onManageProducts(collection) },
+                        { label: 'Delete collection', icon: <Trash2 size={14} />, onClick: () => onDelete(collection), danger: true },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))

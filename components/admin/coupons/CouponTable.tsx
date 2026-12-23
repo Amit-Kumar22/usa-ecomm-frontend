@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { ChevronLeft, ChevronRight, Edit3, Eye, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit3, Trash2 } from 'lucide-react';
+import AdminRowActions from '../AdminRowActions';
 import type { AdminCoupon } from '../../../types/coupon.types';
 import { formatMoney } from '../../../lib/catalog';
 
@@ -127,17 +128,14 @@ export default function CouponTable({
                   </td>
                   <td style={{ fontSize: 12, color: 'var(--muted)', whiteSpace: 'nowrap' }}>{formatDateTimeSafe(c.createdAt)}</td>
                   <td>
-                    <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                      <button type="button" className="icon-btn" onClick={() => onView(c)} title="View details">
-                        <Eye size={14} />
-                      </button>
-                      <button type="button" className="icon-btn" onClick={() => onEdit(c)} title="Edit coupon">
-                        <Edit3 size={14} />
-                      </button>
-                      <button type="button" className="icon-btn danger" onClick={() => onDelete(c)} title="Delete coupon">
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
+                    <AdminRowActions
+                      view={{ onClick: () => onView(c), title: 'View details' }}
+                      menuLabel={`More actions for ${c.code || 'coupon'}`}
+                      items={[
+                        { label: 'Edit coupon', icon: <Edit3 size={14} />, onClick: () => onEdit(c) },
+                        { label: 'Delete coupon', icon: <Trash2 size={14} />, onClick: () => onDelete(c), danger: true },
+                      ]}
+                    />
                   </td>
                 </tr>
                 );

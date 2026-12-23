@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { BellOff, ChevronLeft, ChevronRight, Eye, RotateCw } from 'lucide-react';
+import { BellOff, ChevronLeft, ChevronRight, RotateCw } from 'lucide-react';
+import AdminRowActions from '../AdminRowActions';
 import type { AdminNotification } from '../../../types/admin-notification.types';
 import {
   categoryLabel,
@@ -120,29 +121,20 @@ export default function NotificationTable({
                     <td className="notif-date">{formatNotificationDate(n.createdAt)}</td>
                     <td className="notif-date">{formatNotificationDate(n.sentAt)}</td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => onView(n)}
-                          title="View details"
-                          aria-label={`View details of notification ${n.id}`}
-                        >
-                          <Eye size={14} />
-                        </button>
-                        {retryable && (
-                          <button
-                            type="button"
-                            className="icon-btn notif-retry-icon"
-                            onClick={() => onRetry(n)}
-                            disabled={retryingId === n.id}
-                            title="Retry sending"
-                            aria-label={`Retry sending notification ${n.id}`}
-                          >
-                            <RotateCw size={14} className={retryingId === n.id ? 'spin' : undefined} />
-                          </button>
-                        )}
-                      </div>
+                      <AdminRowActions
+                        view={{ onClick: () => onView(n), title: 'View details', ariaLabel: `View details of notification ${n.id}` }}
+                        menuLabel={`More actions for notification ${n.id}`}
+                        items={[
+                          {
+                            label: retryingId === n.id ? 'Retrying…' : 'Retry sending',
+                            icon: <RotateCw size={14} className={retryingId === n.id ? 'spin' : undefined} />,
+                            onClick: () => onRetry(n),
+                            disabled: retryingId === n.id,
+                            title: 'Retry sending',
+                            hidden: !retryable,
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 );

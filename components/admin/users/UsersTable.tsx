@@ -8,7 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
-  Eye,
   MinusCircle,
   ShieldCheck,
   Users,
@@ -29,6 +28,7 @@ import type {
   AdminUserSortField,
   UserSortDirection,
 } from '../../../types/admin-user.types';
+import AdminRowActions from '../AdminRowActions';
 
 const COLUMN_COUNT = 8;
 
@@ -241,39 +241,15 @@ export default function UsersTable({
                       <span className="user-date">{formatDateShort(user.createdAt)}</span>
                     </td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => onView(user)}
-                          title="View user details"
-                          aria-label={`View ${userDisplayName(user)}`}
-                        >
-                          <Eye size={14} />
-                        </button>
-                        {canManageRoles && (
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => onManageRoles(user)}
-                            title="Manage roles"
-                            aria-label={`Manage roles for ${userDisplayName(user)}`}
-                          >
-                            <ShieldCheck size={14} />
-                          </button>
-                        )}
-                        {canBlock && (
-                          <button
-                            type="button"
-                            className="icon-btn danger"
-                            onClick={() => onBlock(user)}
-                            title="Block user"
-                            aria-label={`Block ${userDisplayName(user)}`}
-                          >
-                            <Ban size={14} />
-                          </button>
-                        )}
-                      </div>
+                      <AdminRowActions
+                        style={{ flexWrap: 'nowrap' }}
+                        view={{ onClick: () => onView(user), title: 'View user details', ariaLabel: `View ${userDisplayName(user)}` }}
+                        menuLabel={`More actions for ${userDisplayName(user)}`}
+                        items={[
+                          { label: 'Manage roles', icon: <ShieldCheck size={14} />, onClick: () => onManageRoles(user), hidden: !canManageRoles },
+                          { label: 'Block user', icon: <Ban size={14} />, onClick: () => onBlock(user), danger: true, hidden: !canBlock },
+                        ]}
+                      />
                     </td>
                   </tr>
                 );

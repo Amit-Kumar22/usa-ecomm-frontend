@@ -8,9 +8,9 @@ import {
   ChevronRight,
   ChevronUp,
   Edit3,
-  Eye,
   Trash2,
 } from 'lucide-react';
+import AdminRowActions from '../AdminRowActions';
 import {
   supplierActiveTone,
   supplierRatingLabel,
@@ -152,35 +152,14 @@ export default function SupplierTable({
                     </td>
                     <td style={{ fontSize: 12 }}>{formatDateTime(supplier.createdAt)}</td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => onView(supplier)}
-                          title="View supplier details"
-                          aria-label="View supplier details"
-                        >
-                          <Eye size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => onEdit(supplier)}
-                          title="Edit supplier"
-                          aria-label="Edit supplier"
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn danger"
-                          onClick={() => onDelete(supplier)}
-                          title="Delete supplier"
-                          aria-label="Delete supplier"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+                      <AdminRowActions
+                        view={{ onClick: () => onView(supplier), title: 'View supplier details', ariaLabel: 'View supplier details' }}
+                        menuLabel={`More actions for ${supplier.name || 'supplier'}`}
+                        items={[
+                          { label: 'Edit supplier', icon: <Edit3 size={14} />, onClick: () => onEdit(supplier) },
+                          { label: 'Delete supplier', icon: <Trash2 size={14} />, onClick: () => onDelete(supplier), danger: true },
+                        ]}
+                      />
                     </td>
                   </tr>
                 );

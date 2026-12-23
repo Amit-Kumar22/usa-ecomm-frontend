@@ -5,7 +5,6 @@
   min-height: 100vh;
   background: #fff4e6;
   color: #1f1410;
-  --font-sans: var(--brand-text), "Segoe UI", sans-serif;
   font-family: var(--font-sans);
 }
 
@@ -59,8 +58,8 @@
 .brand strong,
 .brand small {
   display: block;
-  font-family: var(--brand-display), serif !important;
-  font-weight: 400;
+  font-family: var(--font-sans) !important;
+  font-weight: 600;
 }
 
 .brand strong {
@@ -99,7 +98,7 @@
   display: block;
   margin-bottom: 4px;
   color: #f5b92f;
-  font-family: var(--brand-display), serif !important;
+  font-family: var(--font-sans) !important;
   font-size: 15px !important;
   line-height: 1.5;
 }
@@ -107,9 +106,9 @@
 .welcome h2 {
   margin: 0 0 8px;
   color: #fff4e6;
-  font-family: var(--brand-display), serif !important;
+  font-family: var(--font-sans) !important;
   font-size: clamp(23px, 2.3vw, 30px) !important;
-  font-weight: 400;
+  font-weight: 600;
   line-height: 1.14;
 }
 

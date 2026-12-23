@@ -7,6 +7,7 @@ import { toAdminError, type AdminErrorInfo } from '../../../lib/admin-api-errors
 import type { ProductType } from '../../../types/product.types';
 import type { AdminVariant, VariantRequest } from '../../../types/variant.types';
 import AdminErrorAlert from './AdminErrorAlert';
+import AdminRowActions from '../AdminRowActions';
 
 interface ProductVariantsProps {
   productId: string;
@@ -339,38 +340,19 @@ export default function ProductVariants({
                     </td>
                     {!readOnly && (
                       <td>
-                        <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => handleToggleActive(v)}
-                            title={v.active ? 'Deactivate variant' : 'Activate variant'}
-                            aria-label={v.active ? `Deactivate ${v.sku}` : `Activate ${v.sku}`}
-                            disabled={busy || deleting}
-                          >
-                            {busy ? <Loader2 size={14} className="spin" /> : <Power size={14} />}
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => openEdit(v)}
-                            title="Edit variant"
-                            aria-label={`Edit ${v.sku}`}
-                            disabled={busy}
-                          >
-                            <Edit3 size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            className="icon-btn danger"
-                            onClick={() => setConfirmDelete(v)}
-                            title="Delete variant"
-                            aria-label={`Delete ${v.sku}`}
-                            disabled={busy}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                        <AdminRowActions
+                          menuLabel={`More actions for ${v.sku}`}
+                          items={[
+                            {
+                              label: v.active ? 'Deactivate variant' : 'Activate variant',
+                              icon: busy ? <Loader2 size={14} className="spin" /> : <Power size={14} />,
+                              onClick: () => handleToggleActive(v),
+                              disabled: busy || deleting,
+                            },
+                            { label: 'Edit variant', icon: <Edit3 size={14} />, onClick: () => openEdit(v), disabled: busy },
+                            { label: 'Delete variant', icon: <Trash2 size={14} />, onClick: () => setConfirmDelete(v), danger: true, disabled: busy },
+                          ]}
+                        />
                       </td>
                     )}
                   </tr>

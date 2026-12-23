@@ -42,6 +42,28 @@ export default function AdminLayout({
     };
   }, []);
 
+  // Table cells are single-line and long text ends in "…": show the full text on hover.
+  useEffect(() => {
+    const onOver = (event: MouseEvent) => {
+      const cell = (event.target as Element | null)?.closest?.('.admin-content td');
+      if (!(cell instanceof HTMLElement)) return;
+      const ownTitle = cell.hasAttribute('title') && !cell.dataset.autoTitle;
+      if (ownTitle) return;
+      const truncated = cell.scrollWidth > cell.clientWidth + 1
+        || Array.from(cell.children).some((child) => child instanceof HTMLElement && child.scrollWidth > child.clientWidth + 1);
+      const text = cell.innerText.trim().replace(/\s*\n\s*/g, ' · ');
+      if (truncated && text) {
+        cell.title = text;
+        cell.dataset.autoTitle = 'true';
+      } else if (cell.dataset.autoTitle) {
+        cell.removeAttribute('title');
+        delete cell.dataset.autoTitle;
+      }
+    };
+    document.addEventListener('mouseover', onOver);
+    return () => document.removeEventListener('mouseover', onOver);
+  }, []);
+
   return (
     <ProtectedRoute
       requireAdmin={!allowStaff && !requireWarehouse}

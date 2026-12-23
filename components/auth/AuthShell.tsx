@@ -1,6 +1,5 @@
 import React from 'react';
 import Link from 'next/link';
-import { brandFontVariables } from '../../lib/brandFonts';
 import styles from './AuthShell.module.css';
 
 interface AuthShellProps {
@@ -22,7 +21,7 @@ export default function AuthShell({ active, title, heading, description, note, c
   );
 
   return (
-    <main className={`${styles.page} ${brandFontVariables}`}>
+    <main className={styles.page}>
       <section className={styles.promo}>
         <Link href="/" className={styles.brand} aria-label="Bihari Bazaar home">
           <img src="/logo.jpeg" alt="" />

@@ -14,6 +14,8 @@ interface StateSelectorProps {
   onChange: (states: string[]) => void;
   disabled?: boolean;
   error?: string;
+  /** State code -> name of the other zone it already belongs to. Those states cannot be picked. */
+  unavailable?: Map<string, string>;
 }
 
 export default function StateSelector({
@@ -21,6 +23,7 @@ export default function StateSelector({
   onChange,
   disabled = false,
   error,
+  unavailable,
 }: StateSelectorProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -49,6 +52,8 @@ export default function StateSelector({
     const normalized = normalizeStateCode(code);
     if (selectedSet.has(normalized)) {
       commit(selected.filter((state) => state !== normalized));
+    } else if (unavailable?.has(normalized)) {
+      return;
     } else {
       commit([...selected, normalized]);
     }
@@ -61,7 +66,10 @@ export default function StateSelector({
 
   const selectAll = () => {
     if (disabled) return;
-    commit(US_STATES.map((state) => state.code));
+    commit([
+      ...selected,
+      ...US_STATES.map((state) => state.code).filter((code) => !selectedSet.has(code) && !unavailable?.has(code)),
+    ]);
   };
 
   const clearAll = () => {
@@ -131,20 +139,26 @@ export default function StateSelector({
               <p className="shipping-state-no-results">No matching states.</p>
             ) : filtered.map((state) => {
               const checked = selectedSet.has(state.code);
+              const takenBy = unavailable?.get(state.code);
+              // A taken state that is somehow selected stays clickable so it can be removed.
+              const locked = Boolean(takenBy) && !checked;
               return (
                 <button
                   key={state.code}
                   type="button"
-                  className={`shipping-state-option ${checked ? 'is-selected' : ''}`}
+                  className={`shipping-state-option ${checked ? 'is-selected' : ''} ${locked ? 'is-assigned' : ''}`}
                   onClick={() => toggleState(state.code)}
-                  disabled={disabled}
+                  disabled={disabled || locked}
                   aria-pressed={checked}
+                  aria-disabled={locked || undefined}
+                  title={takenBy ? `Already assigned to ${takenBy}` : undefined}
                 >
                   <span className={`shipping-state-check ${checked ? 'is-checked' : ''}`}>
                     {checked && <Check size={11} />}
                   </span>
                   <span className="shipping-state-option-code">{state.code}</span>
                   <span className="shipping-state-option-name">{state.name}</span>
+                  {locked && <span className="shipping-state-assigned-tag">Already assigned</span>}
                 </button>
               );
             })}

@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { ChevronLeft, ChevronRight, Edit3, Eye, Image as ImageIcon, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Edit3, Image as ImageIcon, Trash2 } from 'lucide-react';
+import AdminRowActions from '../AdminRowActions';
 import type { AdminBanner } from '../../../types/banner.types';
 
 interface BannerTableProps {
@@ -106,11 +107,14 @@ export default function BannerTable({
                       <span className={`badge ${badgeClass}`}>{ls}</span>
                     </td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                        <button type="button" className="icon-btn" onClick={() => onView(b)} title="View details"><Eye size={14} /></button>
-                        <button type="button" className="icon-btn" onClick={() => onEdit(b)} title="Edit banner"><Edit3 size={14} /></button>
-                        <button type="button" className="icon-btn danger" onClick={() => onDelete(b)} title="Delete banner"><Trash2 size={14} /></button>
-                      </div>
+                      <AdminRowActions
+                        view={{ onClick: () => onView(b), title: 'View details' }}
+                        menuLabel={`More actions for ${b.title || 'banner'}`}
+                        items={[
+                          { label: 'Edit banner', icon: <Edit3 size={14} />, onClick: () => onEdit(b) },
+                          { label: 'Delete banner', icon: <Trash2 size={14} />, onClick: () => onDelete(b), danger: true },
+                        ]}
+                      />
                     </td>
                   </tr>
                 );

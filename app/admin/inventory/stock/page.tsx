@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Download, Edit3, Search } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
+import AdminRowActions from '../../../../components/admin/AdminRowActions';
 import { useAuth } from '../../../../context/AuthContext';
 import { stockService } from '../../../../services/inventory/stock.service';
 import type { InventoryStockItem } from '../../../../types/inventory.types';
@@ -194,11 +195,12 @@ function StockOverviewInner() {
                     <td>{r.nextExpiry ? new Date(r.nextExpiry).toLocaleDateString() : '—'}</td>
                     <td>{statusBadge(r.stockStatus)}</td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-                        <button type="button" className="icon-btn" onClick={() => openThreshold(r)} title="Edit threshold">
-                          <Edit3 size={14} />
-                        </button>
-                      </div>
+                      <AdminRowActions
+                        menuLabel={`More actions for ${r.productName || r.sku || 'stock item'}`}
+                        items={[
+                          { label: 'Edit threshold', icon: <Edit3 size={14} />, onClick: () => openThreshold(r) },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

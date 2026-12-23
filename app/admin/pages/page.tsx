@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
+import AdminRowActions from '../../../components/admin/AdminRowActions';
 import { useAuth } from '../../../context/AuthContext';
 import {
   getAdminPageBySlug,
@@ -363,46 +364,34 @@ function PagesInner() {
                         {row.exists ? formatCmsDate(row.updatedAt) : '—'}
                       </td>
                       <td data-label="Actions">
-                        <div className="row-actions cms-row-actions">
-                          {!row.exists ? (
+                        {!row.exists ? (
+                          <div className="row-actions cms-row-actions">
                             <Link href={editHref} className="btn primary small">
                               <FilePlus2 size={14} /> Create page
                             </Link>
-                          ) : (
-                            <>
-                              <Link href={editHref} className="icon-btn cms-action" title="Edit page">
-                                <Edit3 size={14} /> Edit
-                              </Link>
-                              <button
-                                type="button"
-                                className="icon-btn cms-action"
-                                onClick={() => openView(row)}
-                                title="View page"
-                              >
-                                <Eye size={14} /> View
-                              </button>
-                              {row.published ? (
-                                <button
-                                  type="button"
-                                  className="icon-btn cms-action is-unpublish"
-                                  onClick={() => setToggleTarget({ row, targetPublished: false })}
-                                  title="Unpublish page"
-                                >
-                                  <EyeOff size={14} /> Unpublish
-                                </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  className="icon-btn cms-action is-publish"
-                                  onClick={() => setToggleTarget({ row, targetPublished: true })}
-                                  title="Publish page"
-                                >
-                                  <CheckCircle2 size={14} /> Publish
-                                </button>
-                              )}
-                            </>
-                          )}
-                        </div>
+                          </div>
+                        ) : (
+                          <AdminRowActions
+                            className="cms-row-actions"
+                            view={{ onClick: () => openView(row), title: 'View page', icon: <><Eye size={14} /> View</> }}
+                            menuLabel={`More actions for ${row.title}`}
+                            items={[
+                              { label: 'Edit page', icon: <Edit3 size={14} />, href: editHref },
+                              {
+                                label: 'Unpublish page',
+                                icon: <EyeOff size={14} />,
+                                onClick: () => setToggleTarget({ row, targetPublished: false }),
+                                hidden: !row.published,
+                              },
+                              {
+                                label: 'Publish page',
+                                icon: <CheckCircle2 size={14} />,
+                                onClick: () => setToggleTarget({ row, targetPublished: true }),
+                                hidden: !!row.published,
+                              },
+                            ]}
+                          />
+                        )}
                       </td>
                     </tr>
                   );

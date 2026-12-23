@@ -2,22 +2,15 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { ArrowRight, Sparkles, Truck, UtensilsCrossed } from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
 import ProductGrid from './ProductGrid';
 import { publicProductService } from '../../services/public/public-product.service';
-import { bannerLink, categoryHref, collectionHref, formatMoney, moneyNumber, type BannerLink } from '../../lib/catalog';
+import { bannerLink, categoryHref, collectionHref, formatMoney, moneyNumber } from '../../lib/catalog';
 import type { Banner, HomeCollection, HomeFeed } from '../../types/product.types';
 import type { CategoryNode } from '../../types/category.types';
 
 const SKELETON_CATS = [0, 1, 2, 3, 4, 5];
-
-function goToLink(router: ReturnType<typeof useRouter>, link: BannerLink | null) {
-  if (!link) { router.push('/shop'); return; }
-  if (link.external) { window.location.href = link.href; return; }
-  router.push(link.href);
-}
 
 function DiyaIcon() {
   return (
@@ -91,7 +84,6 @@ function PromoBannerCard({ banner, collections }: { banner: Banner; collections:
 }
 
 export default function HomeClient() {
-  const router = useRouter();
   const [home, setHome] = useState<HomeFeed | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -134,7 +126,6 @@ export default function HomeClient() {
   useEffect(() => { if (heroIndex >= heroes.length) setHeroIndex(0); }, [heroes.length, heroIndex]);
 
   const activeHero = heroes.length > 0 ? heroes[heroIndex % heroes.length] : null;
-  const activeLink = bannerLink(activeHero, collections);
   const heroTitle = activeHero?.title || 'Shaadi Ki Mithaas,\nStraight From Bihar';
   const heroDesc = activeHero?.subtitle || 'Discover authentic Thekua, Khaja, Tilkut and traditional Bihari delicacies, carefully prepared in Bihar and delivered across the USA.';
   const heroTitleParts = heroTitle.split('\n');
@@ -180,9 +171,10 @@ export default function HomeClient() {
             </h1>
             <p className="hero-desc">{heroDesc}</p>
             <div className="hero-actions">
-              <button type="button" className="btn primary hero-cta" onClick={() => goToLink(router, activeLink || { href: '/shop?q=shagun', external: false })}>
-                Shop Shagun Boxes <ArrowRight size={15} />
-              </button>
+              {/* The hero always opens the full Shop page, unfiltered (it used to search "shagun", which matched nothing). */}
+              <Link className="btn primary hero-cta" href="/shop">
+                Shop Now <ArrowRight size={15} />
+              </Link>
               <Link className="btn ghost hero-cta-ghost" href="/shop">All Sweets &amp; Snacks</Link>
             </div>
             <p className="hero-note"><Truck size={14} /> Free shipping on orders over $49 · Delivered across the USA</p>
@@ -192,9 +184,7 @@ export default function HomeClient() {
             <div className="hero-frame">
               <div className="hero-frame-arch" aria-hidden />
               {/* Every hero image opens the main Shop page. */}
-              <div className="hero-main" role="link" tabIndex={0} aria-label="Shop all products" style={{ cursor: 'pointer' }}
-                onClick={() => router.push('/shop')}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); router.push('/shop'); } }}>
+              <Link className="hero-main" href="/shop" aria-label="Shop all products">
                 {activeHero?.imageUrl ? (
                   <img src={activeHero.imageUrl} alt={activeHero.title || 'Bihari delicacies'} />
                 ) : (
@@ -206,7 +196,7 @@ export default function HomeClient() {
                     </div>
                   </div>
                 )}
-              </div>
+              </Link>
               {heroes.length > 1 && (
                 <div className="hero-dots">
                   {heroes.map((h, i) => (

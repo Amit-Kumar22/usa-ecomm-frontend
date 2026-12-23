@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import AdminLayout from '../../../../components/admin/AdminLayout';
+import AdminRowActions from '../../../../components/admin/AdminRowActions';
 import { useAuth } from '../../../../context/AuthContext';
 import { formatDateTime, formatMoney } from '../../../../lib/payments';
 import { formatDateOnly } from '../../../../lib/procurement';
@@ -351,13 +352,14 @@ function BatchesInner() {
                         : <span className={`badge ${b.sellable ? 'green' : 'saffron'}`}>{b.sellable ? 'Sellable' : 'Not sellable'}</span>}
                     </td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-                        <button type="button" className="icon-btn" onClick={() => setViewTarget(b)} title="View details">
-                          <span style={{ fontSize: 12 }}>View</span>
-                        </button>
-                        {b.qcStatus === 'PENDING' && <button type="button" className="icon-btn" onClick={() => openAction(b, 'qc')}>Inspect QC</button>}
-                        {availableForWriteOff(b) > 0 && <button type="button" className="icon-btn danger" onClick={() => openAction(b, 'writeoff')}>Write off</button>}
-                      </div>
+                      <AdminRowActions
+                        view={{ onClick: () => setViewTarget(b), title: 'View details', icon: <span style={{ fontSize: 12 }}>View</span> }}
+                        menuLabel={`More actions for ${b.batchNo || 'batch'}`}
+                        items={[
+                          { label: 'Inspect QC', onClick: () => openAction(b, 'qc'), hidden: !(b.qcStatus === 'PENDING') },
+                          { label: 'Write off', onClick: () => openAction(b, 'writeoff'), danger: true, hidden: !(availableForWriteOff(b) > 0) },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))

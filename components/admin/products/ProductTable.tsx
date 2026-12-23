@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Edit3,
-  Eye,
   Image as ImageIcon,
   Layers,
   Loader2,
@@ -16,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { AdminProductSummary } from '../../../types/product.types';
 import ProductStatusBadge from './ProductStatusBadge';
+import AdminRowActions from '../AdminRowActions';
 
 interface ProductTableProps {
   products: AdminProductSummary[];
@@ -164,89 +164,38 @@ export default function ProductTable({
                       {formatUpdatedAt(p.updatedAt)}
                     </td>
                     <td>
-                      <div className="row-actions product-row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => onView(p)}
-                          title="View details"
-                          disabled={isBusy}
-                        >
-                          <Eye size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => onEdit(p)}
-                          title="Edit product"
-                          disabled={isBusy}
-                        >
-                          <Edit3 size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => onManageVariants(p)}
-                          title="Manage variants"
-                          disabled={isBusy}
-                        >
-                          <Layers size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          onClick={() => onManageImages(p)}
-                          title="Manage images"
-                          disabled={isBusy}
-                        >
-                          <ImageIcon size={14} />
-                        </button>
-                        {p.status !== 'ACTIVE' ? (
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            style={{ background: '#e8f5ee', color: 'var(--green-dark)' }}
-                            onClick={() => onPublish(p)}
-                            title="Publish product"
-                            aria-label={`Publish ${p.name}`}
-                            disabled={isBusy}
-                          >
-                            {isBusy ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />}
-                          </button>
-                        ) : (
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            style={{ background: '#fdf0dc', color: '#9a6210' }}
-                            onClick={() => onArchive(p)}
-                            title="Archive product"
-                            disabled={isBusy}
-                          >
-                            {isBusy ? <Loader2 size={14} className="spin" /> : <Archive size={14} />}
-                          </button>
-                        )}
-                        {p.status === 'ARCHIVED' && onMoveToDraft && (
-                          <button
-                            type="button"
-                            className="icon-btn"
-                            onClick={() => onMoveToDraft(p)}
-                            title="Move back to draft"
-                            aria-label={`Move ${p.name} back to draft`}
-                            disabled={isBusy}
-                          >
-                            <RotateCcw size={14} />
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="icon-btn danger"
-                          onClick={() => onDelete(p)}
-                          title="Delete product"
-                          disabled={isBusy}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
+                      <AdminRowActions
+                        className="product-row-actions"
+                        view={{ onClick: () => onView(p), title: 'View details', disabled: isBusy }}
+                        menuLabel={`More actions for ${p.name}`}
+                        items={[
+                          { label: 'Edit product', icon: <Edit3 size={14} />, onClick: () => onEdit(p), disabled: isBusy },
+                          { label: 'Manage variants', icon: <Layers size={14} />, onClick: () => onManageVariants(p), disabled: isBusy },
+                          { label: 'Manage images', icon: <ImageIcon size={14} />, onClick: () => onManageImages(p), disabled: isBusy },
+                          {
+                            label: 'Publish product',
+                            icon: isBusy ? <Loader2 size={14} className="spin" /> : <CheckCircle2 size={14} />,
+                            onClick: () => onPublish(p),
+                            disabled: isBusy,
+                            hidden: !(p.status !== 'ACTIVE'),
+                          },
+                          {
+                            label: 'Archive product',
+                            icon: isBusy ? <Loader2 size={14} className="spin" /> : <Archive size={14} />,
+                            onClick: () => onArchive(p),
+                            disabled: isBusy,
+                            hidden: p.status !== 'ACTIVE',
+                          },
+                          {
+                            label: 'Move back to draft',
+                            icon: <RotateCcw size={14} />,
+                            onClick: () => onMoveToDraft?.(p),
+                            disabled: isBusy,
+                            hidden: !(p.status === 'ARCHIVED' && onMoveToDraft),
+                          },
+                          { label: 'Delete product', icon: <Trash2 size={14} />, onClick: () => onDelete(p), danger: true, disabled: isBusy },
+                        ]}
+                      />
                     </td>
                   </tr>
                 );

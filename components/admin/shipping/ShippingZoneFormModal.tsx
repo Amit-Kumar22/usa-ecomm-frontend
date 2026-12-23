@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, MapPinned, X } from 'lucide-react';
 import ToggleSwitch from '../duties/ToggleSwitch';
 import StateSelector from './StateSelector';
@@ -24,6 +24,8 @@ interface ShippingZoneFormModalProps {
   token: string | null;
   onClose: () => void;
   onSaved: (zone: ShippingZone, message: string) => void;
+  /** Every existing zone (from the page's zone list), used to disable states other zones already own. */
+  zones?: ShippingZone[];
 }
 
 const EMPTY_FORM: ShippingZoneFormValues = {
@@ -40,12 +42,24 @@ export default function ShippingZoneFormModal({
   token,
   onClose,
   onSaved,
+  zones,
 }: ShippingZoneFormModalProps) {
   const [values, setValues] = useState<ShippingZoneFormValues>(EMPTY_FORM);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+
+  const assignedElsewhere = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const other of zones ?? []) {
+      if (mode === 'edit' && zone && other.publicId === zone.publicId) continue;
+      for (const code of other.states ?? []) {
+        map.set(String(code).trim().toUpperCase(), other.name || other.code || 'another zone');
+      }
+    }
+    return map;
+  }, [zones, mode, zone]);
 
   useEffect(() => {
     if (!open) return;
@@ -106,6 +120,12 @@ export default function ShippingZoneFormModal({
       states: sortStateCodes(values.states),
     };
     const validation = validateZoneForm(next);
+    const taken = next.states.filter((code) => assignedElsewhere.has(code));
+    if (!validation.states && taken.length > 0) {
+      validation.states = `Already assigned to another zone: ${taken
+        .map((code) => `${code} (${assignedElsewhere.get(code)})`)
+        .join(', ')}. Remove ${taken.length === 1 ? 'it' : 'them'} to continue.`;
+    }
     if (Object.keys(validation).length > 0) {
       setErrors(validation);
       setFormError('Please fix the highlighted fields before saving.');
@@ -212,7 +232,7 @@ export default function ShippingZoneFormModal({
               <div>
                 <span>Assigned US States</span>
                 <small>
-                  Each state can belong to only one zone. Selected states are sent as two-letter codes.
+                  Each state can belong to only one zone. States already assigned to another zone are disabled.
                 </small>
               </div>
               <span className="shipping-selection-count">
@@ -224,6 +244,7 @@ export default function ShippingZoneFormModal({
               onChange={(states) => setField('states', states)}
               disabled={saving}
               error={errors.states}
+              unavailable={assignedElsewhere}
             />
           </div>
 

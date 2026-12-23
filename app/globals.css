@@ -11305,6 +11305,10 @@ body {
   box-shadow: 0 2px 8px rgba(18,61,43,.025);
 }
 .storefront-theme .search:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px rgba(77,156,114,.1); }
+/* The search pill itself shows focus; the generic focus-visible outline drew a
+   second box around the input inside it. */
+.storefront-theme .search input:focus,
+.storefront-theme .search input:focus-visible { outline: none; }
 .storefront-theme .actions { gap: clamp(9px, 1.5vw, 20px); }
 .storefront-theme .actions > button,
 .storefront-theme .actions > a,
@@ -28978,6 +28982,19 @@ html:has(.admin-shell) { scroll-padding-top: calc(var(--admin-header-h) + 12px);
 .storefront-theme .stock-alert-actions { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .storefront-theme .stock-alert-actions .btn { min-height: 30px; padding: 5px 11px; font-size: 11.5px !important; }
 .stock-alert-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; font-size: 11.5px; color: var(--ink); }
+/* A broad order-card rule paints every side button solid red, which hid the
+   ghost buttons' text ("Cancel alert", "Keep alert"). Give them their outline look back. */
+.storefront-theme .orders-list-side.stock-alert-actions .btn.ghost {
+  border: 1px solid #d9c3a3;
+  background: #fff;
+  color: #711326;
+  font-weight: 600;
+}
+.storefront-theme .orders-list-side.stock-alert-actions .btn.ghost:hover:not(:disabled) {
+  border-color: #711326;
+  background: #fbf1ee;
+}
+.storefront-theme .orders-list-side.stock-alert-actions .btn.dark { color: #fff; }
 @media (max-width: 640px) {
   .storefront-theme .orders-list-card.stock-alert-card { grid-template-columns: 52px minmax(0, 1fr); gap: 10px; padding: 9px; }
   .storefront-theme .orders-list-image.stock-alert-image { width: 52px; height: 52px; }
@@ -29602,12 +29619,6 @@ body .storefront-theme .product.product-card-template.pc .product-img-fallback {
   border-radius: 50% 50% 4px 4px;
   background: #F6E2BC;
 }
-body .storefront-theme .product.product-card-template.pc:nth-child(4n + 2) .product-img img,
-body .storefront-theme .product.product-card-template.pc:nth-child(4n + 2) .product-img-fallback { background: #F2D3CB; }
-body .storefront-theme .product.product-card-template.pc:nth-child(4n + 3) .product-img img,
-body .storefront-theme .product.product-card-template.pc:nth-child(4n + 3) .product-img-fallback { background: #F6E3C6; }
-body .storefront-theme .product.product-card-template.pc:nth-child(4n) .product-img img,
-body .storefront-theme .product.product-card-template.pc:nth-child(4n) .product-img-fallback { background: #F0DAC4; }
 body .storefront-theme .product.product-card-template.pc .product-img img {
   /* Whole photo, own proportions; the arch shapes it like the category photos. */
   object-fit: contain;
@@ -29930,23 +29941,28 @@ body .storefront-theme .product-page > .detail-grid .detail-thumbs {
   padding: 2px 2px 4px;
   overflow-x: auto;
 }
+/* Thumbnails: small versions of the main arch (gold rim, cream border, photo filling it). */
 body .storefront-theme .product-page > .detail-grid .detail-thumb {
   flex: 0 0 60px;
   width: 60px;
-  height: 60px;
+  height: 66px;
   padding: 3px;
   overflow: hidden;
-  border: 1px solid #E0D1BA;
-  border-radius: 10px;
-  background: #FBF4E8;
+  border: 1px solid transparent;
+  border-radius: 50% 50% 6px 6px;
+  background: #E1C78F;
   cursor: pointer;
   transition: border-color .15s ease, box-shadow .15s ease;
 }
 body .storefront-theme .product-page > .detail-grid .detail-thumb img {
+  box-sizing: border-box;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  border-radius: 7px;
+  border: 2px solid #FBF6EE;
+  border-radius: 50% 50% 4px 4px;
+  background: #FFFCF7;
+  object-fit: cover;
+  object-position: center;
 }
 body .storefront-theme .product-page > .detail-grid .detail-thumb:hover { border-color: #C9A26B; }
 body .storefront-theme .product-page > .detail-grid .detail-thumb.active {
@@ -30437,8 +30453,7 @@ body .storefront-theme .product-page > .detail-grid .detail-main-image::before {
   box-shadow: 0 0 0 1px rgba(107, 31, 43, .08);
   pointer-events: none;
 }
-/* The photo itself is the cream-bordered arch, exactly as on the Home cards:
-   it fills the arch and follows its curve. */
+/* The photo fills the cream-bordered arch and takes its shape, exactly as on the cards. */
 body .storefront-theme .product-page > .detail-grid .detail-main-image img,
 body .storefront-theme .product-page > .detail-grid .detail-image-fallback {
   position: absolute;
@@ -30454,7 +30469,7 @@ body .storefront-theme .product-page > .detail-grid .detail-image-fallback {
   overflow: hidden;
   border: 2px solid #FBF6EE;
   border-radius: 50% 50% 4px 4px;
-  background: #F6E2BC;
+  background: #FFFCF7;
   object-fit: cover;
   object-position: center;
   filter: none;
@@ -31008,13 +31023,11 @@ body .storefront-theme .product-page .related-section .section-head h2 { font-si
   }
 }
 
-/* Policy pages (/pages/[slug]): one design for every sidebar page. Fonts come
-   from app/pages/[slug]/layout.tsx. */
+/* Policy pages (/pages/[slug]): one design for every sidebar page. They use the
+   site-wide Jost like every other page. */
 .storefront-theme.policy-pages-route .policy-page { background-color: #FFF6EA; }
 
 .storefront-theme.policy-pages-route .policy-shell {
-  --font-sans: var(--brand-text), 'Segoe UI', sans-serif;
-  --font-display: var(--brand-display), Georgia, serif;
   width: 86% !important;
   max-width: 1480px;
   grid-template-columns: clamp(200px, 19vw, 280px) minmax(0, 1fr) !important;
@@ -31188,10 +31201,10 @@ body .storefront-theme .product-page .related-section .section-head h2 { font-si
   .storefront-theme .site-header .header-ornament.header-toran span { background-size: 31px 22px; }
 }
 
-/* Product cards: photo presented exactly like the category cards
-   (.arch-category-frame > .arch-category-media > img): it fills the cream-bordered
-   arch and follows its curve (object-fit: cover, clipped to the arch). Frame size,
-   rim, border and card layout are unchanged. */
+/* Product cards: the photo fills the cream-bordered arch edge to edge and takes its shape,
+   exactly like the category arches (.arch-category-media img). object-fit: cover keeps the
+   photo's proportions (never stretched); it is scaled just enough to cover the arch, so the
+   photo and the frame read as one shape. Frame size, rim and border are unchanged. */
 body .storefront-theme .product.product-card-template.pc .product-img img {
   z-index: 1;
   box-sizing: border-box;
@@ -31199,9 +31212,11 @@ body .storefront-theme .product.product-card-template.pc .product-img img {
   overflow: hidden;
   border: 2px solid #FBF6EE;
   border-radius: 50% 50% 4px 4px;
+  background: #FFFCF7;
   object-fit: cover;
   object-position: center;
 }
+body .storefront-theme .product.product-card-template.pc .product-img-fallback { background: #FFFCF7; }
 body .storefront-theme .product.product-card-template.pc .product-img-fallback { z-index: 1; }
 body .storefront-theme .product.product-card-template.pc .product-badges { z-index: 2; }
 
@@ -31605,4 +31620,604 @@ body .storefront-theme .product.product-card-template.pc .product-badges { z-ind
   .issue-detail-card { padding: 12px; }
   .issue-detail-field input { max-width: none; }
   .issue-detail-actions .issue-decision-btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ==========================================================================
+   Admin tables — row actions: View + ⋮ menu (components/admin/AdminRowActions)
+   The menu is portalled to <body> with fixed positioning so table scroll
+   wrappers never clip it.
+   ========================================================================== */
+.admin-row-actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.admin-row-actions .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  white-space: nowrap;
+  text-decoration: none;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+}
+.admin-row-actions .row-action-trigger.is-open {
+  background: #f6e8d5;
+  color: #64202a;
+}
+.row-action-menu {
+  position: fixed;
+  z-index: 1200;
+  display: grid;
+  min-width: 168px;
+  max-width: min(260px, calc(100vw - 16px));
+  max-height: min(340px, calc(100vh - 16px));
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid #eadcc8;
+  border-radius: 8px;
+  background: #fffdf9;
+  box-shadow: 0 10px 28px rgba(58, 20, 24, .14);
+}
+.row-action-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #3b1a1d;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.row-action-menu-item:hover:not(:disabled),
+.row-action-menu-item:focus-visible {
+  background: #fff3e3;
+  color: #64202a;
+  outline: none;
+}
+.row-action-menu-item:disabled {
+  color: #a99a8c;
+  cursor: not-allowed;
+}
+.row-action-menu-item.is-danger { color: #b42318; }
+.row-action-menu-item.is-danger:hover:not(:disabled),
+.row-action-menu-item.is-danger:focus-visible { background: #fdecec; color: #912018; }
+.row-action-menu-icon {
+  display: inline-grid;
+  flex: 0 0 16px;
+  place-items: center;
+  color: currentColor;
+  opacity: .85;
+}
+
+/* ==========================================================================
+   Home hero: balanced layout
+   Same content, colours, gold arch frame and Jost type as before; this block only
+   sets the final spacing and sizes. Copy and image share the row 55/45 and are
+   vertically centred. The image frame is 3:2, the shape most banner photos are
+   shot in, with a gentler arch so the curve only rounds the top corners instead
+   of cutting into the photo. CTAs are equal-height pills.
+   ========================================================================== */
+body .storefront-theme .hero.hero-template .hero-inner {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  align-items: center;
+  gap: clamp(28px, 4vw, 56px);
+  min-height: 0;
+  padding-top: clamp(36px, 4.5vw, 56px);
+  padding-bottom: clamp(36px, 4.5vw, 56px);
+}
+body .storefront-theme .hero.hero-template .hero-copy { max-width: 560px; padding: 0; }
+body .storefront-theme .hero.hero-template .hero-badge { font-size: 11px; letter-spacing: .12em; }
+body .storefront-theme .hero.hero-template h1 {
+  max-width: 15em;
+  margin: 14px 0 14px;
+  font-size: clamp(30px, 3.4vw, 46px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -.015em;
+}
+body .storefront-theme .hero.hero-template .hero-desc {
+  max-width: 46ch;
+  font-size: 15px;
+  line-height: 1.7;
+}
+body .storefront-theme .hero.hero-template .hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 26px;
+}
+body .storefront-theme .hero.hero-template .hero-cta,
+body .storefront-theme .hero.hero-template .hero-cta-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 46px;
+  padding: 0 24px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, transform .18s ease;
+}
+body .storefront-theme .hero.hero-template .hero-cta:hover,
+body .storefront-theme .hero.hero-template .hero-cta-ghost:hover { transform: translateY(-1px); }
+body .storefront-theme .hero.hero-template .hero-note { margin-top: 18px; font-size: 12.5px; }
+
+body .storefront-theme .hero.hero-template .hero-visual { padding: 14px 14px 0; }
+body .storefront-theme .hero.hero-template .hero-frame { max-width: 540px; margin: 0 auto; }
+body .storefront-theme .hero.hero-template .hero-main {
+  display: block;
+  width: 100%;
+  max-height: none;
+  cursor: pointer;
+  aspect-ratio: 3 / 2;
+  margin: 0;
+  border-radius: clamp(90px, 11vw, 170px) clamp(90px, 11vw, 170px) 12px 12px;
+}
+body .storefront-theme .hero.hero-template .hero-main img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+/* Decorative gold outline follows the image arch, 12px outside it. */
+body .storefront-theme .hero.hero-template .hero-frame-arch {
+  top: -12px;
+  left: -12px;
+  right: -12px;
+  width: auto;
+  height: 72%;
+  border-radius: clamp(102px, 12vw, 182px) clamp(102px, 12vw, 182px) 0 0;
+}
+
+/* Tablet and phones: copy first, image below, both centred in one column. */
+@media (max-width: 900px) {
+  body .storefront-theme .hero.hero-template .hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    padding-top: 30px;
+    padding-bottom: 30px;
+  }
+  body .storefront-theme .hero.hero-template .hero-copy { max-width: 620px; }
+  body .storefront-theme .hero.hero-template .hero-visual { width: min(100%, 520px); margin: 0 auto; }
+}
+@media (max-width: 720px) {
+  body .storefront-theme .hero.hero-template .hero-inner { gap: 22px; padding-top: 24px; padding-bottom: 24px; }
+  body .storefront-theme .hero.hero-template h1 { margin: 10px 0 10px; font-size: clamp(26px, 7.2vw, 34px); line-height: 1.14; }
+  body .storefront-theme .hero.hero-template .hero-desc { font-size: 14px; line-height: 1.65; }
+  body .storefront-theme .hero.hero-template .hero-actions { flex-wrap: nowrap; gap: 10px; margin-top: 18px; }
+  body .storefront-theme .hero.hero-template .hero-cta,
+  body .storefront-theme .hero.hero-template .hero-cta-ghost { flex: 1 1 0; min-height: 44px; padding: 0 12px; font-size: 13px; }
+  body .storefront-theme .hero.hero-template .hero-note { margin-top: 14px; font-size: 11.5px; }
+  body .storefront-theme .hero.hero-template .hero-visual { padding: 12px 10px 0; }
+}
+@media (max-width: 380px) {
+  body .storefront-theme .hero.hero-template .hero-actions { flex-direction: column; align-items: stretch; }
+  body .storefront-theme .hero.hero-template .hero-cta,
+  body .storefront-theme .hero.hero-template .hero-cta-ghost { flex: 0 0 auto; width: 100%; }
+}
+
+/* ===== Product page: full-size image viewer ===== */
+body .storefront-theme .detail-main-image .detail-main-zoom {
+  position: static;
+  display: block;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+body .storefront-theme .detail-main-image .detail-main-zoom:focus-visible { outline: none; }
+body .storefront-theme .detail-main-image .detail-main-zoom:focus-visible img {
+  outline: 3px solid #D3A855;
+  outline-offset: 2px;
+}
+.pdp-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 12, 10, .94);
+  animation: pdp-lightbox-in .18s ease-out;
+  touch-action: pan-y;
+}
+@keyframes pdp-lightbox-in { from { opacity: 0; } to { opacity: 1; } }
+.pdp-lightbox-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 72px 84px;
+  box-sizing: border-box;
+}
+.pdp-lightbox-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #FFFCF7;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.pdp-lightbox-top {
+  position: absolute;
+  top: 16px;
+  left: 20px;
+  right: 16px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.pdp-lightbox-count {
+  color: #FFF9EF;
+  font: 600 14px/1 var(--font-sans, inherit);
+  letter-spacing: .08em;
+}
+.pdp-lightbox-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(255, 249, 239, .28);
+  border-radius: 50%;
+  background: rgba(255, 249, 239, .12);
+  color: #FFF9EF;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease;
+}
+.pdp-lightbox-btn:hover { background: rgba(255, 249, 239, .24); border-color: #D3A855; }
+.pdp-lightbox-btn:focus-visible { outline: 3px solid #D3A855; outline-offset: 2px; }
+.pdp-lightbox-prev,
+.pdp-lightbox-next {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  transform: translateY(-50%);
+}
+.pdp-lightbox-prev { left: 18px; }
+.pdp-lightbox-next { right: 18px; }
+.pdp-lightbox-dots {
+  position: absolute;
+  bottom: 24px;
+  left: 0;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.pdp-lightbox-dots button {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 249, 239, .4);
+  cursor: pointer;
+  transition: width .2s ease, background .2s ease;
+}
+.pdp-lightbox-dots button.active { width: 22px; background: #D3A855; }
+@media (max-width: 720px) {
+  .pdp-lightbox-stage { padding: 68px 12px 64px; }
+  .pdp-lightbox-prev,
+  .pdp-lightbox-next { width: 40px; height: 40px; top: auto; bottom: 14px; transform: none; }
+  .pdp-lightbox-prev { left: 14px; }
+  .pdp-lightbox-next { right: 14px; }
+  .pdp-lightbox-dots { bottom: 30px; }
+}
+
+/* ===== Product page: delivery details ===== */
+.pdp-delivery { margin: 18px 0 6px; }
+.pdp-delivery h2 {
+  margin: 0 0 10px;
+  color: #3B1A1D;
+  font: 600 17px/1.3 var(--font-sans, inherit);
+}
+.pdp-delivery-card {
+  overflow: hidden;
+  border: 1px solid #EBDCC6;
+  border-radius: 14px;
+  background: #FFFFFF;
+}
+.pdp-delivery-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 62px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+.pdp-delivery-row + .pdp-delivery-row { border-top: 1px solid #EBDCC6; }
+.pdp-delivery-row.is-action { cursor: pointer; transition: background .15s ease; }
+.pdp-delivery-row.is-action:hover { background: #FBF1EC; }
+.pdp-delivery-row.is-action:focus-visible { outline: 2px solid #8F1930; outline-offset: -2px; }
+.pdp-delivery-icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #F3F1EA;
+  color: #123D2B;
+}
+.pdp-delivery-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.pdp-delivery-body strong {
+  overflow: hidden;
+  color: #292D2C;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdp-delivery-body small {
+  overflow: hidden;
+  color: #5E6461;
+  font-size: 13px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pdp-delivery-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pdp-delivery-name em {
+  flex: 0 0 auto;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #E4F1E9;
+  color: #123D2B;
+  font-size: 10px;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.pdp-delivery-trail {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+  color: #8F1930;
+  font-size: 13px;
+  font-weight: 600;
+}
+.pdp-delivery-skeleton {
+  display: block;
+  width: 70%;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #F3F1EA, #FBF6EE, #F3F1EA);
+  background-size: 200% 100%;
+  animation: pdp-delivery-shimmer 1.2s linear infinite;
+}
+.pdp-delivery-skeleton.short { width: 45%; }
+@keyframes pdp-delivery-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pdp-lightbox, .pdp-delivery-skeleton { animation: none; }
+}
+
+/* ==========================================================================
+   Admin tables — single-line cells (all .data-table tables, inventory overview)
+   IDs, names, dates and statuses stay on one line; very long free text stops
+   at 320px with an ellipsis (full text on hover). Wide tables scroll inside
+   their .table-wrap instead of wrapping values.
+   ========================================================================== */
+.admin-content .data-table th,
+.admin-content .data-table td,
+.admin-content .inventory-stock-table th,
+.admin-content .inventory-stock-table td {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.admin-content .data-table td,
+.admin-content .inventory-stock-table td {
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Stacked content (e.g. name over email) truncates line by line. */
+.admin-content .data-table td > div,
+.admin-content .data-table td > p,
+.admin-content .inventory-stock-table td > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Actions and form controls are never clipped (buttons, focus rings). */
+.admin-content .data-table td:has(.row-actions, input, select, textarea, button),
+.admin-content .inventory-stock-table td:has(.row-actions, input, select, textarea, button) {
+  max-width: none;
+  overflow: visible;
+}
+.admin-content .data-table td:has(.row-actions, input, select, textarea, button) > div {
+  overflow: visible;
+}
+/* Badges and status pills never break inside. */
+.admin-content .data-table td .badge,
+.admin-content .inventory-stock-table td .badge { white-space: nowrap; }
+/* The overview table uses fixed column widths; keep it readable and scroll on small screens. */
+.admin-content .inventory-stock-table { min-width: 760px; }
+
+/* Duties & Tax Management: checkout warning, tab counts, duty rates table */
+.admin-content .duties-checkout-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 12px 14px;
+  border: 1px solid #f1c27d;
+  border-radius: 12px;
+  background: #fff8ec;
+  color: #7a4a06;
+  font-size: 13px;
+}
+.admin-content .duties-checkout-warning > svg { flex-shrink: 0; margin-top: 1px; color: #b45309; }
+.admin-content .duties-checkout-warning b { display: block; margin-bottom: 2px; color: #7a2e0e; }
+.admin-content .duties-checkout-warning ul { margin: 0; padding-left: 18px; line-height: 1.6; }
+.admin-content .duties-checkout-warning .link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #711326;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.admin-content .duties-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 18px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(113, 19, 38, 0.1);
+  font-size: 11px;
+  font-weight: 700;
+}
+.admin-content .duties-rates-table td { vertical-align: middle; }
+.admin-content .duties-rates-table .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 600; }
+
+/* Duties & Tax: toolbar (actions left, section buttons right) */
+.admin-content .duties-page-head { margin-bottom: 12px; }
+.admin-content .duties-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.admin-content .duties-toolbar-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-content .duties-toolbar-actions .btn { min-height: 40px; }
+.admin-content .duties-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  padding: 4px;
+  border: 1px solid #ecdcc3;
+  border-radius: 12px;
+  background: #fbf3e7;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.admin-content .duties-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #e2cfb2;
+  border-radius: 9px;
+  background: #fff;
+  color: #5b4636;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(60, 30, 10, 0.06);
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.admin-content .duties-nav-btn svg { flex-shrink: 0; color: #9a6b3c; transition: color .18s ease; }
+.admin-content .duties-nav-btn:hover:not(.is-active) {
+  border-color: #c9a77c;
+  background: #fffaf2;
+  color: #711326;
+  box-shadow: 0 3px 8px rgba(113, 19, 38, 0.1);
+  transform: translateY(-1px);
+}
+.admin-content .duties-nav-btn:hover:not(.is-active) svg { color: #711326; }
+.admin-content .duties-nav-btn:focus-visible { outline: 2px solid #711326; outline-offset: 2px; }
+.admin-content .duties-nav-btn.is-active {
+  border-color: #711326;
+  background: #711326;
+  color: #fff;
+  box-shadow: 0 4px 12px rgba(113, 19, 38, 0.25);
+}
+.admin-content .duties-nav-btn.is-active svg { color: #f6d58c; }
+.admin-content .duties-nav-btn.is-active .duties-tab-count { background: rgba(255, 255, 255, 0.2); color: #fff; }
+@media (max-width: 860px) {
+  .admin-content .duties-toolbar { flex-direction: column-reverse; align-items: stretch; }
+  .admin-content .duties-nav { flex-wrap: wrap; margin-left: 0; overflow: visible; }
+  .admin-content .duties-nav-btn { flex: 1 1 auto; }
+}
+@media (max-width: 520px) {
+  .admin-content .duties-nav-btn { min-height: 38px; padding: 0 12px; font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-content .duties-nav-btn { transition: none; }
+  .admin-content .duties-nav-btn:hover:not(.is-active) { transform: none; }
+}
+
+/* Shipping zone form: states already assigned to another zone */
+.shipping-state-option.is-assigned {
+  flex-wrap: wrap;
+  row-gap: 2px;
+  border-style: dashed;
+  border-color: #e4ddd0;
+  background: #f6f3ee;
+  color: #a69d90;
+  cursor: not-allowed;
+}
+.shipping-state-option.is-assigned:hover { border-color: #e4ddd0; }
+.shipping-state-option.is-assigned .shipping-state-check { border-color: #ddd5c8; background: #eee9e1; }
+.shipping-state-option.is-assigned .shipping-state-option-name { color: #b3aa9d; }
+.shipping-state-assigned-tag {
+  flex-basis: 100%;
+  padding-left: 21px;
+  color: #b45309;
+  font-size: 9.5px;
+  font-weight: 600;
+  line-height: 1.2;
 }

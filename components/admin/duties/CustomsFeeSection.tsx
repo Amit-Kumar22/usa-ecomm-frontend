@@ -3,7 +3,6 @@
 import React from 'react';
 import { AlertCircle, Pencil, Receipt, RefreshCw } from 'lucide-react';
 import { formatMoney } from '../../../lib/catalog';
-import { formatTaxRate } from '../../../lib/duties';
 import type { CustomsFeeConfig } from '../../../types/duties.types';
 
 interface CustomsFeeSectionProps {
@@ -14,20 +13,6 @@ interface CustomsFeeSectionProps {
   onRetry: () => void;
 }
 
-function formatDateTimeSafe(iso?: string | null): string {
-  if (!iso) return '—';
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleString();
-}
-
-function BooleanValue({ value, fallback }: { value?: boolean; fallback: string }) {
-  if (value === undefined) return <span className="muted">{fallback}</span>;
-  return (
-    <span className={`badge ${value ? 'green' : 'gray'}`}>{value ? 'Yes' : 'No'}</span>
-  );
-}
-
 export default function CustomsFeeSection({
   config,
   loading,
@@ -36,20 +21,16 @@ export default function CustomsFeeSection({
   onRetry,
 }: CustomsFeeSectionProps) {
   const configured = Boolean(config?.configured);
-  const amountLabel = config?.fee
-    ? formatMoney(config.fee)
-    : config?.ratePercent !== undefined
-      ? `${formatTaxRate(config.ratePercent)}%`
-      : '—';
+  const amountLabel = config?.fee ? formatMoney(config.fee) : '—';
 
   return (
     <div className="panel duties-customs-panel">
       <div className="panel-head">
         <div>
-          <h3>Customs Duties</h3>
+          <h3>Customs Fee</h3>
           <p className="page-sub duties-panel-sub">
-            Fixed processing and brokerage fee applied per order. This is separate from state
-            sales tax rules.
+            Flat processing and brokerage fee charged per order, separate from HS-code duty
+            rates and state sales tax.
           </p>
         </div>
         <button
@@ -92,61 +73,25 @@ export default function CustomsFeeSection({
           </button>
         </div>
       ) : (
-        <>
-          <div className="customs-overview">
-            <div className="customs-hero">
-              <span className="customs-hero-label">Customs Fee / Tax Rate</span>
-              <strong>{amountLabel}</strong>
-              <div className="customs-hero-tags">
-                <span className={`badge ${config.enabled === false ? 'red' : 'green'}`}>
-                  {config.enabled === false ? 'Disabled' : 'Enabled'}
-                </span>
-                <span className={`badge ${configured ? 'green' : 'gray'}`}>
-                  {configured ? 'Configured' : 'Not configured'}
-                </span>
-              </div>
-            </div>
-
-            <div className="customs-facts">
-              <div className="customs-fact">
-                <span>Duties Taxable</span>
-                <BooleanValue
-                  value={config.dutiesTaxable}
-                  fallback="Configured per state"
-                />
-              </div>
-              <div className="customs-fact">
-                <span>Shipping Taxable</span>
-                <BooleanValue
-                  value={config.shippingTaxable}
-                  fallback="Configured per state"
-                />
-              </div>
-              <div className="customs-fact">
-                <span>State Code</span>
-                <b>{config.stateCode || 'All states (global)'}</b>
-              </div>
-              <div className="customs-fact">
-                <span>Configuration Status</span>
-                <span className={`badge ${configured ? 'green' : 'gray'}`}>
-                  {configured ? 'Configured' : 'Not configured'}
-                </span>
-              </div>
-              <div className="customs-fact">
-                <span>Last Updated</span>
-                <b>{formatDateTimeSafe(config.updatedAt)}</b>
-              </div>
-              <div className="customs-fact">
-                <span>Applies To</span>
-                <b>All orders</b>
-              </div>
+        <div className="customs-overview">
+          <div className="customs-hero">
+            <span className="customs-hero-label">Customs Fee per Order</span>
+            <strong>{amountLabel}</strong>
+            <div className="customs-hero-tags">
+              <span className="badge green">Configured</span>
             </div>
           </div>
-          <p className="duties-note">
-            Duties taxable and shipping taxable are controlled per state in the Sales Tax Rules
-            section below.
-          </p>
-        </>
+          <div className="customs-facts">
+            <div className="customs-fact">
+              <span>Currency</span>
+              <b>{config.fee?.currency || '—'}</b>
+            </div>
+            <div className="customs-fact">
+              <span>Configuration Status</span>
+              <span className="badge green">Configured</span>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

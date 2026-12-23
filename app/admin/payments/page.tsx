@@ -5,7 +5,7 @@ import { AlertCircle, CheckCircle2, RefreshCw, Wallet } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminPaymentService } from '../../../services/admin/admin-payment.service';
-import type { AdminPayment, PaymentSearchParams, PaymentSummaryCounts } from '../../../types/payment.types';
+import type { AdminPayment, PaymentSearchParams } from '../../../types/payment.types';
 import { toIsoEnd, toIsoStart } from '../../../lib/payments';
 import PaymentFilters, { EMPTY_PAYMENT_FILTERS, type PaymentFilterValues } from '../../../components/admin/payments/PaymentFilters';
 import PaymentTable from '../../../components/admin/payments/PaymentTable';
@@ -18,7 +18,6 @@ interface ToastState {
 }
 
 const EMPTY_META = { page: 0, size: 20, totalElements: 0, totalPages: 0 };
-const EMPTY_SUMMARY: PaymentSummaryCounts = { total: 0, captured: 0, pending: 0, failed: 0, refunded: 0 };
 
 function PaymentsInner() {
   const { accessToken } = useAuth();
@@ -36,8 +35,6 @@ function PaymentsInner() {
   const [size, setSize] = useState(20);
   const [reloadKey, setReloadKey] = useState(0);
 
-  const [summary, setSummary] = useState<PaymentSummaryCounts>(EMPTY_SUMMARY);
-  const [summaryLoading, setSummaryLoading] = useState(true);
 
   const [selected, setSelected] = useState<AdminPayment | null>(null);
   const [refundTarget, setRefundTarget] = useState<AdminPayment | null>(null);
@@ -108,45 +105,6 @@ function PaymentsInner() {
     };
   }, [accessToken, applied, page, size, sortField, sortOrder, reloadKey]);
 
-  useEffect(() => {
-    if (!accessToken) {
-      setSummaryLoading(false);
-      return;
-    }
-    let active = true;
-    setSummaryLoading(true);
-    const base: PaymentSearchParams = { page: 0, size: 1, sort: ['createdAt,DESC'] };
-
-    Promise.all([
-      adminPaymentService.search(base, accessToken),
-      adminPaymentService.search({ ...base, status: 'CAPTURED' }, accessToken),
-      adminPaymentService.search({ ...base, status: 'PENDING' }, accessToken),
-      adminPaymentService.search({ ...base, status: 'FAILED' }, accessToken),
-      adminPaymentService.search({ ...base, status: 'REFUNDED' }, accessToken),
-      adminPaymentService.search({ ...base, status: 'PARTIALLY_REFUNDED' }, accessToken),
-    ])
-      .then(([all, captured, pending, failed, refunded, partial]) => {
-        if (!active) return;
-        setSummary({
-          total: all?.totalElements ?? 0,
-          captured: captured?.totalElements ?? 0,
-          pending: pending?.totalElements ?? 0,
-          failed: failed?.totalElements ?? 0,
-          refunded: (refunded?.totalElements ?? 0) + (partial?.totalElements ?? 0),
-        });
-      })
-      .catch(() => {
-        /* summary is non-critical; leave existing counts */
-      })
-      .finally(() => {
-        if (active) setSummaryLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [accessToken, reloadKey]);
-
   const applyFilters = () => {
     setPage(0);
     setApplied({ ...draft });
@@ -189,14 +147,6 @@ function PaymentsInner() {
     }
   };
 
-  const summaryCards = [
-    { label: 'Total Payments', value: summary.total, color: 'var(--green-dark)' },
-    { label: 'Captured', value: summary.captured, color: 'var(--green)' },
-    { label: 'Pending', value: summary.pending, color: 'var(--saffron)' },
-    { label: 'Failed', value: summary.failed, color: '#b42318' },
-    { label: 'Refunded', value: summary.refunded, color: '#1d4ed8' },
-  ];
-
   return (
     <>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 18 }}>
@@ -209,17 +159,6 @@ function PaymentsInner() {
             <RefreshCw size={14} className={loading ? 'spin' : undefined} /> Refresh
           </button>
         </div>
-      </div>
-
-      <div className="kpi-grid payment-kpis">
-        {summaryCards.map((card) => (
-          <div className="kpi-card" key={card.label}>
-            <div className="kpi-label">{card.label}</div>
-            <div className="kpi-value" style={{ color: card.color }}>
-              {summaryLoading ? <span className="skeleton" style={{ width: 46, height: 24, verticalAlign: 'middle' }} /> : card.value}
-            </div>
-          </div>
-        ))}
       </div>
 
       {error && (

@@ -6,6 +6,8 @@ import { useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star, UtensilsCrossed, Shirt, ShoppingBag as BagIcon } from 'lucide-react';
 import ProductGrid from './ProductGrid';
 import ProductReviewsSection from '../reviews/ProductReviewsSection';
+import ProductImageLightbox from './ProductImageLightbox';
+import ProductDeliveryDetails from './ProductDeliveryDetails';
 import CartQuantityControl from '../cart/CartQuantityControl';
 import StoreHeader from '../layout/StoreHeader';
 import NotifyMeButton, { NOTIFY_QUERY_PARAM } from '../stock-alerts/NotifyMeButton';
@@ -205,6 +207,7 @@ export default function ProductDetailClient({
   /** Variant whose "Notify me" was started before signing in; finished once on return. */
   const [pendingNotifyId, setPendingNotifyId] = useState<string | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const [qty, setQty] = useState(1);
 
   const selectedVariant = useMemo(
@@ -345,7 +348,14 @@ export default function ProductDetailClient({
         <div className="detail-gallery">
           <div className="detail-main-image">
             {mainImage ? (
-              <img src={mainImage.url} alt={mainImage.altText || product.name} />
+              <button
+                type="button"
+                className="detail-main-zoom"
+                onClick={() => setLightboxOpen(true)}
+                aria-label={`View ${mainImage.altText || product.name} full size`}
+              >
+                <img src={mainImage.url} alt={mainImage.altText || product.name} />
+              </button>
             ) : (
               <div className="detail-image-fallback" aria-hidden>
                 <UtensilsCrossed size={48} strokeWidth={1.2} />
@@ -370,6 +380,14 @@ export default function ProductDetailClient({
               ))}
             </div>
           )}
+          <ProductImageLightbox
+            images={images}
+            index={images[imageIndex] ? imageIndex : 0}
+            open={lightboxOpen}
+            label={product.name}
+            onClose={() => setLightboxOpen(false)}
+            onIndexChange={setImageIndex}
+          />
         </div>
 
         <div className="detail-copy">
@@ -590,6 +608,8 @@ export default function ProductDetailClient({
               <Heart size={19} fill={wishlisted ? 'currentColor' : 'none'} />
             </button>
           </div>
+
+          <ProductDeliveryDetails />
 
           {hasProductDetails && (
             <details className="product-detail-disclosure">

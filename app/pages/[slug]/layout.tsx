@@ -1,6 +1,4 @@
-import { brandFontVariables } from '../../../lib/brandFonts';
-
-/** Supplies the policy-page fonts to the page and its loading/error states. */
+/** Wraps the policy pages and their loading/error states. They use the site-wide font (Jost). */
 export default function PolicyPagesLayout({ children }: { children: React.ReactNode }) {
-  return <div className={brandFontVariables}>{children}</div>;
+  return <div>{children}</div>;
 }

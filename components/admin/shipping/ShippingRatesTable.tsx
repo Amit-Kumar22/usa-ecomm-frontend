@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Eye, SlidersHorizontal, Truck } from 'lucide-react';
+import { SlidersHorizontal, Truck } from 'lucide-react';
+import AdminRowActions from '../AdminRowActions';
 import StateChips from './StateChips';
 import {
   formatMoney,
@@ -102,25 +103,19 @@ export default function ShippingRatesTable({
               <td><RateCell zone={zone} level="STANDARD" /></td>
               <td><RateCell zone={zone} level="EXPRESS" /></td>
               <td>
-                <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                  <button
-                    type="button"
-                    className="btn ghost small"
-                    onClick={() => onManageRates(zone, 'STANDARD')}
-                    title={`Manage ${SERVICE_LEVEL_SHORT_LABELS.STANDARD} and ${SERVICE_LEVEL_SHORT_LABELS.EXPRESS} rates`}
-                  >
-                    <SlidersHorizontal size={14} /> Manage Rates
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-btn"
-                    onClick={() => onView(zone)}
-                    title="View zone details"
-                    aria-label={`View ${zone.name}`}
-                  >
-                    <Eye size={14} />
-                  </button>
-                </div>
+                <AdminRowActions
+                  style={{ flexWrap: 'nowrap' }}
+                  view={{ onClick: () => onView(zone), title: 'View zone details', ariaLabel: `View ${zone.name}` }}
+                  menuLabel={`More actions for ${zone.name || 'zone'}`}
+                  items={[
+                    {
+                      label: 'Manage Rates',
+                      icon: <SlidersHorizontal size={14} />,
+                      onClick: () => onManageRates(zone, 'STANDARD'),
+                      title: `Manage ${SERVICE_LEVEL_SHORT_LABELS.STANDARD} and ${SERVICE_LEVEL_SHORT_LABELS.EXPRESS} rates`,
+                    },
+                  ]}
+                />
               </td>
             </tr>
           ))}

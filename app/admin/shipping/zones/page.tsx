@@ -21,7 +21,6 @@ import DeleteShippingZoneModal from '../../../../components/admin/shipping/Delet
 import ShippingRatesModal from '../../../../components/admin/shipping/ShippingRatesModal';
 import { useAuth } from '../../../../context/AuthContext';
 import { useShippingZones } from '../../../../hooks/use-shipping-zones';
-import { hasConfiguredRates } from '../../../../lib/shipping';
 import type {
   ShippingServiceLevel,
   ShippingZone,
@@ -78,14 +77,6 @@ function ShippingZonesInner() {
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [zones, query, status]);
 
-  const summary = useMemo(() => ({
-    total: zones.length,
-    active: zones.filter((zone) => zone.active).length,
-    inactive: zones.filter((zone) => !zone.active).length,
-    standard: zones.filter((zone) => hasConfiguredRates(zone, 'STANDARD')).length,
-    express: zones.filter((zone) => hasConfiguredRates(zone, 'EXPRESS')).length,
-  }), [zones]);
-
   const afterMutation = useCallback((message: string) => {
     showToast('success', message);
     refresh();
@@ -96,14 +87,6 @@ function ShippingZonesInner() {
     setQuery('');
     setStatus('all');
   };
-
-  const summaryCards = [
-    { label: 'Total Shipping Zones', value: summary.total, color: 'var(--green-dark)' },
-    { label: 'Active Zones', value: summary.active, color: 'var(--green)' },
-    { label: 'Inactive Zones', value: summary.inactive, color: 'var(--muted)' },
-    { label: 'Configured Standard Rates', value: summary.standard, color: '#1d4ed8', title: 'Zones with at least one STANDARD rate slab' },
-    { label: 'Configured Express Rates', value: summary.express, color: 'var(--saffron)', title: 'Zones with at least one EXPRESS rate slab' },
-  ];
 
   return (
     <>
@@ -125,17 +108,6 @@ function ShippingZonesInner() {
             <Plus size={14} /> Create Shipping Zone
           </button>
         </div>
-      </div>
-
-      <div className="kpi-grid shipping-kpis">
-        {summaryCards.map((card) => (
-          <div className="kpi-card" key={card.label} title={card.title}>
-            <div className="kpi-label">{card.label}</div>
-            <div className="kpi-value" style={{ color: card.color }}>
-              {loading ? <span className="skeleton" style={{ width: 42, height: 23, verticalAlign: 'middle' }} /> : card.value}
-            </div>
-          </div>
-        ))}
       </div>
 
       {error && (
@@ -181,6 +153,7 @@ function ShippingZonesInner() {
         mode="create"
         zone={null}
         token={accessToken}
+        zones={zones}
         onClose={() => setCreateOpen(false)}
         onSaved={(_zone, message) => afterMutation(message)}
       />
@@ -190,6 +163,7 @@ function ShippingZonesInner() {
         mode="edit"
         zone={editTarget}
         token={accessToken}
+        zones={zones}
         onClose={() => setEditTarget(null)}
         onSaved={(_zone, message) => afterMutation(message)}
       />

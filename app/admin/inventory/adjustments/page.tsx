@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 
 import AdminLayout from '../../../../components/admin/AdminLayout';
+import AdminRowActions from '../../../../components/admin/AdminRowActions';
 import { useAuth } from '../../../../context/AuthContext';
 import { formatMoney } from '../../../../lib/payments';
 import { adjustmentService } from '../../../../services/inventory/adjustment.service';
@@ -323,32 +324,28 @@ function AdjustmentApprovalsInner() {
                       <td style={{ fontSize: 12 }}>{formatDate(a.decidedAt)}</td>
                       <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.decisionNote || '—'}</td>
                       <td>
-                        <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                          <button type="button" className="icon-btn" onClick={() => setViewTarget(a)}>View</button>
-                          {isAdmin && a.status === 'PENDING_APPROVAL' && (
-                            <>
-                              <button
-                                type="button"
-                                className="icon-btn"
-                                style={{ background: '#e8f5ee', color: 'var(--green-dark)' }}
-                                disabled={self}
-                                title={self ? 'Cannot approve your own request' : 'Approve'}
-                                onClick={() => openDecision(a, 'approve')}
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                className="icon-btn danger"
-                                disabled={self}
-                                title={self ? 'Cannot reject your own request' : 'Reject'}
-                                onClick={() => openDecision(a, 'reject')}
-                              >
-                                Reject
-                              </button>
-                            </>
-                          )}
-                        </div>
+                        <AdminRowActions
+                          style={{ flexWrap: 'wrap' }}
+                          view={{ onClick: () => setViewTarget(a), title: 'View details', icon: 'View' }}
+                          menuLabel={`More actions for ${a.sku || 'adjustment'}`}
+                          items={[
+                            {
+                              label: 'Approve',
+                              onClick: () => openDecision(a, 'approve'),
+                              disabled: self,
+                              title: self ? 'Cannot approve your own request' : 'Approve',
+                              hidden: !(isAdmin && a.status === 'PENDING_APPROVAL'),
+                            },
+                            {
+                              label: 'Reject',
+                              onClick: () => openDecision(a, 'reject'),
+                              danger: true,
+                              disabled: self,
+                              title: self ? 'Cannot reject your own request' : 'Reject',
+                              hidden: !(isAdmin && a.status === 'PENDING_APPROVAL'),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

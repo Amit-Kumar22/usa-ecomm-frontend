@@ -1,6 +1,8 @@
 import type { Money } from '../types/category.types';
 import type {
   CustomsFeeConfig,
+  DutyRate,
+  DutyRateRequest,
   SalesTaxRule,
   SalesTaxRuleRequest,
 } from '../types/duties.types';
@@ -179,13 +181,11 @@ export function normalizeCustomsFee(raw: unknown): CustomsFeeConfig {
   const stateCode = toStringValue(source.stateCode)?.toUpperCase();
   const updatedAt = toStringValue(source.updatedAt) ?? null;
 
+  // The backend's `configured` flag is authoritative: a fee object can be present
+  // while configured=false, and checkout stays blocked until it is true.
+  const configuredFlag = toBoolean(source.configured);
   return {
-    configured:
-      source.configured === true ||
-      source.configured === 'true' ||
-      fee !== null ||
-      ratePercent !== undefined ||
-      enabled !== undefined,
+    configured: configuredFlag ?? (fee !== null || ratePercent !== undefined || enabled !== undefined),
     fee,
     enabled,
     ratePercent,
@@ -232,4 +232,98 @@ export function averageTaxRate(rules: SalesTaxRule[]): number | null {
   if (rules.length === 0) return null;
   const total = rules.reduce((sum, rule) => sum + (Number.isFinite(rule.ratePercent) ? rule.ratePercent : 0), 0);
   return total / rules.length;
+}
+
+/* ---------- Customs duty rates (by HS code) ---------- */
+
+/** Backend pattern for DutyRateRequest.hsCode: 4, 6, 8 or 10 digits, dots optional. */
+const HS_CODE_PATTERN = /^\d{4}(\.?\d{2}){0,3}$/;
+export const MAX_DUTY_RATE_PERCENT = 500;
+export const MAX_DUTY_DESCRIPTION_LENGTH = 255;
+
+export function validateHsCode(input: string): { value?: string; error?: string } {
+  const value = input.trim();
+  if (!value) return { error: 'HS code is required.' };
+  if (!HS_CODE_PATTERN.test(value)) {
+    return { error: 'Enter 4, 6, 8 or 10 digits, e.g. 1905 or 1905.90 (dots are optional).' };
+  }
+  return { value };
+}
+
+export function validateDutyRate(input: string): RateValidation {
+  const trimmed = input.trim();
+  if (!trimmed) return { error: 'Duty rate is required. Enter 0 for duty-free goods.' };
+  if (!/^\d+(\.\d{1,3})?$/.test(trimmed)) {
+    return { error: 'Enter a valid rate with up to 3 decimal places (e.g. 12.5).' };
+  }
+  const value = Number(trimmed);
+  if (!Number.isFinite(value) || value < 0) return { error: 'Duty rate cannot be negative.' };
+  if (value > MAX_DUTY_RATE_PERCENT) return { error: `Duty rate cannot exceed ${MAX_DUTY_RATE_PERCENT}%.` };
+  return { value: Math.round(value * 1000) / 1000 };
+}
+
+/** Digits only, for comparing HS codes written with or without dots. */
+export function hsCodeDigits(code: string): string {
+  return code.replace(/\D/g, '');
+}
+
+/** "190590" -> "1905.90" for display; other shapes are shown as stored. */
+export function formatHsCode(code: string): string {
+  const digits = hsCodeDigits(code);
+  if (!/^\d{4}(\d{2}){0,3}$/.test(digits)) return code;
+  if (digits.length === 4) return digits;
+  return `${digits.slice(0, 4)}.${(digits.slice(4).match(/.{2}/g) ?? []).join('.')}`;
+}
+
+export function buildDutyRateRequest(hsCode: string, ratePercent: number, description: string): DutyRateRequest {
+  const request: DutyRateRequest = { hsCode, ratePercent };
+  const trimmed = description.trim();
+  if (trimmed) request.description = trimmed;
+  return request;
+}
+
+export function normalizeDutyRate(raw: unknown): DutyRate | null {
+  if (!isRecord(raw)) return null;
+  const publicId = toStringValue(raw.publicId);
+  const hsCode = toStringValue(raw.hsCode);
+  if (!publicId || !hsCode) return null;
+  return {
+    publicId,
+    hsCode,
+    ratePercent: toNumber(raw.ratePercent) ?? 0,
+    description: toStringValue(raw.description) ?? null,
+    updatedAt: toStringValue(raw.updatedAt) ?? null,
+  };
+}
+
+export function normalizeDutyRates(raw: unknown): DutyRate[] {
+  let list: unknown[] = [];
+  if (Array.isArray(raw)) list = raw;
+  else if (isRecord(raw)) {
+    if (Array.isArray(raw.data)) list = raw.data;
+    else if (Array.isArray(raw.content)) list = raw.content;
+  }
+  return list.map(normalizeDutyRate).filter((rate): rate is DutyRate => rate !== null);
+}
+
+/** Readable message for duty rate API failures (400, 403, 404, 409 DUTY_RATE_ALREADY_EXISTS, 5xx). */
+export function dutyRateErrorMessage(error: unknown, fallback: string): string {
+  const status = error && typeof error === 'object' ? (error as { status?: number }).status : undefined;
+  const data = error && typeof error === 'object' ? (error as { data?: unknown }).data : undefined;
+  const code = isRecord(data) ? String(data.errorCode ?? data.code ?? data.error ?? '').toUpperCase() : '';
+  const message = error instanceof Error && error.message ? error.message : '';
+  if (code === 'DUTY_RATE_ALREADY_EXISTS' || status === 409) {
+    return 'A duty rate for this HS code already exists. Edit the existing rate instead.';
+  }
+  switch (status) {
+    case 400:
+      return message || 'The duty rate is not valid. Check the HS code and rate.';
+    case 403:
+      return 'Only ADMIN or SUPER_ADMIN can change customs duty rates.';
+    case 404:
+      return 'This duty rate no longer exists. The list has been refreshed.';
+    default:
+      if (status && status >= 500) return 'The server could not save the duty rate. Please try again.';
+      return message || fallback;
+  }
 }

@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { AlertTriangle, ChevronLeft, ChevronRight, Eye, Undo2, Wallet } from 'lucide-react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Undo2, Wallet } from 'lucide-react';
+import AdminRowActions from '../AdminRowActions';
 import type { AdminPayment } from '../../../types/payment.types';
 import {
   formatDateShort,
@@ -142,16 +143,13 @@ export default function PaymentTable({
                       )}
                     </td>
                     <td>
-                      <div className="row-actions" style={{ justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-                        <button type="button" className="icon-btn" onClick={() => onView(p)} title="View payment details" aria-label="View payment details">
-                          <Eye size={14} />
-                        </button>
-                        {eligibility.eligible && (
-                          <button type="button" className="icon-btn" onClick={() => onRefund(p)} title="Refund payment" aria-label="Refund payment" style={{ background: '#fdf0dc', color: '#9a6210' }}>
-                            <Undo2 size={14} />
-                          </button>
-                        )}
-                      </div>
+                      <AdminRowActions
+                        view={{ onClick: () => onView(p), title: 'View payment details', ariaLabel: 'View payment details' }}
+                        menuLabel="More actions for this payment"
+                        items={[
+                          { label: 'Refund payment', icon: <Undo2 size={14} />, onClick: () => onRefund(p), hidden: !eligibility.eligible },
+                        ]}
+                      />
                     </td>
                   </tr>
                 );

@@ -1,7 +1,8 @@
 'use client';
 
 import React from 'react';
-import { Edit3, Eye, Plus } from 'lucide-react';
+import { Edit3, Plus, Power } from 'lucide-react';
+import AdminRowActions from '../AdminRowActions';
 import { formatTaxRate, stateName } from '../../../lib/duties';
 import type { SalesTaxRule } from '../../../types/duties.types';
 
@@ -11,6 +12,10 @@ interface SalesTaxRulesTableProps {
   loading: boolean;
   onView: (rule: SalesTaxRule) => void;
   onEdit: (rule: SalesTaxRule) => void;
+  /** Flip `enabled`, keeping the rule's other values. */
+  onToggle?: (rule: SalesTaxRule) => void;
+  /** State code whose toggle request is in flight. */
+  togglingState?: string | null;
   onAdd: () => void;
 }
 
@@ -31,6 +36,8 @@ export default function SalesTaxRulesTable({
   loading,
   onView,
   onEdit,
+  onToggle,
+  togglingState,
   onAdd,
 }: SalesTaxRulesTableProps) {
   return (
@@ -100,24 +107,21 @@ export default function SalesTaxRulesTable({
                   </td>
                   <td className="duties-updated">{formatDateTimeSafe(rule.updatedAt)}</td>
                   <td>
-                    <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onView(rule)}
-                        title="View rule details"
-                      >
-                        <Eye size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => onEdit(rule)}
-                        title="Edit tax rule"
-                      >
-                        <Edit3 size={14} />
-                      </button>
-                    </div>
+                    <AdminRowActions
+                      view={{ onClick: () => onView(rule), title: 'View rule details' }}
+                      menuLabel={`More actions for ${stateName(rule.stateCode) || 'tax rule'}`}
+                      items={[
+                        { label: 'Edit tax rule', icon: <Edit3 size={14} />, onClick: () => onEdit(rule) },
+                        {
+                          label: togglingState === rule.stateCode ? 'Saving...' : rule.enabled ? 'Disable tax rule' : 'Enable tax rule',
+                          icon: <Power size={14} />,
+                          onClick: () => onToggle?.(rule),
+                          danger: rule.enabled,
+                          disabled: Boolean(togglingState),
+                          hidden: !onToggle,
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               ))

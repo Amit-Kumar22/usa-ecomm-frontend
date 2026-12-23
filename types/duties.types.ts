@@ -36,4 +36,25 @@ export interface SalesTaxRuleRequest {
   shippingTaxable: boolean;
 }
 
+/** GET/POST/PUT /api/v1/admin/duties/rates — import duty by HS code (OpenAPI schema DutyRate). */
+export interface DutyRate {
+  publicId: string;
+  /** As stored, e.g. "190590" or "1905.90". */
+  hsCode: string;
+  /** Total duty for goods from India, including additional tariffs. */
+  ratePercent: number;
+  description?: string | null;
+  updatedAt?: string | null;
+}
+
+/** OpenAPI schema DutyRateRequest. */
+export interface DutyRateRequest {
+  /** 4, 6, 8 or 10 digits; dots optional. The longest match is used. */
+  hsCode: string;
+  /** 0–500. */
+  ratePercent: number;
+  /** Up to 255 characters. */
+  description?: string;
+}
+
 export type SalesTaxRuleStatusFilter = 'all' | 'enabled' | 'disabled';
