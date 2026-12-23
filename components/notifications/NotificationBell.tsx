@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { AlertCircle, ArrowRight, Bell, BellOff, CheckCheck, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowRight, Bell, BellOff, CheckCheck, Loader2, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useNotificationChanges, useNotifications } from '../../context/NotificationContext';
 import { notificationService } from '../../services/notification.service';
@@ -26,11 +26,11 @@ import styles from './Notifications.module.css';
 export const NOTIFICATIONS_PAGE_PATH = '/account/notifications';
 
 const DROPDOWN_SIZE = 10;
-const PANEL_WIDTH = 400;
+const PANEL_WIDTH = 372;
 const PANEL_GAP = 10;
 const VIEWPORT_MARGIN = 12;
-const MIN_PANEL_HEIGHT = 260;
-const MAX_PANEL_HEIGHT = 560;
+const MIN_PANEL_HEIGHT = 220;
+const MAX_PANEL_HEIGHT = 480;
 
 type Filter = 'all' | 'unread';
 
@@ -271,20 +271,33 @@ function NotificationDropdown({ triggerRef, onClose }: DropdownProps) {
         <div className={styles.panelTitle}>
           <h2>Notifications</h2>
           {unreadCount !== null && unreadCount > 0 && (
-            <span className={styles.countPill}>{unreadCount} unread</span>
+            <span className={styles.countPill}>
+              {unreadCount}<span className={styles.countPillLabel}> unread</span>
+            </span>
           )}
         </div>
-        <button
-          type="button"
-          className={styles.textButton}
-          onClick={() => void markAllNotificationsRead()}
-          disabled={!hasUnread || markingAll}
-        >
-          {markingAll
-            ? <Loader2 size={14} className={styles.spin} aria-hidden="true" />
-            : <CheckCheck size={14} aria-hidden="true" />}
-          {markingAll ? 'Marking…' : 'Mark all as read'}
-        </button>
+        <div className={styles.panelHeadActions}>
+          <button
+            type="button"
+            className={styles.textButton}
+            onClick={() => void markAllNotificationsRead()}
+            disabled={!hasUnread || markingAll}
+          >
+            {markingAll
+              ? <Loader2 size={13} className={styles.spin} aria-hidden="true" />
+              : <CheckCheck size={13} aria-hidden="true" />}
+            {markingAll ? 'Marking…' : 'Mark all as read'}
+          </button>
+          <button
+            type="button"
+            className={styles.panelClose}
+            onClick={() => onClose(true)}
+            aria-label="Close notifications"
+            title="Close"
+          >
+            <X size={16} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div className={styles.tabs} role="tablist" aria-label="Filter notifications">

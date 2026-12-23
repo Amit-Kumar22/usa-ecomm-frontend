@@ -837,3 +837,178 @@
     animation: none;
   }
 }
+
+/* ---------- Compact dropdown + close button ---------- */
+.panel .panelHead {
+  gap: 8px;
+  padding: 10px 10px 8px 14px;
+}
+
+.panel .panelTitle h2 {
+  font-size: 17px;
+}
+
+/* Title side shrinks (pill truncates) so it never runs into the actions. */
+.panel .panelTitle {
+  flex: 1 1 auto;
+  align-items: center;
+  overflow: hidden;
+}
+
+.panel .panelTitle h2 {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.panel .countPill {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.panelHeadActions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.panel .textButton {
+  padding: 4px 7px;
+  font-size: 11.5px;
+}
+
+.panelClose {
+  display: grid;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #6e625a;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.panelClose:hover {
+  background: #f6e7e4;
+  color: #7a2430;
+}
+
+.panelClose:focus-visible {
+  outline: 2px solid #c2922e;
+  outline-offset: 1px;
+}
+
+.panel .tabs {
+  margin: 0 12px;
+  padding: 2px;
+}
+
+.panel .tab {
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.panel .panelBody {
+  min-height: 96px;
+  margin-top: 8px;
+}
+
+.panel .item {
+  gap: 9px;
+  padding: 9px 12px 9px 14px;
+}
+
+.panel .itemUnread::before {
+  top: 9px;
+  bottom: 9px;
+}
+
+.panel .itemCopy {
+  gap: 2px;
+}
+
+.panel .itemTitle {
+  font-size: 13px;
+}
+
+.panel .itemBody {
+  font-size: 12px;
+  line-height: 1.38;
+}
+
+.panel .itemMeta {
+  margin-top: 1px;
+  font-size: 11px;
+}
+
+.panel .typeIcon {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+}
+
+.panel .typeIcon svg {
+  width: 15px;
+  height: 15px;
+}
+
+.panel .state {
+  padding-top: 22px;
+  padding-bottom: 22px;
+}
+
+.panel .panelFoot {
+  padding: 8px 10px;
+}
+
+.panel .viewAll {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 12.5px;
+}
+
+@media (max-width: 640px) {
+  .panel .panelHead {
+    padding: 9px 8px 7px 12px;
+  }
+
+  .panel .tabs {
+    margin: 0 10px;
+  }
+
+  .panel .item {
+    padding: 9px 10px 9px 12px;
+  }
+
+  /* Bigger touch target for the close button. */
+  .panelClose {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (max-width: 400px) {
+  .panel .panelTitle h2 {
+    font-size: 16px;
+  }
+
+  /* Number only on small phones; the label stays for screen readers. */
+  .panel .countPillLabel {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .panel .textButton {
+    padding: 4px 5px;
+  }
+}

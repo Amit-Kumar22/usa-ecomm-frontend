@@ -160,28 +160,7 @@ function BannersInner() {
         </div>
       </div>
 
-      <div className="kpi-grid">
-        <div className="kpi-card">
-          <div className="kpi-label">Total Banners</div>
-          <div className="kpi-value">{total}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Active Banners</div>
-          <div className="kpi-value green">{activeCount}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Live Banners</div>
-          <div className="kpi-value" style={{ color: 'var(--green)' }}>{liveCount}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Scheduled Banners</div>
-          <div className="kpi-value saffron">{scheduledCount}</div>
-        </div>
-        <div className="kpi-card">
-          <div className="kpi-label">Expired Banners</div>
-          <div className="kpi-value" style={{ color: 'var(--muted)' }}>{expiredCount}</div>
-        </div>
-      </div>
+      
 
       {error && <div className="auth-error" style={{ marginBottom: 16 }}>{error}</div>}
       {toast && <div className="auth-success" style={{ marginBottom: 16 }}>{toast}</div>}

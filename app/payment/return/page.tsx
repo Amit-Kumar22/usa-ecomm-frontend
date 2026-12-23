@@ -44,6 +44,11 @@ export default function PayPalReturnPage() {
   const [checking, setChecking] = useState(false);
   const [timedOut, setTimedOut] = useState(false);
   const [attempts, setAttempts] = useState(0);
+  // PayPal appends ?token=<PayPal order id>&PayerID=... to the return link.
+  const [paypalOrderId, setPaypalOrderId] = useState('');
+  const [captureDone, setCaptureDone] = useState(false);
+  const [captureError, setCaptureError] = useState('');
+  const captureStartedRef = useRef(false);
 
   const mountedRef = useRef(false);
   const statusRequestInFlightRef = useRef(false);
@@ -68,6 +73,7 @@ export default function PayPalReturnPage() {
 
     setOrderId(resolvedOrderId);
     setOrderNumber(query.get('orderNumber') || storedOrderNumber);
+    setPaypalOrderId(query.get('token')?.trim() || '');
     setIdentifiersReady(true);
     if (!resolvedOrderId) setLoading(false);
 
@@ -134,10 +140,33 @@ export default function PayPalReturnPage() {
     }
   }, [accessToken, authLoading, identifiersReady]);
 
+  // Capture once with the PayPal order id from the return link, then read the backend status.
+  // A token/PayerID in the URL alone never counts as success.
   useEffect(() => {
     if (!identifiersReady || !orderId || !accessToken) return;
+    if (!paypalOrderId) {
+      setCaptureDone(true);
+      return;
+    }
+    if (captureStartedRef.current) return;
+    captureStartedRef.current = true;
+    paymentService
+      .capturePayPalOrder(orderId, paypalOrderId, accessToken)
+      .catch((error: unknown) => {
+        // 409 PAYMENT_NOT_APPROVED / 422 PAYMENT_DECLINED etc.: the status check below decides the result.
+        if (mountedRef.current) {
+          setCaptureError(error instanceof Error ? error.message : 'PayPal could not complete the payment.');
+        }
+      })
+      .finally(() => {
+        if (mountedRef.current) setCaptureDone(true);
+      });
+  }, [accessToken, identifiersReady, orderId, paypalOrderId]);
+
+  useEffect(() => {
+    if (!identifiersReady || !orderId || !accessToken || !captureDone) return;
     void checkPaymentStatus();
-  }, [accessToken, checkPaymentStatus, identifiersReady, orderId]);
+  }, [accessToken, captureDone, checkPaymentStatus, identifiersReady, orderId]);
 
   const refreshPaymentStatus = () => {
     if (statusRequestInFlightRef.current) return;
@@ -155,6 +184,17 @@ export default function PayPalReturnPage() {
   const paid = status?.orderStatus === 'PAID';
   const underReview = status?.orderStatus === 'PAYMENT_PENDING_REVIEW';
   const processing = !paid && (Boolean(status?.confirming) || underReview || timedOut || !status);
+
+  // Don't leave the pending order id behind once the backend has settled the payment.
+  useEffect(() => {
+    if (!paid) return;
+    try {
+      window.sessionStorage.removeItem(PENDING_PAYPAL_ORDER_STORAGE_KEY);
+      window.sessionStorage.removeItem(PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY);
+    } catch {
+      /* storage unavailable */
+    }
+  }, [paid]);
 
   if (loading || !identifiersReady) {
     return (
@@ -239,11 +279,12 @@ export default function PayPalReturnPage() {
           ) : (
             <>
               <XCircle size={38} aria-hidden="true" />
-              <h1 className="page-title">Payment not completed</h1>
-              <p>The backend has not confirmed a successful payment. Your order has not been marked as paid.</p>
+              <h1 className="page-title">Payment Failed</h1>
+              <p>The payment was not completed, so your order has not been marked as paid.</p>
               <p>Order number: <b>{status?.orderNumber || orderNumber || orderId}</b></p>
               {status?.orderStatus && <p>Payment status: <b>{status.orderStatus}</b></p>}
               {status?.payment?.failureReason && <p>{status.payment.failureReason}</p>}
+              {captureError && !status?.payment?.failureReason && <div className="auth-error" role="alert">{captureError}</div>}
               {statusError && <div className="auth-error" role="alert">{statusError}</div>}
               <div className="checkout-success-actions">
                 {status?.payable && (

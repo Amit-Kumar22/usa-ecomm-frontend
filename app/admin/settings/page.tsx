@@ -1,20 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { Building2, FileText, RefreshCcw, Store } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import StoreSettingsForm from '../../../components/admin/settings/StoreSettingsForm';
+import CompanySettingsForm from '../../../components/admin/settings/CompanySettingsForm';
 import { useAuth } from '../../../context/AuthContext';
 import { adminPageService } from '../../../services/admin/admin-page.service';
 import type { AdminPageSummary } from '../../../types/page.types';
 
 type TabId = 'store' | 'company' | 'exchange' | 'pages';
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: 'store', label: 'Store' },
-  { id: 'company', label: 'Company & Export' },
-  { id: 'exchange', label: 'Exchange Rates' },
-  { id: 'pages', label: 'Pages' },
+const TABS: { id: TabId; label: string; icon: React.ElementType }[] = [
+  { id: 'store', label: 'Store', icon: Store },
+  { id: 'company', label: 'Company & Export', icon: Building2 },
+  { id: 'exchange', label: 'Exchange Rates', icon: RefreshCcw },
+  { id: 'pages', label: 'Pages', icon: FileText },
 ];
 
 function PlaceholderTab({ title }: { title: string }) {
@@ -74,6 +76,20 @@ function PagesTab() {
 function SettingsInner() {
   const { user, logout, logoutAll } = useAuth();
   const [activeTab, setActiveTab] = useState<TabId>('store');
+  const companyDirtyRef = useRef(false);
+  const trackCompanyDirty = useCallback((dirty: boolean) => { companyDirtyRef.current = dirty; }, []);
+
+  const selectTab = (next: TabId) => {
+    if (next === activeTab) return;
+    if (
+      activeTab === 'company'
+      && companyDirtyRef.current
+      && !window.confirm('You have unsaved company settings. Leave this tab without saving?')
+    ) {
+      return;
+    }
+    setActiveTab(next);
+  };
 
   return (
     <div className="settings-page">
@@ -89,15 +105,16 @@ function SettingsInner() {
             role="tab"
             aria-selected={activeTab === tab.id}
             className={`settings-tab ${activeTab === tab.id ? 'settings-tab-active' : ''}`}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => selectTab(tab.id)}
           >
-            {tab.label}
+            <tab.icon size={15} aria-hidden="true" />
+            <span>{tab.label}</span>
           </button>
         ))}
       </div>
 
       {activeTab === 'store' && <StoreSettingsForm />}
-      {activeTab === 'company' && <PlaceholderTab title="Company & Export" />}
+      {activeTab === 'company' && <CompanySettingsForm onDirtyChange={trackCompanyDirty} />}
       {activeTab === 'exchange' && <PlaceholderTab title="Exchange Rates" />}
       {activeTab === 'pages' && <PagesTab />}
 

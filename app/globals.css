@@ -32282,3 +32282,160 @@ body .storefront-theme .detail-main-image .detail-main-zoom:focus-visible img {
 .hs-class-option:disabled.is-selected { opacity: 1; }
 @media (max-width: 1100px) and (min-width: 861px) { .hs-class-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .hs-class-grid { grid-template-columns: 1fr; } }
+
+/* ================================================================
+   Admin search boxes: icon spacing + responsive toolbars (all pages)
+   ================================================================ */
+/* Shared input rules (e.g. `.panel-actions input { padding: 6px 9px }`) reset the left padding that
+   absolutely-positioned search icons need, so text ran under the icon. Reserve it everywhere. */
+.admin-content :is(.duties-search, .cms-search, .users-search, .notif-input-icon, .shipping-state-search) > input,
+.admin-content :is(div, label):has(> svg[style*="absolute"]) > input {
+  padding-left: 32px !important;
+}
+.admin-content :is(.duties-search, .cms-search, .users-search, .shipping-state-search) > svg,
+.admin-content :is(div, label) > svg[style*="absolute"] {
+  left: 11px !important;
+  z-index: 1;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.admin-content :is(.duties-search, .cms-search, .users-search, .notif-input-icon, .shipping-state-search) > input::placeholder,
+.admin-content :is(div, label):has(> svg[style*="absolute"]) > input::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Toolbars that hold a search box may wrap instead of overflowing their panel. */
+.admin-content .panel-actions:has(input) {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-content :is(.panel-head, .duties-section-head):has(> .panel-actions input) {
+  flex-wrap: wrap;
+}
+.admin-content :is(.panel-head, .duties-section-head) > .panel-actions:has(input) {
+  margin-left: auto;
+}
+/* Search wrappers can shrink below their preferred width rather than push buttons out. */
+.admin-content .panel-actions > :is(div, label):has(> svg + input) {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+.admin-content .panel-actions > :is(div, label):has(> svg + input) > input {
+  max-width: 100%;
+}
+
+@media (min-width: 761px) {
+  .admin-content .duties-search > input { width: 240px; }
+}
+@media (max-width: 760px) {
+  .admin-content :is(.panel-head, .duties-section-head) > .panel-actions:has(input) {
+    flex: 1 1 100%;
+    width: 100%;
+    margin-left: 0;
+  }
+  .admin-content .panel-actions > :is(div, label):has(> svg + input) {
+    flex: 1 1 100%;
+  }
+  .admin-content .panel-actions > :is(div, label):has(> svg + input) > input {
+    width: 100%;
+    min-width: 0 !important;
+  }
+  .admin-content .panel-actions:has(input) > select {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+}
+
+/* Settings page: section navigation as clear tab buttons (matches Duties & Tax section buttons) */
+.admin-content .settings-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 14px;
+  padding: 4px;
+  border: 1px solid #ecdcc3;
+  border-radius: 12px;
+  background: #fbf3e7;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.admin-content .settings-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-height: 38px;
+  margin: 0;
+  padding: 0 15px;
+  border: 1px solid #e2cfb2;
+  border-radius: 9px;
+  background: #fff;
+  color: #5b4636;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(60, 30, 10, 0.06);
+  transition: background-color .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+.admin-content .settings-tab svg { flex-shrink: 0; color: #9a6b3c; transition: color .18s ease; }
+.admin-content .settings-tab:hover:not(.settings-tab-active) {
+  border-color: #c9a77c;
+  background: #fffaf2;
+  color: #711326;
+  box-shadow: 0 3px 8px rgba(113, 19, 38, 0.1);
+  transform: translateY(-1px);
+}
+.admin-content .settings-tab:hover:not(.settings-tab-active) svg { color: #711326; }
+.admin-content .settings-tab:focus-visible { outline: 2px solid #711326; outline-offset: 2px; }
+.admin-content .settings-tab.settings-tab-active {
+  border-color: #711326;
+  background: #711326;
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 4px 12px rgba(113, 19, 38, 0.25);
+}
+.admin-content .settings-tab.settings-tab-active svg { color: #f6d58c; }
+@media (max-width: 640px) {
+  .admin-content .settings-tabs { width: 100%; flex-wrap: wrap; }
+  .admin-content .settings-tab { flex: 1 1 calc(50% - 6px); min-height: 38px; padding: 0 10px; font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-content .settings-tab { transition: none; }
+  .admin-content .settings-tab:hover:not(.settings-tab-active) { transform: none; }
+}
+
+/* Account → Notification preferences */
+.notif-pref-page .privacy-section h2 { margin-bottom: 6px; }
+.notif-pref-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line, #ece4d8);
+}
+.notif-pref-row:first-of-type { border-top: 0; }
+.notif-pref-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.notif-pref-copy b { font-size: 14px; color: var(--ink); }
+.notif-pref-copy .small { font-size: 12.5px; line-height: 1.5; }
+.notif-pref-control { display: inline-flex; flex-shrink: 0; align-items: center; gap: 8px; }
+.notif-pref-state { min-width: 22px; color: var(--muted); font-size: 12px; font-weight: 700; text-align: right; }
+.notif-pref-state.is-on { color: var(--green-dark, #176b45); }
+.notif-pref-always { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; white-space: nowrap; }
+.notif-pref-loading,
+.notif-pref-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 18px 0; }
+.notif-pref-error { color: #b42318; }
+.notif-pref-page .consent-note { margin-top: 10px; font-size: 12px; }
+@media (max-width: 560px) {
+  .notif-pref-row { align-items: flex-start; gap: 12px; }
+  .notif-pref-control,
+  .notif-pref-always { margin-top: 2px; }
+}

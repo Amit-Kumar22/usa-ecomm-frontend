@@ -21,6 +21,8 @@ export default function PayPalCancelPage() {
   const [loadingStatus, setLoadingStatus] = useState(true);
   const [error, setError] = useState('');
   const statusRequestInFlightRef = useRef(false);
+  // PayPal appends ?token=<PayPal order id> to the cancel link.
+  const [paypalOrderId, setPaypalOrderId] = useState('');
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
@@ -34,6 +36,7 @@ export default function PayPalCancelPage() {
     }
 
     setOrderId(query.get('orderId') || storedOrderId);
+    setPaypalOrderId(query.get('token')?.trim() || '');
     setOrderNumber(query.get('orderNumber') || storedOrderNumber);
     setIdentifiersReady(true);
   }, []);
@@ -47,7 +50,13 @@ export default function PayPalCancelPage() {
     if (statusRequestInFlightRef.current) return;
 
     statusRequestInFlightRef.current = true;
-    paymentService.getStatus(orderId, accessToken)
+    // Tell the backend the customer cancelled (safe to repeat; the order stays payable until
+    // payableUntil). Its answer does not matter here: the status read below is the source of truth.
+    const cancelled = paypalOrderId
+      ? paymentService.cancelPayPalOrder(orderId, paypalOrderId, accessToken).catch(() => undefined)
+      : Promise.resolve(undefined);
+    cancelled
+      .then(() => paymentService.getStatus(orderId, accessToken))
       .then((result) => {
         setStatus(result);
         if (result.orderNumber) setOrderNumber(result.orderNumber);
@@ -60,7 +69,7 @@ export default function PayPalCancelPage() {
         statusRequestInFlightRef.current = false;
         setLoadingStatus(false);
       });
-  }, [accessToken, authLoading, identifiersReady, orderId]);
+  }, [accessToken, authLoading, identifiersReady, orderId, paypalOrderId]);
 
   const orderLabel = status?.orderNumber || orderNumber || orderId;
   const paymentConfirmed = status?.orderStatus === 'PAID';

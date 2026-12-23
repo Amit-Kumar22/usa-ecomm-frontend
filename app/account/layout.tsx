@@ -14,6 +14,7 @@ const links = [
   { href: '/account/stock-alerts', label: 'My stock alerts' },
   { href: '/account/reviews', label: 'My reviews' },
   { href: '/account/notifications', label: 'Notifications' },
+  { href: '/account/notification-preferences', label: 'Notification preferences' },
 ];
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {

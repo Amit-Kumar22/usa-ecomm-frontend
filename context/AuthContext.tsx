@@ -45,6 +45,14 @@ interface AuthContextValue {
   updateProfile: (data: { fullName: string; phone: string }) => Promise<CustomerProfile | null>;
   deleteAccount: (currentPassword: string) => Promise<void>;
   updateMarketingConsent: (optIn: boolean) => Promise<boolean | null>;
+  /** Mirror a marketing consent value already saved on the server (e.g. via notification preferences). */
+  syncMarketingConsent: (consent: boolean) => void;
+}
+
+/** /me returns the consent as `marketingOptIn`; the account pages read `marketingConsent`. */
+function withMarketingConsent(p: CustomerProfile): CustomerProfile {
+  const raw = p as CustomerProfile & { marketingOptIn?: boolean };
+  return { ...p, marketingConsent: Boolean(raw.marketingConsent ?? raw.marketingOptIn) };
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -306,7 +314,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!accessToken) return;
     setProfileLoading(true);
     try {
-      const p = await accountService.me(accessToken);
+      const p = withMarketingConsent(await accountService.me(accessToken));
       setProfile(p);
       mergeProfileIntoUser(p);
       tokenStorage.setUser({ ...(tokenStorage.getUser() || {}), ...p, fullName: p.fullName, email: p.email, phone: p.phone });
@@ -319,7 +327,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const updateProfile = useCallback(async (data: { fullName: string; phone: string }) => {
     if (!accessToken) return null;
-    const updated = await accountService.updateMe(data, accessToken);
+    const updated = withMarketingConsent(await accountService.updateMe(data, accessToken));
     setProfile(updated);
     mergeProfileIntoUser(updated);
     tokenStorage.setUser({ ...(tokenStorage.getUser() || {}), ...updated, fullName: updated.fullName, email: updated.email, phone: updated.phone });
@@ -336,11 +344,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const updateMarketingConsent = useCallback(async (optIn: boolean) => {
     if (!accessToken) return null;
     const res = await accountService.marketingConsent({ optIn }, accessToken);
-    const consent = Boolean(res?.marketingConsent ?? res?.optIn ?? optIn);
+    const consent = Boolean(res?.marketingOptIn ?? res?.marketingConsent ?? res?.optIn ?? optIn);
     setProfile((prev) => prev ? { ...prev, marketingConsent: consent } : null);
     mergeProfileIntoUser({ ...(profile || {}), marketingConsent: consent } as CustomerProfile);
     return consent;
   }, [accessToken, mergeProfileIntoUser, profile]);
+
+  const syncMarketingConsent = useCallback((consent: boolean) => {
+    setProfile((prev) => (prev && prev.marketingConsent !== consent ? { ...prev, marketingConsent: consent } : prev));
+  }, []);
 
   const openAuthModal = useCallback((pending?: PendingAction) => {
     if (pending) pendingActionRef.current = pending;
@@ -373,11 +385,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login, register, verifyEmail, logout, logoutAll, changePassword,
     forgotPassword, resetPassword, resendOtp, googleLogin, refreshSession, requireAuth,
     profile, profileLoading,
-    fetchProfile, updateProfile, deleteAccount, updateMarketingConsent,
+    fetchProfile, updateProfile, deleteAccount, updateMarketingConsent, syncMarketingConsent,
   }), [user, accessToken, refreshToken, loading, authModalOpen, openAuthModal, closeAuthModal,
     login, register, verifyEmail, logout, logoutAll, changePassword, forgotPassword,
     resetPassword, resendOtp, googleLogin, refreshSession, requireAuth,
-    profile, profileLoading, fetchProfile, updateProfile, deleteAccount, updateMarketingConsent, isAccountBlocked]);
+    profile, profileLoading, fetchProfile, updateProfile, deleteAccount, updateMarketingConsent, syncMarketingConsent, isAccountBlocked]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

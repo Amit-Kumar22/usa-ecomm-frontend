@@ -1,5 +1,12 @@
 import { apiFetch } from '../lib/api';
-import type { CustomerProfile, AccountDeletionRequest, MarketingConsentRequest, UpdateProfileRequest } from '../types/customer-profile.types';
+import type {
+  CustomerProfile,
+  AccountDeletionRequest,
+  MarketingConsentRequest,
+  NotificationPreferences,
+  NotificationPreferencesRequest,
+  UpdateProfileRequest,
+} from '../types/customer-profile.types';
 
 export const accountService = {
   profile: (token?: string | null) => apiFetch('/api/v1/account/profile', {}, token ?? undefined),
@@ -15,5 +22,16 @@ export const accountService = {
   accountDeletion: (data: AccountDeletionRequest, token?: string | null) =>
     apiFetch<{ message?: string }>('/api/v1/me/account-deletion', { method: 'POST', body: JSON.stringify(data) }, token ?? undefined),
   marketingConsent: (data: MarketingConsentRequest, token?: string | null) =>
-    apiFetch<{ marketingConsent?: boolean; optIn?: boolean; message?: string }>('/api/v1/me/marketing-consent', { method: 'PUT', body: JSON.stringify(data) }, token ?? undefined),
+    // Returns the updated UserProfile (marketingOptIn).
+    apiFetch<{ marketingOptIn?: boolean; marketingConsent?: boolean; optIn?: boolean; message?: string }>('/api/v1/me/marketing-consent', { method: 'PUT', body: JSON.stringify(data) }, token ?? undefined),
+
+  notificationPreferences: (token?: string | null) =>
+    apiFetch<NotificationPreferences>('/api/v1/me/notification-preferences', { cache: 'no-store' }, token ?? undefined),
+  /** Send every field; the server timestamps consent changes. */
+  updateNotificationPreferences: (data: NotificationPreferencesRequest, token?: string | null) =>
+    apiFetch<NotificationPreferences>(
+      '/api/v1/me/notification-preferences',
+      { method: 'PUT', body: JSON.stringify(data) },
+      token ?? undefined,
+    ),
 };

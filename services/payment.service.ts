@@ -18,4 +18,24 @@ export const paymentService = {
       },
       token ?? undefined,
     ),
+
+  /**
+   * POST /orders/{orderId}/paypal/capture — call when PayPal sends the customer back with the
+   * return link. The server verifies amount, currency and order with PayPal and is safe to repeat,
+   * so a reload never captures twice. Success is decided only by the returned orderStatus (PAID).
+   */
+  capturePayPalOrder: (orderId: string, paypalOrderId: string, token?: string | null) =>
+    apiFetch<PaymentStatus>(
+      `/api/v1/orders/${encodeURIComponent(orderId)}/paypal/capture`,
+      { method: 'POST', body: JSON.stringify({ paypalOrderId }) },
+      token ?? undefined,
+    ),
+
+  /** POST /orders/{orderId}/paypal/cancel — the customer cancelled in PayPal. Safe to repeat. */
+  cancelPayPalOrder: (orderId: string, paypalOrderId: string, token?: string | null) =>
+    apiFetch<PaymentStatus>(
+      `/api/v1/orders/${encodeURIComponent(orderId)}/paypal/cancel`,
+      { method: 'POST', body: JSON.stringify({ paypalOrderId }) },
+      token ?? undefined,
+    ),
 };
