@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { ChevronDown, Menu } from 'lucide-react';
 import ProtectedRoute from '../../components/auth/ProtectedRoute';
 import StoreHeader from '../../components/layout/StoreHeader';
 import { useAuth } from '../../context/AuthContext';
@@ -38,22 +39,63 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   const isIssueReportPage = pathname.includes('/issues/new');
   const isNotificationsPage = pathname.startsWith('/account/notifications');
   const isOrderDetailsPage = pathname.startsWith('/account/orders/') && !isIssueReportPage;
+  // On the Report-a-Problem page the account menu is a click-to-open dropdown so it never covers the form.
+  const [menuOpen, setMenuOpen] = React.useState(false);
+  const menuWrapRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { setMenuOpen(false); }, [pathname]);
+  React.useEffect(() => {
+    if (!menuOpen) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuWrapRef.current && !menuWrapRef.current.contains(event.target as Node)) setMenuOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
+  const navLinks = (onSelect?: () => void) => (
+    <>
+      {links.map((l) => (
+        <Link
+          key={l.href}
+          href={l.href}
+          onClick={onSelect}
+          className={pathname === l.href || (l.href !== '/account' && pathname.startsWith(`${l.href}/`)) ? 'active' : ''}
+        >
+          {l.label}
+        </Link>
+      ))}
+      <button className="account-nav-signout" type="button" onClick={() => { onSelect?.(); logout(); }}>Sign out</button>
+    </>
+  );
   return (
     <ProtectedRoute>
       <StoreHeader />
-      <main className={`wrap account-shell ${pathname.startsWith('/account/orders') || pathname.startsWith('/account/reviews') || pathname.startsWith('/account/stock-alerts') || isNotificationsPage ? 'orders-account-shell' : ''} ${isOrderDetailsPage ? 'order-detail-account-shell' : ''} ${pathname.startsWith('/account/profile') ? 'profile-account-shell' : ''} ${isIssueReportPage ? 'issue-report-account-shell' : ''} ${isNotificationsPage ? 'notifications-account-shell' : ''}`}>
-        {!isOrderDetailsPage && (
+      <main className={`wrap account-shell ${pathname.startsWith('/account/orders') || pathname.startsWith('/account/reviews') || pathname.startsWith('/account/stock-alerts') || isNotificationsPage ? 'orders-account-shell' : ''} ${isOrderDetailsPage ? 'order-detail-account-shell' : ''} ${pathname.startsWith('/account/profile') ? 'profile-account-shell' : ''} ${isIssueReportPage ? 'issue-report-account-shell' : ''} ${isNotificationsPage ? 'notifications-account-shell' : ''} ${pathname.startsWith('/account/wishlist') ? 'wishlist-account-shell' : ''}`}>
+        {isIssueReportPage ? (
+          <div className="account-menu-dropdown" ref={menuWrapRef}>
+            <button
+              type="button"
+              className="account-menu-toggle"
+              aria-expanded={menuOpen}
+              aria-controls="account-menu-panel"
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              <Menu size={15} aria-hidden="true" /> Account menu
+              <ChevronDown size={14} aria-hidden="true" className={menuOpen ? 'is-open' : ''} />
+            </button>
+            {menuOpen && (
+              <nav className="account-menu-panel" id="account-menu-panel" aria-label="Account menu">
+                {navLinks(() => setMenuOpen(false))}
+              </nav>
+            )}
+          </div>
+        ) : !isOrderDetailsPage && (
           <aside className="account-nav" ref={navRef}>
-            {links.map((l) => (
-              <Link
-                key={l.href}
-                href={l.href}
-                className={pathname === l.href || (l.href !== '/account' && pathname.startsWith(`${l.href}/`)) ? 'active' : ''}
-              >
-                {l.label}
-              </Link>
-            ))}
-            <button className="account-nav-signout" type="button" onClick={logout}>Sign out</button>
+            {navLinks()}
           </aside>
         )}
         <div className="account-main">{children}</div>

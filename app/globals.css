@@ -32507,3 +32507,197 @@ body .storefront-theme .detail-main-image .detail-main-zoom:focus-visible img {
     align-items: flex-start;
   }
 }
+
+/* Customer order details – shipment tracking (carrier, status, events timeline) */
+.storefront-theme .orders-detail-page .orders-detail-grid > .orders-section.orders-shipments-section {
+  grid-column: 1;
+  padding: 8px 10px;
+  border: 1px solid #eadbc1;
+  border-radius: 6px;
+  background: #fffdf8;
+  box-shadow: none;
+}
+.storefront-theme .orders-customer-shipments { display: grid; gap: 8px; }
+.storefront-theme .orders-customer-shipment { display: grid; gap: 6px; padding-top: 6px; border-top: 1px solid #eee2cd; }
+.storefront-theme .orders-customer-shipment:first-child { border-top: 0; padding-top: 0; }
+.storefront-theme .orders-customer-shipment-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.storefront-theme .orders-customer-shipment-head > div { display: grid; gap: 1px; min-width: 0; }
+.storefront-theme .orders-customer-shipment-head strong { color: #4b2821; font-size: 13px; overflow-wrap: anywhere; }
+.storefront-theme .orders-customer-shipment-head .muted { font-size: 11px; }
+.storefront-theme .orders-customer-shipment-status { padding: 2px 8px; border-radius: 999px; background: #f6ead2; color: #711326; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.storefront-theme .orders-customer-shipment-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; }
+.storefront-theme .orders-customer-shipment-facts > div { display: grid; gap: 1px; min-width: 0; }
+.storefront-theme .orders-customer-shipment-facts dt { color: #75685d; font-size: 10px; text-transform: uppercase; letter-spacing: .03em; }
+.storefront-theme .orders-customer-shipment-facts dd { margin: 0; color: #4b2821; font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.storefront-theme .orders-customer-shipment-link { justify-self: start; color: #711326; font-size: 12px; font-weight: 700; text-decoration: underline; }
+.storefront-theme .orders-customer-tracking-timeline { list-style: none; margin: 2px 0 0; padding: 0; display: grid; }
+.storefront-theme .orders-customer-tracking-timeline li { position: relative; display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 8px; padding-bottom: 8px; }
+.storefront-theme .orders-customer-tracking-timeline li::before { content: ''; position: absolute; left: 6px; top: 12px; bottom: 0; width: 2px; background: #eadbc1; }
+.storefront-theme .orders-customer-tracking-timeline li:last-child { padding-bottom: 0; }
+.storefront-theme .orders-customer-tracking-timeline li:last-child::before { display: none; }
+.storefront-theme .orders-customer-tracking-dot { width: 10px; height: 10px; margin: 3px 0 0 2px; border-radius: 50%; background: #d8c6a6; position: relative; z-index: 1; }
+.storefront-theme .orders-customer-tracking-timeline li.is-latest .orders-customer-tracking-dot { background: #711326; box-shadow: 0 0 0 3px rgba(113, 19, 38, .15); }
+.storefront-theme .orders-customer-tracking-timeline strong { color: #4b2821; font-size: 12px; }
+.storefront-theme .orders-customer-tracking-timeline p { margin: 1px 0 0; color: #5b4b40; font-size: 12px; overflow-wrap: anywhere; }
+.storefront-theme .orders-customer-tracking-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 2px; color: #75685d; font-size: 11px; }
+.storefront-theme .orders-customer-tracking-meta > span { display: inline-flex; align-items: center; gap: 3px; }
+@media (max-width: 900px) {
+  .storefront-theme .orders-detail-page .orders-detail-grid > .orders-section.orders-shipments-section { grid-column: 1 !important; grid-row: auto !important; }
+}
+
+/* Report a problem page: the account menu is a click-to-open dropdown (closes on outside click,
+   Escape or selection) placed above the form, so it never sits over the fields. */
+.storefront-theme .issue-report-account-shell .account-menu-dropdown {
+  position: relative;
+  z-index: 30; /* above the form, below the sticky site header (60) and modals */
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto 8px;
+}
+.storefront-theme .account-menu-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid #eadbc1;
+  border-radius: 6px;
+  background: #fffdf8;
+  color: #4b2821;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.storefront-theme .account-menu-toggle:hover,
+.storefront-theme .account-menu-toggle[aria-expanded="true"] { border-color: #711326; color: #711326; }
+.storefront-theme .account-menu-toggle svg.is-open { transform: rotate(180deg); }
+.storefront-theme .account-menu-toggle svg { transition: transform .15s ease; }
+.storefront-theme .account-menu-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  display: grid;
+  gap: 2px;
+  width: min(260px, calc(100vw - 32px));
+  max-height: min(70vh, 420px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid #eadbc1;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(75, 40, 33, .16);
+}
+.storefront-theme .account-menu-panel a,
+.storefront-theme .account-menu-panel .account-nav-signout {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #4b2821;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.storefront-theme .account-menu-panel a:hover,
+.storefront-theme .account-menu-panel .account-nav-signout:hover { background: #f6ead2; }
+.storefront-theme .account-menu-panel a.active { background: #711326; color: #fff; }
+.storefront-theme .account-menu-panel .account-nav-signout { margin-top: 4px; border-top: 1px solid #eee2cd; border-radius: 0 0 5px 5px; color: #9b1c1c; }
+.storefront-theme .issue-report-account-shell .account-menu-panel .account-nav-signout { font-size: 13px !important; font-weight: 600; }
+
+/* ==========================================================================
+   Wishlist page (/account/wishlist): top spacing, compact card, responsive grid
+   ========================================================================== */
+/* The shell had no top padding here, so the card touched the header while the
+   sticky menu sat 19px lower. Give the page the same breathing room as the menu. */
+.storefront-theme main.account-shell.wishlist-account-shell {
+  padding-top: 24px;
+  padding-bottom: 40px;
+  align-items: start;
+}
+.storefront-theme main.account-shell.wishlist-account-shell > aside.account-nav { top: 140px; }
+.storefront-theme .wishlist-account-shell .wishlist-card {
+  min-height: 0;
+  padding: 18px 20px 20px;
+}
+.storefront-theme .wishlist-account-shell .wishlist-head {
+  align-items: center;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #eee2cd;
+}
+.storefront-theme .wishlist-account-shell .wishlist-head .eyebrow { margin: 0 0 2px; font-size: 11px; letter-spacing: .18em; }
+.storefront-theme .wishlist-account-shell .wishlist-head h2 { margin: 0 0 2px; font-size: 20px; line-height: 1.2; }
+.storefront-theme .wishlist-account-shell .wishlist-head p.muted { font-size: 12px; }
+.storefront-theme .wishlist-account-shell .wishlist-head .btn { width: auto; flex: 0 0 auto; }
+.storefront-theme .wishlist-account-shell .wishlist-grid,
+.storefront-theme .wishlist-account-shell .wishlist-skeleton {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+.storefront-theme .wishlist-account-shell .wishlist-grid > * { min-width: 0; }
+.storefront-theme .wishlist-account-shell .wishlist-skeleton span { height: 280px; }
+.storefront-theme .wishlist-account-shell .wishlist-empty { padding: 28px 16px; }
+.storefront-theme .wishlist-account-shell .wishlist-pagination { margin-top: 14px; }
+
+@media (max-width: 1200px) {
+  .storefront-theme .wishlist-account-shell .wishlist-grid,
+  .storefront-theme .wishlist-account-shell .wishlist-skeleton { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 1024px) {
+  .storefront-theme main.account-shell.wishlist-account-shell { padding-top: 20px; }
+}
+@media (max-width: 560px) {
+  .storefront-theme main.account-shell.wishlist-account-shell { padding-top: 16px; padding-bottom: 28px; }
+  .storefront-theme .wishlist-account-shell .wishlist-card { padding: 14px 12px 16px; }
+  .storefront-theme .wishlist-account-shell .wishlist-head { margin-bottom: 12px; padding-bottom: 10px; }
+  .storefront-theme .wishlist-account-shell .wishlist-head h2 { font-size: 18px; }
+  .storefront-theme .wishlist-account-shell .wishlist-head .btn { min-height: 34px; padding: 6px 12px; }
+  .storefront-theme .wishlist-account-shell .wishlist-grid,
+  .storefront-theme .wishlist-account-shell .wishlist-skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .storefront-theme .wishlist-account-shell .wishlist-skeleton span { height: 230px; }
+}
+@media (max-width: 340px) {
+  .storefront-theme .wishlist-account-shell .wishlist-grid,
+  .storefront-theme .wishlist-account-shell .wishlist-skeleton { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  .storefront-theme .wishlist-account-shell .wishlist-head { flex-direction: row; justify-content: space-between; align-items: center; text-align: left; }
+  .storefront-theme .wishlist-account-shell .wishlist-head > div { min-width: 0; }
+}
+
+/* ==========================================================================
+   Admin → Settings → Exchange Rates
+   ========================================================================== */
+.admin-content .exchange-rates-panel { display: grid; gap: 12px; min-width: 0; }
+.admin-content .exchange-rates-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px 16px; flex-wrap: wrap; }
+.admin-content .exchange-rates-head h2 { margin: 0 0 2px; font-size: 17px; }
+.admin-content .exchange-rates-head p { margin: 0; font-size: 12.5px; }
+.admin-content .exchange-rates-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.admin-content .exchange-rates-actions .btn { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.admin-content .exchange-rates-error { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 0; }
+.admin-content .exchange-rates-table { min-width: 760px; }
+.admin-content .exchange-rates-table th,
+.admin-content .exchange-rates-table td { white-space: nowrap; vertical-align: middle; }
+.admin-content .exchange-rates-table tr.is-refreshing { opacity: .6; }
+.admin-content .exchange-rate-note { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+.admin-content .exchange-rate-updated { display: inline-grid; gap: 1px; line-height: 1.3; }
+.admin-content .exchange-rate-updated small { font-size: 11.5px; }
+.admin-content .exchange-rate-row-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.admin-content .exchange-rates-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.admin-content .exchange-rates-pagination-controls { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.admin-content .exchange-rates-pagination-controls .btn { display: inline-flex; align-items: center; gap: 4px; }
+.exchange-rate-modal { width: min(440px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+@media (max-width: 560px) {
+  .admin-content .exchange-rates-actions { width: 100%; }
+  .admin-content .exchange-rates-actions .btn { flex: 1 1 auto; justify-content: center; }
+  .admin-content .exchange-rates-pagination { justify-content: center; }
+}

@@ -273,7 +273,14 @@ export function formatTrackingTimestamp(value: string): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString();
 }
 
-export function localDateTimeValue(date = new Date()): string {
-  const offset = date.getTimezoneOffset() * 60000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+/**
+ * Formats a date for a `datetime-local` input (with `step="1"`) as local
+ * YYYY-MM-DDTHH:mm:ss. Pass a saved timestamp to keep it unchanged; omit it to
+ * use the current local date and time.
+ */
+export function localDateTimeValue(date: Date | string = new Date()): string {
+  const source = typeof date === 'string' ? new Date(date) : date;
+  const value = Number.isNaN(source.getTime()) ? new Date() : source;
+  const offset = value.getTimezoneOffset() * 60000;
+  return new Date(value.getTime() - offset).toISOString().slice(0, 19);
 }

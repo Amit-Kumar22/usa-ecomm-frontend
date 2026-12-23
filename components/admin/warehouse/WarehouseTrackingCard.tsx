@@ -170,7 +170,7 @@ export default function WarehouseTrackingCard({
       )}
 
       {canTrack && (
-        <button type="button" className="btn primary small" onClick={() => setModalOpen(true)} disabled={busy}>
+        <button type="button" className="btn primary small" onClick={() => { setOccurredAt(localDateTimeValue()); setModalOpen(true); }} disabled={busy}>
           <Radio size={14} /> Update Tracking
         </button>
       )}
@@ -233,7 +233,7 @@ export default function WarehouseTrackingCard({
               <textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)} maxLength={255} required placeholder="Arrived at the New York hub" disabled={busy} />
             </label>
             <label className="field">Event date and time *
-              <input type="datetime-local" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} required disabled={busy} />
+              <input type="datetime-local" step="1" value={occurredAt} onChange={(event) => setOccurredAt(event.target.value)} required disabled={busy} />
             </label>
             <div className="modal-actions">
               <button data-modal-close type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={busy}>Cancel</button>

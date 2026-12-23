@@ -7,6 +7,7 @@ import IssuePhotoGallery from './IssuePhotoGallery';
 import OrderTimeline from '../../orders/OrderTimeline';
 import { useAdminOrderDetail } from '../../../hooks/use-admin-orders';
 import { useIssueRefundable } from '../../../hooks/use-issues';
+import { useStaffNames } from '../../../hooks/use-staff-names';
 import { formatMoney } from '../../../lib/payments';
 import {
   formatDateShort,
@@ -216,6 +217,7 @@ function IssueDetail({
   const open = report.status === 'OPEN';
   const actions = canDecide ? issueActionsFor(report) : [];
   const orderDetail = useAdminOrderDetail(issue.orderId || null);
+  const staffName = useStaffNames([issue.decidedBy]);
   const adminOrder = orderDetail.order;
   const customer = adminOrder?.customerName || issue.customerName;
   const refundable = useIssueRefundable(open && actions.includes('refund') ? issue : null);
@@ -338,7 +340,7 @@ function IssueDetail({
           <div className="issue-detail-resolution">
             <p>
               <em className={`issue-status-text tone-${issueStatusTone(report.status)}`}>{issueStatusLabel(report.status)}</em>
-              {' · '}{formatDateTime(report.decidedAt)}{issue.decidedBy ? ` · by ${issue.decidedBy}` : ''}
+              {' · '}{formatDateTime(report.decidedAt)}{issue.decidedBy ? ` · by ${staffName(issue.decidedBy) ?? 'Loading…'}` : ''}
             </p>
             <span className="issue-detail-label">Message to customer</span>
             <p className="issue-detail-note">{report.resolutionNote || 'No resolution note was provided.'}</p>

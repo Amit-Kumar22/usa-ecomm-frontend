@@ -6,6 +6,7 @@ import { Building2, FileText, RefreshCcw, Store } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import StoreSettingsForm from '../../../components/admin/settings/StoreSettingsForm';
 import CompanySettingsForm from '../../../components/admin/settings/CompanySettingsForm';
+import ExchangeRatesPanel from '../../../components/admin/settings/ExchangeRatesPanel';
 import { useAuth } from '../../../context/AuthContext';
 import { adminPageService } from '../../../services/admin/admin-page.service';
 import type { AdminPageSummary } from '../../../types/page.types';
@@ -18,16 +19,6 @@ const TABS: { id: TabId; label: string; icon: React.ElementType }[] = [
   { id: 'exchange', label: 'Exchange Rates', icon: RefreshCcw },
   { id: 'pages', label: 'Pages', icon: FileText },
 ];
-
-function PlaceholderTab({ title }: { title: string }) {
-  return (
-    <section className="settings-panel" aria-label={title}>
-      <p className="settings-placeholder-text">
-        {title} settings API is not available in the frontend services yet. This section will be connected here without changing the existing setup.
-      </p>
-    </section>
-  );
-}
 
 function PagesTab() {
   const { accessToken } = useAuth();
@@ -115,7 +106,7 @@ function SettingsInner() {
 
       {activeTab === 'store' && <StoreSettingsForm />}
       {activeTab === 'company' && <CompanySettingsForm onDirtyChange={trackCompanyDirty} />}
-      {activeTab === 'exchange' && <PlaceholderTab title="Exchange Rates" />}
+      {activeTab === 'exchange' && <ExchangeRatesPanel />}
       {activeTab === 'pages' && <PagesTab />}
 
       <section className="settings-panel settings-account-panel" aria-label="Admin account">

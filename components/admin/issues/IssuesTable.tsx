@@ -21,6 +21,7 @@ import {
   issueTypeTone,
   shortId,
 } from '../../../lib/issues';
+import { useStaffNames } from '../../../hooks/use-staff-names';
 import type { AdminIssue, IssueAction, IssueItem } from '../../../types/issue.types';
 
 const COLUMN_COUNT = 13;
@@ -84,6 +85,7 @@ export default function IssuesTable({
   onView,
   onAction,
 }: IssuesTableProps) {
+  const staffName = useStaffNames(issues.map((issue) => issue.decidedBy));
   return (
     <>
       <div className="table-wrap issues-table-wrap">
@@ -180,7 +182,7 @@ export default function IssuesTable({
                     </td>
                     <td className="issue-date-cell">{report.decidedAt ? formatDateTime(report.decidedAt) : '—'}</td>
                     <td>
-                      <span className="issue-decided-by" title={issue.decidedBy || undefined}>{issue.decidedBy || '—'}</span>
+                      <span className="issue-decided-by">{issue.decidedBy ? (staffName(issue.decidedBy) ?? '…') : '—'}</span>
                     </td>
                     <td>
                       <div className="row-actions issue-row-actions">

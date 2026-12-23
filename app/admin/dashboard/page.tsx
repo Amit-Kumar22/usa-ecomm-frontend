@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   CalendarDays,
@@ -14,6 +14,7 @@ import {
   TicketCheck,
   TrendingUp,
   Users,
+  ChevronDown,
 } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import DashboardKpiCard, { type DashboardKpi } from '../../../components/admin/dashboard/DashboardKpiCard';
@@ -21,6 +22,7 @@ import {
   DashboardOrderReports,
   DashboardTopProducts,
 } from '../../../components/admin/dashboard/DashboardReports';
+import DateRangePopup, { formatRangeDay } from '../../../components/admin/dashboard/DateRangePopup';
 import styles from '../../../components/admin/dashboard/AdminDashboard.module.css';
 import { useAuth } from '../../../context/AuthContext';
 import { formatMoney } from '../../../lib/payments';
@@ -122,6 +124,25 @@ function DashboardInner() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
+  // The range is chosen in a popup on this page; nothing changes until Apply.
+  const [rangePopupOpen, setRangePopupOpen] = useState(false);
+  const rangeTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const closeRangePopup = useCallback(() => {
+    setRangePopupOpen(false);
+    window.setTimeout(() => rangeTriggerRef.current?.focus(), 0);
+  }, []);
+  const applyRange = (nextRange: AdminDashboardRange, nextFrom: string, nextTo: string) => {
+    if (nextRange === 'CUSTOM') {
+      setFrom(nextFrom);
+      setTo(nextTo);
+    }
+    setRange(nextRange);
+    setRangePopupOpen(false);
+    window.setTimeout(() => rangeTriggerRef.current?.focus(), 0);
+  };
+  const rangeLabel = range === 'CUSTOM' && from && to
+    ? `${formatRangeDay(from)} – ${formatRangeDay(to)}`
+    : rangeOptions.find((option) => option.value === range)?.label ?? 'Select range';
 
   const customRangeError = useMemo(() => {
     if (range !== 'CUSTOM') return '';
@@ -201,45 +222,22 @@ function DashboardInner() {
           <p className={`page-sub ${styles.pageSub}`}>Business overview for the selected reporting period.</p>
         </div>
         <div className={styles.toolbar}>
-          <label className={styles.filterField}>
-            Date range
-            <select
-              className={styles.rangeSelect}
-              value={range}
-              onChange={(event) => setRange(event.target.value as AdminDashboardRange)}
-              aria-label="Dashboard date range"
+          <div className={styles.filterField}>
+            <span id="dashboard-range-label">Date range</span>
+            <button
+              ref={rangeTriggerRef}
+              type="button"
+              className={styles.rangeTrigger}
+              onClick={() => setRangePopupOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={rangePopupOpen}
+              aria-labelledby="dashboard-range-label dashboard-range-value"
             >
-              {rangeOptions.map((option) => (
-                <option key={option.value} value={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </label>
-          {range === 'CUSTOM' && (
-            <div className={styles.dateFields}>
-              <label className={`${styles.filterField} ${styles.dateField}`}>
-                From
-                <input
-                  type="date"
-                  value={from}
-                  max={to || undefined}
-                  aria-label="Custom range start date"
-                  aria-invalid={Boolean(customRangeError)}
-                  onChange={(event) => setFrom(event.target.value)}
-                />
-              </label>
-              <label className={`${styles.filterField} ${styles.dateField}`}>
-                To
-                <input
-                  type="date"
-                  value={to}
-                  min={from || undefined}
-                  aria-label="Custom range end date"
-                  aria-invalid={Boolean(customRangeError)}
-                  onChange={(event) => setTo(event.target.value)}
-                />
-              </label>
-            </div>
-          )}
+              <CalendarDays size={14} aria-hidden="true" />
+              <span id="dashboard-range-value">{rangeLabel}</span>
+              <ChevronDown size={14} aria-hidden="true" />
+            </button>
+          </div>
           <button
             type="button"
             className={`btn ghost small ${styles.refreshButton}`}
@@ -249,11 +247,18 @@ function DashboardInner() {
             <RefreshCw size={14} className={loading ? 'spin' : undefined} />
             Refresh
           </button>
-          {range === 'CUSTOM' && customRangeError && (
-            <span className={styles.validation} role="alert">{customRangeError}</span>
-          )}
         </div>
       </div>
+
+      <DateRangePopup
+        open={rangePopupOpen}
+        options={rangeOptions}
+        range={range}
+        from={from}
+        to={to}
+        onApply={applyRange}
+        onClose={closeRangePopup}
+      />
 
       {data && (
         <div className={styles.periodLine} aria-live="polite">

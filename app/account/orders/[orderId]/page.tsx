@@ -12,6 +12,7 @@ import {
   MapPin,
   Package,
   RefreshCw,
+  Truck,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
@@ -21,7 +22,7 @@ import { formatOrderMoney, humanizeOrderStatus, safeTrackingUrl } from '../../..
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../../services/order.service';
 import { publicProductService } from '../../../../services/public/public-product.service';
 import type { Money } from '../../../../types/category.types';
-import type { OrderDetailsResponse, OrderItem, OrderPricingBreakdown } from '../../../../types/order.types';
+import type { OrderDetailsResponse, OrderItem, OrderPricingBreakdown, OrderShipment } from '../../../../types/order.types';
 
 function errorStatus(error: unknown): number | undefined {
   if (error && typeof error === 'object' && 'status' in error && typeof error.status === 'number') {
@@ -32,6 +33,72 @@ function errorStatus(error: unknown): number | undefined {
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.';
+}
+
+function formatTrackingDateTime(value?: string | null): { date: string; time: string } | null {
+  if (!value) return null;
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return {
+    date: parsed.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+    time: parsed.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+  };
+}
+
+function CustomerShipmentCard({ shipment, index, total }: { shipment: OrderShipment; index: number; total: number }) {
+  const trackingUrl = safeTrackingUrl(shipment.trackingUrl);
+  const events = Array.isArray(shipment.events)
+    ? [...shipment.events].sort((left, right) => {
+      const leftTime = left.occurredAt ? new Date(left.occurredAt).getTime() : 0;
+      const rightTime = right.occurredAt ? new Date(right.occurredAt).getTime() : 0;
+      return (Number.isNaN(rightTime) ? 0 : rightTime) - (Number.isNaN(leftTime) ? 0 : leftTime);
+    })
+    : [];
+  const kind = (shipment.kind || '').toUpperCase();
+
+  return (
+    <article className="orders-customer-shipment">
+      <div className="orders-customer-shipment-head">
+        <div>
+          <strong>{shipment.carrier?.trim() || 'Carrier not available'}</strong>
+          <span className="muted">
+            {total > 1 ? `Parcel ${index + 1}` : 'Parcel'}
+            {kind === 'RESHIP' ? ' · Replacement' : ''}
+          </span>
+        </div>
+        {shipment.status && <span className="orders-customer-shipment-status">{humanizeOrderStatus(shipment.status)}</span>}
+      </div>
+      <dl className="orders-customer-shipment-facts">
+        <div><dt>Tracking number</dt><dd>{shipment.trackingNumber?.trim() || 'Not available yet'}</dd></div>
+        {shipment.shippedAt && <div><dt>Shipped</dt><dd>{formatCompactOrderDate(shipment.shippedAt, true)}</dd></div>}
+        {shipment.deliveredAt && <div><dt>Delivered</dt><dd>{formatCompactOrderDate(shipment.deliveredAt, true)}</dd></div>}
+      </dl>
+      {trackingUrl && (
+        <a className="orders-customer-shipment-link" href={trackingUrl} target="_blank" rel="noopener noreferrer">Track with courier</a>
+      )}
+      {events.length > 0 ? (
+        <ol className="orders-customer-tracking-timeline" aria-label="Tracking events">
+          {events.map((event, eventIndex) => {
+            const when = formatTrackingDateTime(event.occurredAt);
+            const title = event.status ? humanizeOrderStatus(event.status) : 'Update';
+            return (
+              <li key={`${event.occurredAt || 'event'}-${eventIndex}`} className={eventIndex === 0 ? 'is-latest' : ''}>
+                <span className="orders-customer-tracking-dot" aria-hidden="true" />
+                <div>
+                  <strong>{title}</strong>
+                  {event.description && event.description !== title && <p>{event.description}</p>}
+                  <span className="orders-customer-tracking-meta">
+                    {event.location && <span><MapPin size={11} aria-hidden="true" /> {event.location}</span>}
+                    {when && <time dateTime={event.occurredAt || undefined}>{when.date} · {when.time}</time>}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <p className="orders-muted-note">No tracking updates yet.</p>}
+    </article>
+  );
 }
 
 function formatCompactOrderDate(value?: string | null, includeYear = false): string {
@@ -262,6 +329,7 @@ export default function OrderDetailsPage() {
   const currentStatus = (order?.status || '').toUpperCase();
   const activeStage = progressStages.findIndex((stage) => stage.statuses.includes(currentStatus));
   const trackingShipment = detail?.shipments?.find((shipment) => shipment.trackingNumber || shipment.trackingUrl);
+  const shipments = Array.isArray(detail?.shipments) ? detail?.shipments ?? [] : [];
   const paymentStatus = (order?.paymentStatus || '').toUpperCase();
 
   async function submitCancellation(event: FormEvent<HTMLFormElement>) {
@@ -487,10 +555,26 @@ export default function OrderDetailsPage() {
           />
         </section>
 
+        {shipments.length > 0 && (
+          <section className="account-card orders-section orders-shipments-section">
+            <div className="orders-section-heading"><Truck size={15} /><h2>Shipment tracking</h2></div>
+            <div className="orders-customer-shipments">
+              {shipments.map((shipment, index) => (
+                <CustomerShipmentCard
+                  key={shipment.shipmentId || `${shipment.trackingNumber || 'shipment'}-${index}`}
+                  shipment={shipment}
+                  index={index}
+                  total={shipments.length}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
         <OrderIssuesSection orderId={orderId} />
 
         <section className="account-card orders-section orders-address-section">
-          <div className="orders-section-heading"><MapPin size={15} /><h2>Delivered to</h2></div>
+          <div className="orders-section-heading"><MapPin size={15} /><h2>{currentStatus === 'DELIVERED' ? 'Delivered To' : 'Ship To'}</h2></div>
           <div className="orders-address">
             <strong>{address?.fullName || '—'}</strong>
             {addressLines.length ? addressLines.map((line, index) => (

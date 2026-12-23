@@ -609,3 +609,254 @@
     transform: none;
   }
 }
+
+/* ---------- Date range trigger + popup ---------- */
+.rangeTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 150px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid #e5d4bd;
+  border-radius: 7px;
+  background: #fff;
+  color: #2a1e1a;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rangeTrigger > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rangeTrigger:hover,
+.rangeTrigger[aria-expanded="true"] {
+  border-color: currentColor;
+}
+
+/* Above the sticky admin header and sidebar; centred and never taller than the screen. */
+.rangeBackdrop {
+  z-index: 1200 !important;
+  padding: 16px !important;
+}
+
+.rangeModal {
+  display: grid;
+  gap: 12px;
+  width: min(380px, calc(100vw - 32px)) !important;
+  max-width: none !important;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  padding: 16px 18px !important;
+  margin: 0 !important;
+  outline: none;
+}
+
+.rangeModalHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.rangeModalHead h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.rangeModalHead p {
+  margin: 3px 0 0;
+  font-size: 12px;
+}
+
+.rangeModalClose {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.rangePresets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rangePreset {
+  padding: 5px 10px;
+  border: 1px solid var(--line, #E8DCC8);
+  border-radius: 999px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.rangePreset:hover {
+  border-color: var(--green, #7A2430);
+}
+
+.rangePresetActive,
+.rangePresetActive:hover {
+  border-color: var(--green, #7A2430);
+  background: var(--green, #7A2430);
+  color: #fff;
+}
+
+.rangeSummary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.rangeSummaryField {
+  display: grid;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--line, #E8DCC8);
+  border-radius: 8px;
+  min-width: 0;
+}
+
+.rangeSummaryField span {
+  color: var(--muted, #6b7280);
+  font-size: 11px;
+}
+
+.rangeSummaryField strong {
+  font-size: 13px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.calendar {
+  display: grid;
+  gap: 6px;
+}
+
+.calendarHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.calendarHead strong {
+  font-size: 13.5px;
+}
+
+.calendarNav {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+
+.calendarNav:disabled {
+  opacity: .35;
+  cursor: not-allowed;
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px 0;
+}
+
+.calendarWeekday {
+  padding: 2px 0 4px;
+  color: var(--muted, #6b7280);
+  font-size: 11px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendarDay {
+  height: 34px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.calendarDay:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--green, #7A2430) 10%, transparent);
+}
+
+.calendarDay:disabled {
+  opacity: .3;
+  cursor: not-allowed;
+}
+
+.calendarToday {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.calendarInRange {
+  border-radius: 0;
+  background: color-mix(in srgb, var(--green, #7A2430) 12%, transparent);
+}
+
+.calendarEdge,
+.calendarEdge:hover:not(:disabled) {
+  background: var(--green, #7A2430);
+  color: #fff;
+  font-weight: 700;
+}
+
+.calendarHint {
+  margin: 0;
+  color: var(--muted, #6b7280);
+  font-size: 11.5px;
+}
+
+.rangeModal .validation {
+  width: auto;
+}
+
+.rangeModalFoot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (max-width: 480px) {
+  .rangeModal {
+    padding: 14px !important;
+  }
+
+  .calendarDay {
+    height: 32px;
+  }
+
+  .rangeModalFoot .btn {
+    flex: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .rangeTrigger {
+    width: 100%;
+  }
+}
