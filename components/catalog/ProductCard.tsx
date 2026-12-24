@@ -8,7 +8,8 @@ import NotifyMeButton from '../stock-alerts/NotifyMeButton';
 import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
 import type { ProductSummary } from '../../types/product.types';
-import { discountPercent, formatMoney } from '../../lib/catalog';
+import { discountPercent } from '../../lib/catalog';
+import { useCurrency } from '../../context/CurrencyContext';
 
 export default function ProductCard({
   product,
@@ -22,6 +23,7 @@ export default function ProductCard({
   const discount = discountPercent(product.price, product.compareAtPrice);
   const { isWishlisted, toggle } = useWishlist();
   const { items: cartItems } = useCart();
+  const { format: formatMoney } = useCurrency();
   const liked = isWishlisted(product.publicId);
   // Units of this product in the cart, across all its variants. The card's stepper
   // only covers the default variant, so other variants (e.g. a different pack size

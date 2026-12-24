@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '../../../context/AuthContext';
+import { useCurrency } from '../../../context/CurrencyContext';
 import { paymentService, PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY, PENDING_PAYPAL_ORDER_STORAGE_KEY } from '../../../services/payment.service';
 import { newIdempotencyKey } from '../../../lib/payments';
 import type { PaymentStatus } from '../../../types/payment.types';
@@ -21,17 +22,13 @@ function getTrustedPayPalApprovalUrl(value: string): string | null {
   }
 }
 
-function formatMoney(m?: { amount: string; currency: string } | null) {
-  if (!m) return '—';
-  const num = Number(m.amount);
-  const value = Number.isFinite(num) ? num.toFixed(2) : m.amount;
-  return m.currency && m.currency !== 'USD' ? `${m.currency} ${value}` : `$${value}`;
-}
-
 export default function PaymentPage() {
   const params = useParams<{ orderId: string }>();
   const orderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
   const { accessToken, loading: authLoading } = useAuth();
+  const { format: formatEstimate, formatCharge, isConverted, option: currencyOption } = useCurrency();
+  // PayPal is charged the order's own amount and currency; the display currency is only an estimate.
+  const formatMoney = (m?: Parameters<typeof formatCharge>[0]) => formatCharge(m) || '—';
 
   const [status, setStatus] = useState<PaymentStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -150,6 +147,12 @@ export default function PaymentPage() {
               : 'Payment confirmation is in progress. Please wait before trying again.'}</p>
           ) : (
             <p className="payment-message">You will be redirected to PayPal to approve this payment.</p>
+          )}
+          {isConverted && status?.total && (
+            <p className="currency-charge-note">
+              PayPal charges <b>{formatCharge(status.total)}</b> (about {formatEstimate(status.total)}).
+              {' '}Your bank or card may convert this to {currencyOption.code} at its own rate.
+            </p>
           )}
           {status?.payableUntil && !paid && <p className="payment-expiry">Pay before {new Date(status.payableUntil).toLocaleString()}</p>}
           {status?.payment?.failureReason && <p className="payment-failure">{status.payment.failureReason}</p>}

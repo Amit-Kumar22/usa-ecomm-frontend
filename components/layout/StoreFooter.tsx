@@ -19,34 +19,11 @@ import type {
   PublicPageSummary,
   PublicStoreInfo,
 } from '../../types/store.types';
+import { useCurrency } from '../../context/CurrencyContext';
 
 interface StoreFooterProps {
   initialPages?: PublicPageSummary[];
   initialStore?: PublicStoreInfo | null;
-}
-
-function formatStoreMoney(money?: Money | null): string | null {
-  if (!money) return null;
-  const amount =
-    typeof money.amount === 'string' && money.amount.trim()
-      ? Number(money.amount)
-      : Number.NaN;
-  const numeric = Number.isFinite(amount)
-    ? amount
-    : typeof money.amountMinor === 'number' && Number.isFinite(money.amountMinor)
-      ? money.amountMinor / 100
-      : Number.NaN;
-  if (!Number.isFinite(numeric)) return null;
-
-  const currency = (money.currency || 'USD').toUpperCase();
-  try {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency,
-    }).format(numeric);
-  } catch {
-    return `${currency} ${money.amount}`;
-  }
 }
 
 function isZeroMoney(money?: Money | null): boolean {
@@ -67,6 +44,7 @@ export default function StoreFooter({
   initialPages,
   initialStore,
 }: StoreFooterProps) {
+  const { format, currency: displayCurrency } = useCurrency();
   const [pages, setPages] = useState<PublicPageSummary[]>(() =>
     Array.isArray(initialPages)
       ? initialPages.filter((p) => p.exists === true && p.published === true)
@@ -128,8 +106,8 @@ export default function StoreFooter({
   const supportEmail = store?.supportEmail?.trim() || null;
   const supportWhatsapp = store?.supportWhatsapp?.trim() || null;
   const whatsappUrl = buildWhatsappUrl(supportWhatsapp);
-  const minOrderFormatted = formatStoreMoney(store?.minOrderValue);
-  const freeShippingFormatted = formatStoreMoney(store?.freeShippingThreshold);
+  const minOrderFormatted = format(store?.minOrderValue) || null;
+  const freeShippingFormatted = format(store?.freeShippingThreshold) || null;
   const hasMinOrder = Boolean(store?.minOrderValue && minOrderFormatted);
   const hasFreeShipping = Boolean(
     store?.freeShippingThreshold && freeShippingFormatted,
@@ -303,7 +281,7 @@ export default function StoreFooter({
       <div className="wrap footer-bottom">
         <span>© {new Date().getFullYear()} Bihari Bazaar. All rights reserved.</span>
         <span>
-          {currency ? `Prices in ${currency} · ` : ''}
+          {currency ? `Prices in ${displayCurrency} · ` : ''}
           Ships to all 50 US states
         </span>
       </div>

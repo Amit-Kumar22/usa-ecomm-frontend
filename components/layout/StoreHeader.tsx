@@ -8,6 +8,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { AuthNavbarLink } from '../auth/AuthNavbarLink';
 import NotificationBell from '../notifications/NotificationBell';
+import CurrencySelector from './CurrencySelector';
+import { useCurrency } from '../../context/CurrencyContext';
 import { isAdminPath } from '../../lib/areaAccess';
 
 interface StoreHeaderProps {
@@ -30,6 +32,7 @@ function StoreHeaderContent({
   onSearchSubmit,
 }: StoreHeaderProps) {
   const { count: cartCount } = useCart();
+  const { formatUsd } = useCurrency();
   const { requireAuth, isAuthenticated } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -68,7 +71,7 @@ function StoreHeaderContent({
       <div className="announcement-bar">
         <div className="announcement-inner">
           <span>✦ Authentic Flavours of Bihar, Delivered Across the USA ✦</span>
-          <span className="announcement-extra">Free Shipping on Orders Over $49</span>
+          <span className="announcement-extra">Free Shipping on Orders Over {formatUsd(49)}</span>
         </div>
       </div>
 
@@ -96,6 +99,7 @@ function StoreHeaderContent({
 
         <div className="actions">
           <Link className="nav-shop-all" href="/shop">Shop All</Link>
+          <CurrencySelector />
           <button type="button" className="action-icon" aria-label="Wishlist" onClick={() => requireAuth(() => router.push('/account/wishlist'))}>
             <Heart size={18} />
             <span>Wishlist</span>

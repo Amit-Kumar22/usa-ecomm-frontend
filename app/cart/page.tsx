@@ -7,13 +7,7 @@ import { useCart } from '../../context/CartContext';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import StoreHeader from '../../components/layout/StoreHeader';
-
-function formatMoney(m?: { amount: string; currency: string } | null) {
-  if (!m) return '';
-  const num = Number(m.amount);
-  const value = Number.isFinite(num) ? num.toFixed(2) : m.amount;
-  return m.currency && m.currency !== 'USD' ? `${m.currency} ${value}` : `$${value}`;
-}
+import { useCurrency } from '../../context/CurrencyContext';
 
 const ISSUE_LABELS: Record<string, string> = {
   PRICE_CHANGED: 'Price changed',
@@ -26,6 +20,7 @@ const ISSUE_LABELS: Record<string, string> = {
 export default function CartPage() {
   const { items, count, subtotal, readyForCheckout, loading, error, updateItem, removeItem, clear, acceptPrices, refresh } = useCart();
   const { requireAuth } = useAuth();
+  const { format: formatMoney, isConverted, formatCharge } = useCurrency();
   const router = useRouter();
   const [clearConfirm, setClearConfirm] = useState(false);
 
@@ -147,6 +142,11 @@ export default function CartPage() {
         <div className="summary-line"><span>Subtotal ({count} items)</span><b>{formatMoney(subtotal)}</b></div>
         <div className="summary-line"><span>Shipping, duty and tax</span><span>At checkout</span></div>
         <p className="cart-summary-note">Add more for free shipping</p>
+        {isConverted && subtotal && (
+          <p className="currency-charge-note">
+            Prices shown are estimates. Your order is charged in USD (subtotal <b>{formatCharge(subtotal)}</b>).
+          </p>
+        )}
 
         {hasPriceChanges && (
           <div style={{ marginTop: 12 }}>

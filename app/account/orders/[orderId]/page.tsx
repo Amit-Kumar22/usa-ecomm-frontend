@@ -18,7 +18,8 @@ import {
 import { useAuth } from '../../../../context/AuthContext';
 import OrderIssuesSection from '../../../../components/orders/issues/OrderIssuesSection';
 import { issueReportingWindow } from '../../../../lib/issues';
-import { formatOrderMoney, humanizeOrderStatus, safeTrackingUrl } from '../../../../lib/orders';
+import { humanizeOrderStatus, safeTrackingUrl } from '../../../../lib/orders';
+import { useCurrency } from '../../../../context/CurrencyContext';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../../services/order.service';
 import { publicProductService } from '../../../../services/public/public-product.service';
 import type { Money } from '../../../../types/category.types';
@@ -113,10 +114,11 @@ function formatCompactOrderDate(value?: string | null, includeYear = false): str
 }
 
 function AmountRow({ label, value, total = false }: { label: string; value?: Money | null; total?: boolean }) {
+  const { format } = useCurrency();
   return (
     <div className={`orders-amount-row ${total ? 'orders-amount-total' : ''}`}>
       <span>{label}</span>
-      <strong>{formatOrderMoney(value)}</strong>
+      <strong>{format(value) || '—'}</strong>
     </div>
   );
 }
@@ -136,6 +138,7 @@ function PricingBreakdown({
   total?: Money | null;
   totalLabel: string;
 }) {
+  const { formatCharge, isConverted, option } = useCurrency();
   const rows = [
     { label: 'Items', value: pricing?.itemsSubtotal, showZero: true },
     { label: 'Shipping', value: pricing?.shippingFee, showZero: true },
@@ -146,11 +149,17 @@ function PricingBreakdown({
     { label: 'Customs fees', value: pricing?.customsFees },
     { label: 'Sales tax', value: pricing?.salesTax },
   ].filter((row) => row.value && (row.showZero || hasNonZeroAmount(row.value)));
+  const grandTotal = pricing?.total ?? total;
 
   return (
     <div className="orders-pricing-list">
       {rows.map(({ label, value }) => <AmountRow key={label} label={label} value={value} />)}
-      <AmountRow label={totalLabel} value={pricing?.total ?? total} total />
+      <AmountRow label={totalLabel} value={grandTotal} total />
+      {isConverted && grandTotal && (
+        <p className="currency-charge-note">
+          Order amount: <b>{formatCharge(grandTotal)}</b>. Amounts in {option.code} are estimates at today&apos;s rate.
+        </p>
+      )}
     </div>
   );
 }
@@ -164,6 +173,7 @@ function OrderItemCard({
   imageUrl?: string;
   canReview: boolean;
 }) {
+  const { format } = useCurrency();
   const reviewHref = item.productId
     ? `/account/reviews?${new URLSearchParams({
       productId: item.productId,
@@ -193,7 +203,7 @@ function OrderItemCard({
             <h3>{item.productName || 'Product name unavailable'}</h3>
           </div>
           <div className="orders-item-purchase">
-            <strong>{formatOrderMoney(item.netAmount)}</strong>
+            <strong>{format(item.netAmount) || '—'}</strong>
             {canReview && reviewHref && (
               <Link className="orders-item-review" href={reviewHref}>Write review</Link>
             )}

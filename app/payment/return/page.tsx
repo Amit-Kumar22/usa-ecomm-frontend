@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { useCurrency } from '../../../context/CurrencyContext';
 import StoreHeader from '../../../components/layout/StoreHeader';
 import {
   paymentService,
@@ -35,6 +36,7 @@ function formatMoney(m?: { amount: string; currency: string } | null): string {
 
 export default function PayPalReturnPage() {
   const { accessToken, loading: authLoading } = useAuth();
+  const { format: formatEstimate, isConverted } = useCurrency();
   const [identifiersReady, setIdentifiersReady] = useState(false);
   const [orderId, setOrderId] = useState('');
   const [orderNumber, setOrderNumber] = useState('');
@@ -250,7 +252,7 @@ export default function PayPalReturnPage() {
               <p>Your payment has been confirmed by the backend.</p>
               <p>Order number: <b>{status?.orderNumber || orderNumber || orderId}</b></p>
               <p>Payment status: <b>{status?.payment?.status || status?.orderStatus}</b></p>
-              <p>Total: <b>{formatMoney(status?.total)}</b></p>
+              <p>Total: <b>{formatMoney(status?.total)}</b>{isConverted && status?.total && <> (≈ {formatEstimate(status.total)})</>}</p>
               <div className="checkout-success-actions">
                 <Link className="btn primary" href={`/account/orders/${encodeURIComponent(orderId)}`}>View Order Details</Link>
                 <Link className="btn ghost" href="/products">Continue Shopping</Link>

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { FlatCategory } from '../../lib/catalog';
+import { useCurrency } from '../../context/CurrencyContext';
 import {
   PUBLIC_PRODUCT_GENDERS,
   type PublicCatalogFilterOption,
@@ -167,6 +168,8 @@ export default function CatalogFilters({
   onGenderChange,
   onRetryApparelFacets,
 }: CatalogFiltersProps) {
+  // Price filters are sent to the API in USD, whatever the display currency.
+  const { isConverted } = useCurrency();
   const [search, setSearch] = useState(values.q);
   const [minInput, setMinInput] = useState(values.minPrice);
   const [maxInput, setMaxInput] = useState(values.maxPrice);
@@ -305,7 +308,7 @@ export default function CatalogFilters({
 
       <div className="filter-block filter-price-block">
         <div className="filter-block-head">
-          <span>Price</span>
+          <span>{isConverted ? 'Price (USD)' : 'Price'}</span>
           {(values.minPrice || values.maxPrice) && (
             <button type="button" className="filter-reset" onClick={() => onPriceApply('', '')}>
               Reset

@@ -18,10 +18,10 @@ import {
   categoryHref,
   clampQuantity,
   discountPercent,
-  formatMoney,
   stockLabel,
   stockTone,
 } from '../../lib/catalog';
+import { useCurrency } from '../../context/CurrencyContext';
 import type { ProductDetail, ProductSummary, NutritionFacts } from '../../types/product.types';
 import type { CategoryRef } from '../../types/category.types';
 import type { ProductVariant } from '../../types/variant.types';
@@ -176,6 +176,7 @@ export default function ProductDetailClient({
 }) {
   const router = useRouter();
   const { items } = useCart();
+  const { format: formatMoney } = useCurrency();
   const { isWishlisted, toggle } = useWishlist();
   const { activeAlertFor } = useStockAlerts();
   const wishlisted = isWishlisted(product.publicId);

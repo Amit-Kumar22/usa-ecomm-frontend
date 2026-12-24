@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { formatOrderMoney, humanizeOrderStatus, orderStatusTone, paymentStatusTone } from '../../../lib/orders';
+import { humanizeOrderStatus, orderStatusTone, paymentStatusTone } from '../../../lib/orders';
+import { useCurrency } from '../../../context/CurrencyContext';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../services/order.service';
 import { publicProductService } from '../../../services/public/public-product.service';
 import type { OrderListResponse } from '../../../types/order.types';
@@ -33,6 +34,7 @@ function formatOrderListDate(value?: string | null): string {
 }
 
 export default function OrdersPage() {
+  const { format, formatCharge, isConverted } = useCurrency();
   const { accessToken, logout } = useAuth();
   const [response, setResponse] = useState<OrderListResponse | null>(null);
   const [page, setPage] = useState(0);
@@ -179,7 +181,7 @@ export default function OrdersPage() {
                 <div className="orders-list-side">
                   <div className="orders-total">
                     <small>Total</small>
-                    <strong>{formatOrderMoney(order.total)}</strong>
+                    <strong title={isConverted ? `Charged ${formatCharge(order.total)}` : undefined}>{format(order.total) || '—'}</strong>
                   </div>
                   {['PENDING', 'UNPAID'].includes(order.paymentStatus.toUpperCase())
                     && !['CANCELLED', 'EXPIRED'].includes(order.status.toUpperCase()) ? (

@@ -32701,3 +32701,196 @@ body .storefront-theme .detail-main-image .detail-main-zoom:focus-visible img {
   .admin-content .exchange-rates-actions .btn { flex: 1 1 auto; justify-content: center; }
   .admin-content .exchange-rates-pagination { justify-content: center; }
 }
+
+/* ==========================================================================
+   Currency selector (navbar). Scoped under .currency-selector so the header's
+   generic ".actions button/span" rules above do not restyle it.
+   ========================================================================== */
+.storefront-theme .site-header .topbar .actions > .currency-selector,
+.currency-selector {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 34px;
+  min-height: 0;
+  width: auto;
+  padding: 0 9px 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: #4A141C;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+  transition: border-color .15s ease, box-shadow .15s ease, background .15s ease;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger:hover,
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger[aria-expanded="true"] {
+  border-color: var(--green);
+  background: #FFFCF7;
+  box-shadow: 0 3px 10px rgba(74, 20, 28, 0.08);
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger:focus-visible {
+  outline: 2px solid var(--saffron);
+  outline-offset: 2px;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger-symbol {
+  display: inline;
+  color: var(--green);
+  font-weight: 700;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger-code {
+  display: inline;
+  letter-spacing: .01em;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger-arrow {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 13px !important;
+  height: 13px !important;
+  margin-left: 1px;
+  color: var(--muted);
+  transition: transform .18s ease;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger-arrow.open { transform: rotate(180deg); }
+
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 70;
+  width: 212px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 30px rgba(74, 20, 28, 0.14);
+  animation: pop .16s ease;
+  white-space: normal;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-menu-title {
+  margin: 0;
+  padding: 6px 8px 5px;
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  color: var(--ink);
+  cursor: pointer;
+  transition: background .14s ease, color .14s ease;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option:hover,
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option:focus-visible {
+  background: var(--cream);
+  outline: none;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option.selected { background: #F6ECE0; }
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option-symbol {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #FFFCF7;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option-text {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option-text b {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option-text small {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-option-check {
+  flex: 0 0 auto;
+  width: 14px !important;
+  height: 14px !important;
+  color: var(--green);
+}
+.storefront-theme .site-header .topbar .actions .currency-selector .currency-menu-note {
+  margin: 4px 0 0;
+  padding: 6px 8px 4px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+@media (max-width: 1024px) {
+  .storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger { height: 32px; padding: 0 8px 0 9px; font-size: 12px; }
+}
+@media (max-width: 720px) {
+  .storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger { height: 30px; padding: 0 6px 0 8px; gap: 2px; font-size: 11.5px; }
+  .storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger-symbol { display: none; }
+  .storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger-arrow { width: 12px !important; height: 12px !important; }
+  .storefront-theme .site-header .topbar .actions .currency-selector .currency-menu { width: 200px; }
+}
+@media (max-width: 380px) {
+  .storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger { padding: 0 6px; font-size: 11px; }
+  .storefront-theme .site-header .topbar .actions .currency-selector .currency-trigger-arrow { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .storefront-theme .site-header .topbar .actions .currency-selector .currency-menu { animation: none; }
+}
+
+/* Note under converted checkout and payment totals: what is actually charged. */
+.currency-charge-note {
+  margin: 10px 0 0;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--cream);
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+.currency-charge-note b { color: var(--ink); }

@@ -4,6 +4,7 @@ import React from 'react';
 import { usePathname } from 'next/navigation';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
+import { CurrencyProvider } from '../context/CurrencyContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { StockAlertProvider } from '../context/StockAlertContext';
@@ -34,6 +35,7 @@ function Storefront({
 
   return (
     <StorefrontGate>
+      <CurrencyProvider>
       <NotificationProvider>
         <CartProvider>
           <WishlistProvider>
@@ -52,6 +54,7 @@ function Storefront({
           </WishlistProvider>
         </CartProvider>
       </NotificationProvider>
+      </CurrencyProvider>
     </StorefrontGate>
   );
 }

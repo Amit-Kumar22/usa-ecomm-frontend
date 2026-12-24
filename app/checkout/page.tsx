@@ -16,6 +16,7 @@ import AddressFormModal from '../../components/address/AddressFormModal';
 import AddressTypeIcon from '../../components/address/AddressTypeIcon';
 import DeleteAddressDialog from '../../components/address/DeleteAddressDialog';
 import StoreHeader from '../../components/layout/StoreHeader';
+import { useCurrency } from '../../context/CurrencyContext';
 import ProtectedRoute from '../../components/auth/ProtectedRoute';
 import {
   addressErrorMessage,
@@ -25,13 +26,6 @@ import {
 } from '../../lib/address';
 import { useAddressForm } from '../../hooks/use-address-form';
 import type { Address, CheckoutPreview, Order } from '../../types/checkout.types';
-
-function formatMoney(m?: { amount: string; currency: string } | null) {
-  if (!m) return '';
-  const num = Number(m.amount);
-  const value = Number.isFinite(num) ? num.toFixed(2) : m.amount;
-  return m.currency && m.currency !== 'USD' ? `${m.currency} ${value}` : `$${value}`;
-}
 
 function moneyAmount(m?: { amount: string } | null) {
   const n = Number(m?.amount ?? 0);
@@ -45,6 +39,7 @@ const SERVICE_OPTIONS = [
 
 function CheckoutPageInner() {
   const { accessToken } = useAuth();
+  const { format: formatMoney, formatCharge, isConverted, option: currencyOption } = useCurrency();
   const { refresh: refreshCart } = useCart();
   const router = useRouter();
 
@@ -356,7 +351,7 @@ function CheckoutPageInner() {
               </div>
               <div>
                 <small>Total</small>
-                <b>{formatMoney(order.pricing?.total)}</b>
+                <b>{formatCharge(order.pricing?.total)}</b>
               </div>
             </div>
             {order.payment?.expiresAt && (
@@ -691,6 +686,12 @@ function CheckoutPageInner() {
                   <div className="checkout-summary-row"><span>Sales tax</span><span>{formatMoney(pricing.salesTax)}</span></div>
                 )}
                 <div className="checkout-summary-row total"><span>Total</span><span>{formatMoney(pricing.total)}</span></div>
+                {isConverted && (
+                  <p className="currency-charge-note">
+                    You will be charged <b>{formatCharge(pricing.total)}</b> via PayPal.
+                    {' '}{currencyOption.code} amounts are estimates for reference only.
+                  </p>
+                )}
               </div>
             )}
             <button
