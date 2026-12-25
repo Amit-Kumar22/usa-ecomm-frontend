@@ -212,8 +212,26 @@ export function canResumeOrder(status?: string | null): boolean {
   return status === 'ON_HOLD';
 }
 
+/**
+ * POST /admin/orders/{id}/status-override: "Before shipping, only PAID, PROCESSING, PACKED and
+ * ON_HOLD are possible; after shipping, only shipped statuses, and the parcel changes too."
+ * The backend still validates every override.
+ */
+const OVERRIDE_PRE_SHIP_TARGETS = ['PAID', 'PROCESSING', 'PACKED', 'ON_HOLD'];
+const SHIPPED_ORDER_STATUSES = new Set<string>([
+  'SHIPPED',
+  'IN_TRANSIT',
+  'CUSTOMS_CLEARANCE',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'DELIVERY_FAILED',
+  'RETURNED_TO_ORIGIN',
+]);
+/** Cancelled, refunded and expired orders are closed; an override cannot reopen them. */
+const NOT_OVERRIDABLE_STATUSES = new Set<string>(['CANCELLED', 'REFUNDED', 'EXPIRED']);
+
 export function canOverrideOrder(status?: string | null): boolean {
-  return status ? !TERMINAL_ORDER_STATUSES.has(status) : false;
+  return status ? !NOT_OVERRIDABLE_STATUSES.has(status) : false;
 }
 
 export type OrderRole = 'SUPPORT' | 'ADMIN' | 'SUPER_ADMIN' | 'NONE';
@@ -262,9 +280,11 @@ export function permissionDeniedMessage(action: string, permissions: OrderPermis
   return `Only a Super Admin can ${action}.`;
 }
 
-/** Returns the statuses a Super Admin may pick for a manual override. */
+/** The statuses a Super Admin may pick for a manual override, by whether the order has shipped. */
 export function overrideStatusOptions(current?: string | null): { value: AdminOrderStatus; label: string }[] {
-  return ORDER_STATUS_OPTIONS.filter((option) => option.value !== current);
+  const shipped = Boolean(current && SHIPPED_ORDER_STATUSES.has(current));
+  return ORDER_STATUS_OPTIONS.filter((option) => option.value !== current
+    && (shipped ? SHIPPED_ORDER_STATUSES.has(option.value) : OVERRIDE_PRE_SHIP_TARGETS.includes(option.value)));
 }
 
 export function buildOrderQueryRecord(
@@ -288,8 +308,8 @@ export function buildOrderQueryRecord(
 }
 
 export function orderCsvFilename(now: Date = new Date()): string {
-  const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-  return `orders-${stamp}.csv`;
+  const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return `orders-export-${stamp}.csv`;
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {
@@ -312,6 +332,60 @@ export function errorStatus(error: unknown): number | undefined {
     return (error as { status: number }).status;
   }
   return undefined;
+}
+
+/** Messages for the orders list (GET /admin/orders) and an order (GET /admin/orders/{id}). */
+export function orderLoadErrorMessage(error: unknown, kind: 'list' | 'detail'): string {
+  const status = errorStatus(error);
+  const message = error instanceof Error && error.message ? error.message : '';
+  switch (status) {
+    case 400:
+      return `Some filters or the sort order are not valid. ${message || 'Check the filters and try again.'}`.trim();
+    case 401:
+      return 'Your session has expired. Please sign in again.';
+    case 403:
+      return kind === 'list'
+        ? 'You do not have permission to view orders.'
+        : 'You do not have permission to view this order.';
+    case 404:
+      return kind === 'detail'
+        ? 'Order not found. It may have been removed, or the link is wrong.'
+        : message || 'Orders could not be found.';
+    default:
+      if (status && status >= 500) return 'The server could not load orders right now. Please try again.';
+      return message || (kind === 'list' ? 'Failed to load orders.' : 'Failed to load order details.');
+  }
+}
+
+/**
+ * Order statuses in which a pre-order hold can still be waiting. Shipped, delivered,
+ * cancelled and expired orders have no waiting units, so they are never looked up.
+ */
+const PREORDER_LOOKUP: Record<string, Array<'ACTIVE' | 'CONFIRMED' | 'ALLOCATED'>> = {
+  PENDING_PAYMENT: ['ACTIVE'],
+  PAYMENT_PENDING_REVIEW: ['ACTIVE', 'CONFIRMED'],
+  PAID: ['CONFIRMED', 'ALLOCATED'],
+  PROCESSING: ['CONFIRMED', 'ALLOCATED'],
+  PACKED: ['ALLOCATED'],
+  ON_HOLD: ['CONFIRMED', 'ALLOCATED'],
+};
+
+export function preorderStatusesFor(orderStatus?: string | null): Array<'ACTIVE' | 'CONFIRMED' | 'ALLOCATED'> {
+  return PREORDER_LOOKUP[String(orderStatus || '').toUpperCase()] ?? [];
+}
+
+/** Badge for a pre-ordered line; CONFIRMED (paid, no stock yet) reads "Waiting for Stock". */
+export function preorderBadge(status?: string | null): { label: string; tone: AdminBadgeTone } | null {
+  switch (String(status || '').toUpperCase()) {
+    case 'CONFIRMED':
+      return { label: 'Waiting for Stock', tone: 'saffron' };
+    case 'ALLOCATED':
+      return { label: 'Pre-order · stock allocated', tone: 'green' };
+    case 'ACTIVE':
+      return { label: 'Pre-order · awaiting payment', tone: 'gray' };
+    default:
+      return null;
+  }
 }
 
 export type { AdminBadgeTone };

@@ -17,13 +17,17 @@ interface OrderPreview {
   imageUrl?: string | null;
 }
 
+function errorStatusOf(error: unknown): number | undefined {
+  const status = error && typeof error === 'object' && 'status' in error ? error.status : undefined;
+  return typeof status === 'number' ? status : undefined;
+}
+
 function isUnauthorized(error: unknown): boolean {
-  return Boolean(
-    error
-    && typeof error === 'object'
-    && 'status' in error
-    && error.status === 401,
-  );
+  return errorStatusOf(error) === 401;
+}
+
+function upper(value?: string | null): string {
+  return String(value || '').toUpperCase();
 }
 
 function formatOrderListDate(value?: string | null): string {
@@ -60,6 +64,11 @@ export default function OrdersPage() {
     try {
       const result = await orderService.getOrders(page, size, accessToken);
       if (currentRequest !== requestId.current) return;
+      // The list can shrink (e.g. after a cancellation) so this page may now be past the end.
+      if (result.content.length === 0 && page > 0 && result.totalPages > 0 && page >= result.totalPages) {
+        setPage(result.totalPages - 1);
+        return;
+      }
       setResponse(result);
       if (result.page !== page) setPage(result.page);
       void Promise.allSettled([
@@ -91,7 +100,9 @@ export default function OrdersPage() {
         logout();
         return;
       }
-      setError(requestError instanceof Error ? requestError.message : 'Unable to load your orders.');
+      setError(errorStatusOf(requestError) === 404
+        ? 'These orders are not available to your account.'
+        : requestError instanceof Error ? requestError.message : 'Unable to load your orders.');
     } finally {
       if (currentRequest === requestId.current) {
         setLoading(false);
@@ -175,7 +186,7 @@ export default function OrdersPage() {
                     <span className={`badge ${paymentStatusTone(order.paymentStatus)}`}>{humanizeOrderStatus(order.paymentStatus)}</span>
                   </div>
                   <div className="orders-list-meta">
-                    <span>{formatOrderListDate(order.createdAt)} · {order.itemCount} item{order.itemCount === 1 ? '' : 's'}</span>
+                    <span>{formatOrderListDate(order.createdAt)}{typeof order.itemCount === 'number' ? ` · ${order.itemCount} item${order.itemCount === 1 ? '' : 's'}` : ''}</span>
                   </div>
                 </div>
                 <div className="orders-list-side">
@@ -183,8 +194,8 @@ export default function OrdersPage() {
                     <small>Total</small>
                     <strong title={isConverted ? `Charged ${formatCharge(order.total)}` : undefined}>{format(order.total) || '—'}</strong>
                   </div>
-                  {['PENDING', 'UNPAID'].includes(order.paymentStatus.toUpperCase())
-                    && !['CANCELLED', 'EXPIRED'].includes(order.status.toUpperCase()) ? (
+                  {['PENDING', 'UNPAID'].includes(upper(order.paymentStatus))
+                    && !['CANCELLED', 'EXPIRED'].includes(upper(order.status)) ? (
                       <Link className="btn dark orders-pay-now" href={`/payment/${encodeURIComponent(order.publicId)}`}>
                         Pay now
                       </Link>

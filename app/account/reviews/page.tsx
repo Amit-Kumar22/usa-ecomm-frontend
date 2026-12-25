@@ -33,6 +33,17 @@ interface ReviewProductImage {
   slug?: string;
 }
 
+const REVIEW_STATUS_LABEL: Record<string, string> = {
+  PENDING: 'Pending review',
+  APPROVED: 'Approved',
+  REJECTED: 'Not published',
+};
+const REVIEW_STATUS_HINT: Record<string, string> = {
+  PENDING: 'Not public yet: it is checked before it appears on the product page.',
+  APPROVED: 'Shown on the product page.',
+  REJECTED: 'Not shown on the product page.',
+};
+
 function statusTone(status: string): string {
   switch (status) {
     case 'PENDING': return 'pending';
@@ -121,15 +132,23 @@ function ReviewCard({
           <Link href={review.productSlug ? `/products/${encodeURIComponent(review.productSlug)}` : '/shop'}>
             {review.productName}
           </Link>
-          <span>{formatReviewDate(review.submittedAt)}</span>
+          <span>
+            Submitted {formatReviewDate(review.submittedAt)}
+            {review.moderatedAt && review.status !== 'PENDING' ? ` · ${review.status === 'APPROVED' ? 'Approved' : 'Reviewed'} ${formatReviewDate(review.moderatedAt)}` : ''}
+          </span>
         </div>
-        <span className={`review-status-badge is-${statusTone(review.status)}`}>{review.status}</span>
+        <span className={`review-status-badge is-${statusTone(review.status)}`} title={REVIEW_STATUS_HINT[review.status] || undefined}>
+          {REVIEW_STATUS_LABEL[review.status] || review.status}
+        </span>
       </div>
 
       <div className="customer-review-content">
         <ReviewStars rating={review.rating} />
         <h3>{review.title}</h3>
         <p>{review.body}</p>
+        {review.status === 'PENDING' && (
+          <p className="review-pending-note">Waiting for moderation. It appears on the product page once approved.</p>
+        )}
         {review.status === 'REJECTED' && review.rejectionReason && (
           <div className="review-rejection-note">
             <AlertCircle size={14} />

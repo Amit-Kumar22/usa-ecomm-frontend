@@ -2,21 +2,23 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Building2, FileText, RefreshCcw, Store } from 'lucide-react';
+import { Building2, FileText, MapPinCheck, RefreshCcw, Store } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import StoreSettingsForm from '../../../components/admin/settings/StoreSettingsForm';
 import CompanySettingsForm from '../../../components/admin/settings/CompanySettingsForm';
 import ExchangeRatesPanel from '../../../components/admin/settings/ExchangeRatesPanel';
+import AddressVerificationSettings from '../../../components/admin/settings/AddressVerificationSettings';
 import { useAuth } from '../../../context/AuthContext';
 import { adminPageService } from '../../../services/admin/admin-page.service';
 import type { AdminPageSummary } from '../../../types/page.types';
 
-type TabId = 'store' | 'company' | 'exchange' | 'pages';
+type TabId = 'store' | 'company' | 'exchange' | 'address' | 'pages';
 
 const TABS: { id: TabId; label: string; icon: React.ElementType }[] = [
   { id: 'store', label: 'Store', icon: Store },
   { id: 'company', label: 'Company & Export', icon: Building2 },
   { id: 'exchange', label: 'Exchange Rates', icon: RefreshCcw },
+  { id: 'address', label: 'Address Verification', icon: MapPinCheck },
   { id: 'pages', label: 'Pages', icon: FileText },
 ];
 
@@ -107,6 +109,7 @@ function SettingsInner() {
       {activeTab === 'store' && <StoreSettingsForm />}
       {activeTab === 'company' && <CompanySettingsForm onDirtyChange={trackCompanyDirty} />}
       {activeTab === 'exchange' && <ExchangeRatesPanel />}
+      {activeTab === 'address' && <AddressVerificationSettings />}
       {activeTab === 'pages' && <PagesTab />}
 
       <section className="settings-panel settings-account-panel" aria-label="Admin account">

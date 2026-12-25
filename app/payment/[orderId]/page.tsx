@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useAuth } from '../../../context/AuthContext';
 import { useCurrency } from '../../../context/CurrencyContext';
+import { useCart } from '../../../context/CartContext';
 import { paymentService, PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY, PENDING_PAYPAL_ORDER_STORAGE_KEY } from '../../../services/payment.service';
 import { newIdempotencyKey } from '../../../lib/payments';
 import type { PaymentStatus } from '../../../types/payment.types';
@@ -59,6 +60,23 @@ export default function PaymentPage() {
     }
     void loadStatus();
   }, [accessToken, authLoading, loadStatus]);
+
+  const { refresh: refreshCart } = useCart();
+
+  // When the deadline passes while this page is open, ask the server for the new state.
+  useEffect(() => {
+    if (!status?.payableUntil || status.orderStatus !== 'PENDING_PAYMENT') return;
+    const remaining = Date.parse(status.payableUntil) - Date.now();
+    if (!Number.isFinite(remaining)) return;
+    const timer = setTimeout(() => void loadStatus(), Math.max(remaining, 0) + 2000);
+    return () => clearTimeout(timer);
+  }, [status?.payableUntil, status?.orderStatus, loadStatus]);
+
+  const expired = status?.orderStatus === 'EXPIRED';
+  // An expired order releases its stock and puts the items back in the cart.
+  useEffect(() => {
+    if (expired) void refreshCart().catch(() => undefined);
+  }, [expired, refreshCart]);
 
   const paid = status?.orderStatus === 'PAID';
   const pendingConfirmation = Boolean(
@@ -163,7 +181,12 @@ export default function PaymentPage() {
                 : retryingSameAttempt ? 'Retry PayPal' : 'Pay with PayPal'}
             </button>
           )}
-          {!paid && !status?.payable && !pendingConfirmation && <p className="payment-failure">This order is no longer payable.</p>}
+          {expired ? (
+            <p className="payment-failure">
+              Your payment session has expired, so this order was not placed. The items have been returned to your cart.
+              {' '}<Link href="/cart">Return to cart</Link> to check out again.
+            </p>
+          ) : !paid && !status?.payable && !pendingConfirmation && <p className="payment-failure">This order is no longer payable.</p>}
           <button className="payment-refresh" onClick={() => void loadStatus()} disabled={loading}>Refresh payment status</button>
         </section>
 

@@ -45,7 +45,39 @@ export function buildUrl(path: string) {
   return `${base}${normalizedPath}`;
 }
 
-export type ApiError = Error & { status?: number; data?: unknown; details?: string[] };
+export type ApiError = Error & {
+  status?: number;
+  data?: unknown;
+  details?: string[];
+  /** Seconds from the response's Retry-After header (e.g. on 429), when it was valid. */
+  retryAfter?: number;
+};
+
+/**
+ * Parses a Retry-After header: delta-seconds ("30") or an HTTP-date.
+ * Returns whole seconds (> 0), or null when the header is missing or invalid.
+ */
+export function parseRetryAfter(header: string | null | undefined, now: number = Date.now()): number | null {
+  if (header == null) return null;
+  const value = header.trim();
+  if (!value) return null;
+  if (/^\d+$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isSafeInteger(seconds) && seconds > 0 ? seconds : null;
+  }
+  // Only accept something shaped like an HTTP-date, not any Date.parse-able string.
+  if (!/[a-z]/i.test(value)) return null;
+  const at = Date.parse(value);
+  if (!Number.isFinite(at)) return null;
+  const seconds = Math.ceil((at - now) / 1000);
+  return seconds > 0 ? seconds : null;
+}
+
+/** The Retry-After seconds carried by an API error, or null. */
+export function retryAfterSeconds(err: unknown): number | null {
+  const value = (err as ApiError | null | undefined)?.retryAfter;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
 
 export type RefreshResult =
   | { status: 'refreshed'; accessToken: string; raw: unknown }
@@ -195,7 +227,7 @@ export function extractErrorDetails(data: unknown): string[] {
   return details;
 }
 
-function buildApiError(status: number, data: unknown): ApiError {
+function buildApiError(status: number, data: unknown, headers?: Headers | null): ApiError {
   const details = extractErrorDetails(data);
   const errorData = (data && typeof data === 'object' ? data : null) as Record<string, unknown> | null;
   let message =
@@ -240,6 +272,8 @@ function buildApiError(status: number, data: unknown): ApiError {
   err.status = status;
   err.data = data;
   err.details = details;
+  const retryAfter = parseRetryAfter(headers?.get('retry-after'));
+  if (retryAfter !== null) err.retryAfter = retryAfter;
   return err;
 }
 
@@ -271,7 +305,7 @@ export async function apiFetch<T = unknown>(
 
   const data = await parseResponseBody(res);
   if (!res.ok) {
-    throw buildApiError(res.status, data);
+    throw buildApiError(res.status, data, res.headers);
   }
   return data as T;
 }
@@ -315,7 +349,7 @@ export async function apiFetchFile(
 
   if (!res.ok) {
     const data = await parseResponseBody(res);
-    throw buildApiError(res.status, data);
+    throw buildApiError(res.status, data, res.headers);
   }
   return {
     blob: await res.blob(),
@@ -338,7 +372,7 @@ export async function apiFetchBlob(
 
   if (!res.ok) {
     const data = await parseResponseBody(res);
-    throw buildApiError(res.status, data);
+    throw buildApiError(res.status, data, res.headers);
   }
   return res.blob();
 }
@@ -349,9 +383,17 @@ export async function apiUpload<T = unknown>(path: string, formData: FormData, t
 
   const data = await parseResponseBody(res);
   if (!res.ok) {
-    throw buildApiError(res.status, data);
+    throw buildApiError(res.status, data, res.headers);
   }
   return data as T;
+}
+
+/** The one XHR response header buildApiError reads, as a Headers object. */
+function xhrHeaders(request: XMLHttpRequest): Headers {
+  const headers = new Headers();
+  const retryAfter = request.getResponseHeader('retry-after');
+  if (retryAfter) headers.set('retry-after', retryAfter);
+  return headers;
 }
 
 export async function apiUploadWithProgress<T = unknown>(
@@ -406,7 +448,7 @@ export async function apiUploadWithProgress<T = unknown>(
       }
 
       if (request.status < 200 || request.status >= 300) {
-        reject(buildApiError(request.status, data));
+        reject(buildApiError(request.status, data, xhrHeaders(request)));
         return;
       }
       resolve(data as T);

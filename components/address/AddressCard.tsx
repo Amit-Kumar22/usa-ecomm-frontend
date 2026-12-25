@@ -3,6 +3,7 @@
 import React from 'react';
 import { Eye, Pencil, Phone, Star, Trash2 } from 'lucide-react';
 import AddressTypeIcon from './AddressTypeIcon';
+import AddressVerificationBadge from './AddressVerificationBadge';
 import { addressTypeLabel } from '../../lib/address';
 import type { Address } from '../../types/address.types';
 
@@ -43,6 +44,7 @@ export default function AddressCard({
                 <Star size={11} /> Default
               </span>
             )}
+            <AddressVerificationBadge status={address.verificationStatus} />
           </div>
         </div>
       </div>
@@ -50,6 +52,10 @@ export default function AddressCard({
       <div className="address-card-body">
         {addressLine && <span>{addressLine}</span>}
         <span>{cityLine} {address.zip}</span>
+        <span>{address.country && address.country !== 'US' ? address.country : 'United States'}</span>
+        {address.verificationNotes && (
+          <span className="address-card-notes">{address.verificationNotes}</span>
+        )}
         {address.phone && (
           <span className="address-card-phone">
             <Phone size={13} /> {address.phone}

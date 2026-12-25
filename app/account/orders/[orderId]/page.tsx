@@ -12,18 +12,37 @@ import {
   MapPin,
   Package,
   RefreshCw,
+  RotateCcw,
   Truck,
   X,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
 import OrderIssuesSection from '../../../../components/orders/issues/OrderIssuesSection';
+import { OrderReturnsSection, ReturnRequestModal } from '../../../../components/orders/returns/OrderReturns';
+import { formatShipsOn } from '../../../../hooks/use-preorders';
+import { useOrderReturns } from '../../../../hooks/use-order-returns';
 import { issueReportingWindow } from '../../../../lib/issues';
-import { humanizeOrderStatus, safeTrackingUrl } from '../../../../lib/orders';
+import { moneyMinorUnits } from '../../../../lib/currency';
+import { humanizeOrderStatus, orderStatusTone, paymentStatusTone, safeTrackingUrl } from '../../../../lib/orders';
 import { useCurrency } from '../../../../context/CurrencyContext';
+import { checkoutErrorCode } from '../../../../services/checkout.service';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../../services/order.service';
 import { publicProductService } from '../../../../services/public/public-product.service';
 import type { Money } from '../../../../types/category.types';
-import type { OrderDetailsResponse, OrderItem, OrderPricingBreakdown, OrderShipment } from '../../../../types/order.types';
+import type {
+  OrderDetailsResponse,
+  OrderItem,
+  OrderPricingBreakdown,
+  OrderShipment,
+  PreorderHold,
+} from '../../../../types/order.types';
+
+/** B6 pre-order hold status → label shown beside that product only. RELEASED holds are not shown. */
+const PREORDER_LABELS: Record<string, { label: string; tone: string }> = {
+  CONFIRMED: { label: 'Waiting for Stock', tone: 'saffron' },
+  ACTIVE: { label: 'Pre-order', tone: '' },
+  ALLOCATED: { label: 'Pre-order · being prepared', tone: 'green' },
+};
 
 function errorStatus(error: unknown): number | undefined {
   if (error && typeof error === 'object' && 'status' in error && typeof error.status === 'number') {
@@ -113,20 +132,32 @@ function formatCompactOrderDate(value?: string | null, includeYear = false): str
   }).format(date);
 }
 
-function AmountRow({ label, value, total = false }: { label: string; value?: Money | null; total?: boolean }) {
+function absoluteMoney(value: Money): Money {
+  const minor = Math.abs(moneyMinorUnits(value) ?? 0);
+  return { ...value, amount: (minor / 100).toFixed(2), amountMinor: minor };
+}
+
+function AmountRow({ label, value, total = false, discount = false }: { label: string; value?: Money | null; total?: boolean; discount?: boolean }) {
   const { format } = useCurrency();
+  // Discounts may arrive positive or negative; show them once, with a minus sign.
+  const shown = discount && value ? format(absoluteMoney(value)) : format(value);
   return (
     <div className={`orders-amount-row ${total ? 'orders-amount-total' : ''}`}>
       <span>{label}</span>
-      <strong>{format(value) || '—'}</strong>
+      <strong>{shown ? `${discount ? '−' : ''}${shown}` : '—'}</strong>
     </div>
   );
 }
 
 function hasNonZeroAmount(value?: Money | null): boolean {
-  if (!value) return false;
-  const amountMinor = Number(value.amountMinor);
-  return Number.isFinite(amountMinor) && amountMinor !== 0;
+  const minor = moneyMinorUnits(value);
+  return minor != null && minor !== 0;
+}
+
+/** Discount lines are shown only when the backend reports a saving above zero. */
+function hasPositiveAmount(value?: Money | null): boolean {
+  const minor = moneyMinorUnits(value);
+  return minor != null && minor > 0;
 }
 
 function PricingBreakdown({
@@ -139,21 +170,34 @@ function PricingBreakdown({
   totalLabel: string;
 }) {
   const { formatCharge, isConverted, option } = useCurrency();
+  // Backend formula: total = itemsSubtotal - itemDiscount - comboDiscount - couponDiscount
+  // + shippingFee + packagingFee + importDuties + customsFees + salesTax - pointsDiscount
+  // - storeCredit. Discounts are listed first, then charges. Each value is shown as sent;
+  // pricing.total is never recalculated.
   const rows = [
-    { label: 'Items', value: pricing?.itemsSubtotal, showZero: true },
-    { label: 'Shipping', value: pricing?.shippingFee, showZero: true },
-    { label: 'Item discount', value: pricing?.itemDiscount },
-    { label: 'Coupon discount', value: pricing?.couponDiscount },
-    { label: 'Packaging', value: pricing?.packagingFee },
-    { label: 'Import duty', value: pricing?.importDuties },
+    { label: 'Items subtotal', value: pricing?.itemsSubtotal, showZero: true },
+    { label: 'Item discount', value: pricing?.itemDiscount, discount: true },
+    { label: 'Coupon discount', value: pricing?.couponDiscount, discount: true },
+    { label: 'Combo discount', value: pricing?.comboDiscount, discount: true },
+    { label: 'Loyalty points discount', value: pricing?.pointsDiscount, discount: true },
+    { label: 'Store credit', value: pricing?.storeCredit, discount: true },
+    { label: 'Shipping fee', value: pricing?.shippingFee, showZero: true },
+    { label: 'Packaging fee', value: pricing?.packagingFee },
+    { label: 'Import duties', value: pricing?.importDuties },
     { label: 'Customs fees', value: pricing?.customsFees },
-    { label: 'Sales tax', value: pricing?.salesTax },
-  ].filter((row) => row.value && (row.showZero || hasNonZeroAmount(row.value)));
+    { label: 'Sales tax', value: pricing?.salesTax, showZero: true },
+  ].filter((row) => row.value && (row.discount ? hasPositiveAmount(row.value) : row.showZero || hasNonZeroAmount(row.value)));
   const grandTotal = pricing?.total ?? total;
 
   return (
     <div className="orders-pricing-list">
-      {rows.map(({ label, value }) => <AmountRow key={label} label={label} value={value} />)}
+      {rows.map(({ label, value, discount }) => <AmountRow key={label} label={label} value={value} discount={discount} />)}
+      {typeof pricing?.freeShippingApplied === 'boolean' && (
+        <div className="orders-amount-row">
+          <span>Free shipping applied</span>
+          <strong>{pricing.freeShippingApplied ? 'Yes' : 'No'}</strong>
+        </div>
+      )}
       <AmountRow label={totalLabel} value={grandTotal} total />
       {isConverted && grandTotal && (
         <p className="currency-charge-note">
@@ -168,22 +212,28 @@ function OrderItemCard({
   item,
   imageUrl,
   canReview,
+  preorder,
 }: {
   item: OrderItem;
   imageUrl?: string;
   canReview: boolean;
+  preorder?: PreorderHold;
 }) {
   const { format } = useCurrency();
+  const preorderLabel = preorder ? PREORDER_LABELS[String(preorder.status || '').toUpperCase()] : undefined;
+  const shipsOn = preorderLabel ? formatShipsOn(preorder?.shipsOn) : '';
+  // Item-level amounts from items[]; the order-level totals are in pricing.
+  const comboDiscount = hasPositiveAmount(item.comboDiscount) && item.comboDiscount ? item.comboDiscount : null;
+  const couponDiscount = hasPositiveAmount(item.couponDiscount) && item.couponDiscount ? item.couponDiscount : null;
+  const importDuty = hasPositiveAmount(item.importDuty) ? item.importDuty : null;
+  const regularPrice = item.regularUnitPrice
+    && moneyMinorUnits(item.regularUnitPrice) !== moneyMinorUnits(item.unitPrice) ? item.regularUnitPrice : null;
   const reviewHref = item.productId
     ? `/account/reviews?${new URLSearchParams({
       productId: item.productId,
       productName: item.productName || 'Product',
     }).toString()}`
     : '';
-  const itemFacts = [
-    item.variantName,
-    item.quantity == null ? null : `Qty ${item.quantity}`,
-  ].filter(Boolean).join(' · ');
 
   return (
     <article className="orders-item">
@@ -201,6 +251,12 @@ function OrderItemCard({
         <div className="orders-item-title">
           <div className="orders-item-copy">
             <h3>{item.productName || 'Product name unavailable'}</h3>
+            {preorderLabel && (
+              <span className="orders-item-preorder">
+                <span className={`badge ${preorderLabel.tone}`}>{preorderLabel.label}</span>
+                {shipsOn && <small>Expected to ship {shipsOn}</small>}
+              </span>
+            )}
           </div>
           <div className="orders-item-purchase">
             <strong>{format(item.netAmount) || '—'}</strong>
@@ -210,7 +266,19 @@ function OrderItemCard({
           </div>
         </div>
         <div className="orders-item-facts">
-          <span>{itemFacts || '—'}</span>
+          <span><small>Variant</small>{item.variantName || '—'}</span>
+          {item.sku && <span><small>SKU</small>{item.sku}</span>}
+          <span><small>Quantity</small>{item.quantity ?? '—'}</span>
+          {regularPrice && <span><small>Regular price</small>{format(regularPrice)}</span>}
+          <span><small>Unit price</small>{format(item.unitPrice) || '—'}</span>
+          {comboDiscount && (
+            <span className="orders-item-combo"><small>Combo discount</small>−{format(comboDiscount)}</span>
+          )}
+          {couponDiscount && (
+            <span className="orders-item-combo"><small>Coupon discount</small>−{format(couponDiscount)}</span>
+          )}
+          {importDuty && <span><small>Import duty</small>{format(importDuty)}</span>}
+          <span><small>Net amount</small>{format(item.netAmount) || '—'}</span>
         </div>
       </div>
     </article>
@@ -236,6 +304,9 @@ export default function OrderDetailsPage() {
   const [invoiceMessage, setInvoiceMessage] = useState('');
   const [invoiceError, setInvoiceError] = useState('');
   const [productImages, setProductImages] = useState<Record<string, string>>({});
+  const [preorders, setPreorders] = useState<PreorderHold[]>([]);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returnNotice, setReturnNotice] = useState('');
   const detailRequestId = useRef(0);
   const detailRequestInFlight = useRef(false);
   const cancellationInFlight = useRef(false);
@@ -259,10 +330,15 @@ export default function OrderDetailsPage() {
     setLoading(true);
     setError('');
     try {
-      const result = await orderService.getOrderDetails(orderId, accessToken);
+      const [result, holds] = await Promise.all([
+        orderService.getOrderDetails(orderId, accessToken),
+        // B6: pre-order lines of this order. A failure here must not hide the order.
+        orderService.getMyPreorders(accessToken).catch(() => null),
+      ]);
       if (requestId === detailRequestId.current) {
         if (!result?.order) throw new Error('The order details response was incomplete.');
         setDetail(result);
+        if (holds) setPreorders(holds);
       }
     } catch (requestError) {
       if (requestId === detailRequestId.current) {
@@ -293,6 +369,19 @@ export default function OrderDetailsPage() {
 
   const order = detail?.order;
   const items = useMemo(() => order?.items ?? [], [order?.items]);
+  const returnsState = useOrderReturns(detail ? order?.publicId : undefined, accessToken, logout);
+  const { refresh: refreshReturns } = returnsState;
+
+  /** Holds that belong to this order, by variantId. RELEASED holds (cancelled/expired) are ignored. */
+  const preordersByVariant = useMemo(() => {
+    const map = new Map<string, PreorderHold>();
+    preorders.forEach((hold) => {
+      if (!hold.variantId || hold.orderId !== order?.publicId) return;
+      if (!PREORDER_LABELS[String(hold.status || '').toUpperCase()]) return;
+      if (!map.has(hold.variantId)) map.set(hold.variantId, hold);
+    });
+    return map;
+  }, [order?.publicId, preorders]);
 
   useEffect(() => {
     const productIds = Array.from(new Set(items.map((item) => item.productId).filter((id): id is string => Boolean(id))));
@@ -354,15 +443,20 @@ export default function OrderDetailsPage() {
     setCancelLoading(true);
     setCancelError('');
     setCancelNotice('');
+    const wasPaid = ['PAID', 'PARTIALLY_REFUNDED'].includes(paymentStatus);
     try {
-      await orderService.cancelOrder(orderId, reason, accessToken);
+      const cancelled = await orderService.cancelOrder(orderId, reason, accessToken);
       setCancelOpen(false);
-      setCancelNotice('Your cancellation was confirmed by the order service.');
+      setCancelNotice(wasPaid
+        ? 'Your order was cancelled. Your payment is refunded in full to your original payment method.'
+        : 'Your order was cancelled.');
       setCancelReason('');
       window.dispatchEvent(new Event(ORDER_LIST_REFRESH_EVENT));
+      if (cancelled) setDetail(cancelled);
       try {
         const latest = await orderService.getOrderDetails(orderId, accessToken);
         setDetail(latest);
+        void orderService.getMyPreorders(accessToken).then(setPreorders).catch(() => undefined);
       } catch (refreshError) {
         if (errorStatus(refreshError) === 401) {
           logout();
@@ -377,7 +471,19 @@ export default function OrderDetailsPage() {
         logout();
         return;
       }
-      setCancelError(errorMessage(requestError));
+      const code = checkoutErrorCode(requestError);
+      if (code === 'PAYMENT_IN_PROGRESS') {
+        setCancelError('Your payment is still being processed. Please try again in a minute.');
+      } else if (code === 'ORDER_NOT_CANCELLABLE' || errorStatus(requestError) === 409) {
+        setCancelOpen(false);
+        setCancelError('');
+        setError('This order can no longer be cancelled. The latest status is shown below.');
+        void loadDetails();
+      } else if (errorStatus(requestError) === 404) {
+        setCancelError('This order could not be found or is not available to your account.');
+      } else {
+        setCancelError(errorMessage(requestError));
+      }
     } finally {
       cancellationInFlight.current = false;
       setCancelLoading(false);
@@ -421,10 +527,13 @@ export default function OrderDetailsPage() {
         logout();
         return;
       }
-      if (status === 404 && message === 'Requested resource was not found (404)') {
-        setInvoiceError('The invoice for this order could not be found.');
-      } else if (status === 422 && message === 'Request failed (422)') {
-        setInvoiceError('The invoice is not available for download yet. Please try again later.');
+      const code = checkoutErrorCode(requestError);
+      if (status === 404) {
+        setInvoiceError('The invoice for this order could not be found or is not available to your account.');
+      } else if (code === 'COMPANY_SETTINGS_INCOMPLETE') {
+        setInvoiceError('Invoices can’t be created right now because the store’s company details are incomplete. Please try again later or contact support.');
+      } else if (status === 422) {
+        setInvoiceError('The invoice will be available once your payment is confirmed.');
       } else {
         setInvoiceError(message);
       }
@@ -460,6 +569,17 @@ export default function OrderDetailsPage() {
   ].filter((line): line is string => Boolean(line?.trim()))));
   const reportingWindow = issueReportingWindow(detail.reportIssuesUntil);
   const issueReportHref = `/account/orders/${encodeURIComponent(orderId)}/issues/new`;
+  // B8: the button exists only while returns are switched on; eligibility decides whether it works.
+  const returnPolicy = returnsState.policy;
+  const returnEligibility = returnsState.eligibility;
+  const returnEligible = returnPolicy?.enabled === true && returnEligibility?.eligible === true;
+  const canRequestReturn = returnPolicy?.enabled === true
+    && Boolean(returnEligibility)
+    && (returnEligible || currentStatus === 'DELIVERED');
+  const returnBlockedReason = returnEligible ? '' : (returnEligibility?.reason?.trim() || 'Items from this order can’t be returned.');
+  const invoicePending = detail.invoiceAvailable !== true
+    && ['UNPAID', 'PENDING'].includes(paymentStatus)
+    && !['CANCELLED', 'EXPIRED'].includes(currentStatus);
 
   return (
     <div className="orders-detail-page">
@@ -471,10 +591,16 @@ export default function OrderDetailsPage() {
             <p className="muted">
               <CalendarDays size={13} />
               Placed {formatCompactOrderDate(order.createdAt, true)}
-              <span className="orders-detail-inline-status"> · {humanizeOrderStatus(order.paymentStatus)}</span>
-              <span> · {humanizeOrderStatus(order.status)}</span>
               {order.deliveryEstimate?.label && <span> · {order.deliveryEstimate.label}</span>}
             </p>
+            <div className="orders-detail-status-badges">
+              <span className={`badge ${orderStatusTone(order.status)}`} title="Order status: where your order is">
+                Order: {humanizeOrderStatus(order.status)}
+              </span>
+              <span className={`badge ${paymentStatusTone(order.paymentStatus)}`} title="Payment status: how much was paid or refunded">
+                Payment: {humanizeOrderStatus(order.paymentStatus)}
+              </span>
+            </div>
           </div>
           <div className="orders-detail-actions">
             {detail.invoiceAvailable === true && (
@@ -495,6 +621,17 @@ export default function OrderDetailsPage() {
                 Report a problem
               </button>
             )}
+            {canRequestReturn && (
+              <button
+                className="btn outline orders-return-button"
+                type="button"
+                onClick={() => { setReturnNotice(''); setReturnOpen(true); }}
+                disabled={!returnEligible || returnsState.loading}
+                title={returnEligible ? undefined : returnBlockedReason}
+              >
+                <RotateCcw size={15} /> Return items
+              </button>
+            )}
             {detail.cancellable === true && !cancelNotice && (
               <button className="btn orders-cancel-button" type="button" onClick={() => { setCancelError(''); setCancelOpen(true); }} disabled={refreshing}>
                 Cancel order
@@ -511,6 +648,17 @@ export default function OrderDetailsPage() {
         {cancelNotice && <div className="orders-success-note" role="status"><CheckCircle2 size={17} /> {cancelNotice}</div>}
         {invoiceError && <div className="auth-error orders-inline-error" role="alert">{invoiceError}</div>}
         {invoiceMessage && <div className="orders-success-note" role="status"><CheckCircle2 size={17} /> {invoiceMessage}</div>}
+        {invoicePending && (
+          <p className="orders-report-closed-note" role="note">
+            <FileDown size={13} aria-hidden="true" /> The invoice will be available once your payment is confirmed.
+          </p>
+        )}
+        {canRequestReturn && !returnEligible && returnBlockedReason && (
+          <p className="orders-report-closed-note" role="note">
+            <AlertCircle size={13} aria-hidden="true" /> {returnBlockedReason}
+          </p>
+        )}
+        {returnsState.error && currentStatus === 'DELIVERED' && <div className="auth-error orders-inline-error" role="alert">{returnsState.error}</div>}
       </section>
       {issueSubmitted && (
         <div className="orders-success-note" role="status">
@@ -539,6 +687,22 @@ export default function OrderDetailsPage() {
             )}
           </div>
         )}
+        {timeline.length > 0 && (
+          <details className="orders-history">
+            <summary>Order history ({timeline.length})</summary>
+            <ol>
+              {timeline.map((entry, index) => {
+                const when = formatTrackingDateTime(entry.at);
+                return (
+                  <li key={`${entry.status || 'status'}-${entry.at || index}`}>
+                    <strong>{humanizeOrderStatus(entry.status)}</strong>
+                    {when && <time dateTime={entry.at || undefined}>{when.date} · {when.time}</time>}
+                  </li>
+                );
+              })}
+            </ol>
+          </details>
+        )}
       </section>
 
       <div className="orders-detail-grid">
@@ -551,6 +715,7 @@ export default function OrderDetailsPage() {
                 item={item}
                 imageUrl={item.productId ? productImages[item.productId] : undefined}
                 canReview={currentStatus === 'DELIVERED'}
+                preorder={item.variantId ? preordersByVariant.get(item.variantId) : undefined}
               />
             ))}</div>
           ) : <p className="orders-muted-note">No item information is available for this order.</p>}
@@ -581,6 +746,18 @@ export default function OrderDetailsPage() {
           </section>
         )}
 
+        <OrderReturnsSection
+          returns={returnsState.returns}
+          items={items}
+          token={accessToken}
+          notice={returnNotice}
+          onChanged={(message) => {
+            if (message) setReturnNotice(message);
+            void refreshReturns();
+          }}
+          onUnauthorized={logout}
+        />
+
         <OrderIssuesSection orderId={orderId} />
 
         <section className="account-card orders-section orders-address-section">
@@ -594,6 +771,24 @@ export default function OrderDetailsPage() {
         </section>
       </div>
 
+      {returnOpen && returnEligible && (
+        <ReturnRequestModal
+          orderId={order.publicId}
+          eligibility={returnsState.eligibility}
+          items={items}
+          images={productImages}
+          token={accessToken}
+          onClose={() => setReturnOpen(false)}
+          onUnauthorized={logout}
+          onSubmitted={() => {
+            setReturnOpen(false);
+            setReturnNotice('Your return request was sent. We’ll review it and email you the next steps.');
+            void refreshReturns();
+            void loadDetails();
+          }}
+        />
+      )}
+
       {cancelOpen && detail.cancellable === true && (
         <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget && !cancelLoading) setCancelOpen(false);
@@ -603,8 +798,11 @@ export default function OrderDetailsPage() {
               <X size={18} />
             </button>
             <p className="orders-eyebrow">Order cancellation</p>
-            <h2 id="cancel-order-title">Cancel this order?</h2>
-            <p className="muted">The backend will process any eligible refund. This order will only be cancelled after the request is confirmed.</p>
+            <h2 id="cancel-order-title">Cancel order?</h2>
+            <p className="muted">
+              Are you sure you want to cancel order {detail.order?.orderNumber || 'this order'}?
+              {paymentStatus === 'PAID' ? ' Your payment is refunded in full automatically.' : ''}
+            </p>
             <form onSubmit={submitCancellation}>
               <label className="orders-reason-label" htmlFor="cancel-reason">Reason for cancellation</label>
               <textarea

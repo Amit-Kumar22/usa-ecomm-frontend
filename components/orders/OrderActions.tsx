@@ -9,6 +9,7 @@ import {
   canOverrideOrder,
   canResumeOrder,
   errorMessage,
+  errorStatus,
   orderStatusLabel,
   overrideStatusOptions,
   type OrderPermissions,
@@ -136,7 +137,10 @@ export default function OrderActions({
       setTargetStatus('');
       onUpdated(updated, message);
     } catch (cause) {
-      setError(errorMessage(cause, 'The action could not be completed.'));
+      // 403: the role cannot do this (e.g. a status override by anyone but a Super Admin).
+      setError(errorStatus(cause) === 403
+        ? 'You do not have permission to perform this action on this order.'
+        : errorMessage(cause, 'The action could not be completed.'));
     } finally {
       setSubmitting(false);
     }
@@ -195,6 +199,12 @@ export default function OrderActions({
               </button>
             </div>
 
+            {action === 'override' && (
+              <p className="orders-muted-note" style={{ margin: '0 0 10px' }}>
+                Current status: <b>{status ? orderStatusLabel(status) : '—'}</b>. Only the statuses this order can move to are listed;
+                the override moves no stock or money and sends no emails.
+              </p>
+            )}
             {action === 'override' && (
               <label className="field" style={{ marginBottom: 14 }}>
                 <span>New status</span>

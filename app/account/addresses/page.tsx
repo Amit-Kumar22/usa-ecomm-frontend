@@ -249,6 +249,7 @@ export default function AddressesPage() {
         onSubmit={(values) => void submitAddressForm(values)}
         open={addressForm.open}
         submitError={addressForm.submitError}
+        submitFieldErrors={addressForm.submitFieldErrors}
         submitting={addressForm.submitting}
       />
 

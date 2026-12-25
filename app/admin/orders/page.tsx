@@ -14,6 +14,7 @@ import {
   buildOrderQueryRecord,
   downloadBlob,
   errorMessage,
+  errorStatus,
   getOrderPermissions,
   orderCsvFilename,
 } from '../../../lib/admin-orders';
@@ -32,6 +33,17 @@ const STATUS_TABS = [
 interface ToastState {
   type: 'success' | 'error';
   message: string;
+}
+
+/** Export errors: the backend's own text (field errors included), with clearer wording for limits and access. */
+function exportErrorMessage(cause: unknown): string {
+  const status = errorStatus(cause);
+  const message = errorMessage(cause, 'Failed to export orders.');
+  if (status === 403) return 'You do not have permission to export orders.';
+  if ((status === 400 || status === 422) && /10[,.\s]?000|too many|limit/i.test(message)) {
+    return `More than 10,000 orders match these filters. Narrow the filters (for example a shorter date range) and export again. (${message})`;
+  }
+  return status === 400 ? `Export failed: ${message}` : message;
 }
 
 function OrdersInner() {
@@ -73,7 +85,7 @@ function OrdersInner() {
       downloadBlob(blob, orderCsvFilename());
       showToast('success', 'Orders exported as CSV.');
     } catch (cause) {
-      showToast('error', errorMessage(cause, 'Failed to export orders.'));
+      showToast('error', exportErrorMessage(cause));
     } finally {
       setExporting(false);
     }

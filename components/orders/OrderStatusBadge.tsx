@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { PauseCircle } from 'lucide-react';
 import {
   orderStatusBadgeTone,
   orderStatusLabel,
@@ -36,8 +37,15 @@ export default function OrderStatusBadge({ value, kind = 'order', className, tit
     return <span className={`badge gray ${className ?? ''}`.trim()}>—</span>;
   }
   const { tone, label } = resolve(value, kind);
+  // On hold: the warehouse cannot work on the order until it is resumed. Marked with its own
+  // style and icon so it is not read as cancelled.
+  const onHold = kind === 'order' && value === 'ON_HOLD';
   return (
-    <span className={`badge ${tone} ${className ?? ''}`.trim()} title={title ?? label}>
+    <span
+      className={`badge ${onHold ? 'saffron order-badge-on-hold' : tone} ${className ?? ''}`.trim()}
+      title={title ?? (onHold ? 'On hold: the warehouse cannot process this order until it is resumed' : label)}
+    >
+      {onHold && <PauseCircle size={11} aria-hidden="true" />}
       {label}
     </span>
   );

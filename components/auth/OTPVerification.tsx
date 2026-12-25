@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { useRateLimitCountdown } from '../../hooks/use-rate-limit-countdown';
+import RateLimitNotice from '../common/RateLimitNotice';
 
 export default function OTPVerification() {
   const { verifyEmail, resendOtp } = useAuth();
@@ -15,6 +17,9 @@ export default function OTPVerification() {
   const [success, setSuccess] = useState('');
   const [cooldown, setCooldown] = useState(0);
   const [requests, setRequests] = useState(0);
+  // 429s on verify and on resend each wait out their own Retry-After.
+  const verifyLimit = useRateLimitCountdown(email);
+  const resendLimit = useRateLimitCountdown(email);
 
   React.useEffect(() => {
     if (cooldown <= 0) return;
@@ -25,12 +30,16 @@ export default function OTPVerification() {
   const handleVerify = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(''); setSuccess('');
+    if (verifyLimit.active) return;
     if (!/^\d{6}$/.test(code)) { setError('Enter the 6-digit code'); return; }
+    verifyLimit.reset();
     setLoading(true);
     try {
       await verifyEmail(email, code);
       setSuccess('Email verified successfully');
     } catch (err: any) {
+      // 429: the countdown explains it; the code the user typed is kept.
+      if (verifyLimit.handleError(err)) return;
       setError(err?.message || 'Invalid or expired OTP');
     } finally {
       setLoading(false);
@@ -38,14 +47,16 @@ export default function OTPVerification() {
   };
 
   const handleResend = async () => {
-    if (cooldown > 0 || requests >= 5) return;
+    if (cooldown > 0 || requests >= 5 || resendLimit.active) return;
     setError(''); setSuccess('');
+    resendLimit.reset();
     try {
       await resendOtp(email);
       setRequests(r => r + 1);
       setCooldown(60);
       setSuccess('A new code has been sent');
     } catch (err: any) {
+      if (resendLimit.handleError(err)) return;
       setError(err?.message || 'Failed to resend OTP');
     }
   };
@@ -58,10 +69,12 @@ export default function OTPVerification() {
       </label>
       {error && <div className="auth-error">{error}</div>}
       {success && <div className="auth-success">{success}</div>}
-      <button className="btn primary" type="submit" disabled={loading}>{loading ? 'Verifying...' : 'Verify Email'}</button>
-      <button type="button" className="auth-link" onClick={handleResend} disabled={cooldown > 0 || requests >= 5}>
-        {requests >= 5 ? 'Too many requests' : cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend OTP'}
+      <RateLimitNotice limit={verifyLimit} />
+      <button className="btn primary" type="submit" disabled={loading || verifyLimit.active}>{loading ? 'Verifying...' : 'Verify Email'}</button>
+      <button type="button" className="auth-link" onClick={handleResend} disabled={cooldown > 0 || requests >= 5 || resendLimit.active}>
+        {requests >= 5 ? 'Too many requests' : cooldown > 0 ? `Resend in ${cooldown}s` : resendLimit.active ? `Resend in ${resendLimit.secondsLeft}s` : 'Resend OTP'}
       </button>
+      <RateLimitNotice limit={resendLimit} />
     </form>
   );
 }

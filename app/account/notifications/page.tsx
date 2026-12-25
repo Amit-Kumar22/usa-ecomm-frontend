@@ -23,7 +23,7 @@ import {
   humanizeEnum,
   isNotificationPage,
   notificationVisual,
-  resolveNotificationLink,
+  notificationDestination,
   sortNewestFirst,
 } from '../../../lib/notifications';
 import type { CustomerNotification, CustomerNotificationPage } from '../../../types/notification.types';
@@ -115,7 +115,7 @@ export default function NotificationsPage() {
   });
 
   const openDestination = (notification: CustomerNotification) => {
-    const destination = resolveNotificationLink(notification.link);
+    const destination = notificationDestination(notification);
     if (!destination) return;
     if (destination.kind === 'internal') router.push(destination.href);
     else window.open(destination.href, '_blank', 'noopener,noreferrer');
@@ -314,7 +314,7 @@ function NotificationCard({
   const { icon: Icon, tone } = notificationVisual(notification.type, notification.referenceType);
   const typeLabel = humanizeEnum(notification.type);
   const referenceLabel = humanizeEnum(notification.referenceType);
-  const destination = resolveNotificationLink(notification.link);
+  const destination = notificationDestination(notification);
 
   return (
     <article

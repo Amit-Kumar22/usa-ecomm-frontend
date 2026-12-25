@@ -41,7 +41,12 @@ export interface PublicReview {
   photos: ReviewPhoto[];
   submittedAt: string;
   verifiedPurchase: boolean;
+  /** Customers who found this review helpful (PublicReview.helpfulCount). */
+  helpfulCount?: number | null;
 }
+
+/** Sort values GET /public/catalog/products/{slug}/reviews accepts (default NEWEST). */
+export type PublicReviewSort = 'NEWEST' | 'HIGHEST' | 'LOWEST' | 'MOST_HELPFUL';
 
 export interface ReviewPage<T> {
   content: T[];

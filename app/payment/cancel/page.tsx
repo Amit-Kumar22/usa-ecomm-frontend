@@ -23,9 +23,16 @@ export default function PayPalCancelPage() {
   const statusRequestInFlightRef = useRef(false);
   // PayPal appends ?token=<PayPal order id> to the cancel link.
   const [paypalOrderId, setPaypalOrderId] = useState('');
+  // A cancelled gift card purchase: never touch the saved pending order.
+  const [giftCardCancelled, setGiftCardCancelled] = useState(false);
 
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
+    if (query.has('giftCard')) {
+      setGiftCardCancelled(true);
+      setLoadingStatus(false);
+      return;
+    }
     let storedOrderId = '';
     let storedOrderNumber = '';
     try {
@@ -72,6 +79,25 @@ export default function PayPalCancelPage() {
   }, [accessToken, authLoading, identifiersReady, orderId, paypalOrderId]);
 
   const orderLabel = status?.orderNumber || orderNumber || orderId;
+
+  if (giftCardCancelled) {
+    return (
+      <>
+        <StoreHeader showSubNav={false} showLocation={false} />
+        <main className="payment-page payment-result-page">
+          <div className="account-card payment-result-card">
+            <XCircle size={38} aria-hidden="true" />
+            <h1 className="page-title">Gift Card Payment Not Completed</h1>
+            <p>The PayPal payment was cancelled, so you were not charged and no gift card was issued.</p>
+            <div className="checkout-success-actions">
+              <Link className="btn primary" href="/account">My account</Link>
+              <Link className="btn ghost" href="/products">Continue Shopping</Link>
+            </div>
+          </div>
+        </main>
+      </>
+    );
+  }
   const paymentConfirmed = status?.orderStatus === 'PAID';
   const paymentPending = Boolean(status?.confirming || status?.orderStatus === 'PAYMENT_PENDING_REVIEW');
   const retryEligible = Boolean(status?.payable && !paymentConfirmed && !paymentPending);

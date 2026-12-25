@@ -10,6 +10,8 @@ import ReviewStars from './ReviewStars';
 
 const MAX_PHOTOS = 5;
 const ACCEPTED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+/** Same limit as other customer photo uploads; the server also refuses images that are too large. */
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 
 interface FormPhoto extends ReviewPhoto {
   key: string;
@@ -147,6 +149,8 @@ export default function ReviewForm({
     files.forEach((file) => {
       if (!ACCEPTED_TYPES.has(file.type)) {
         errors.push(`${file.name}: choose a JPEG, PNG, or WebP image.`);
+      } else if (file.size > MAX_PHOTO_BYTES) {
+        errors.push(`${file.name}: photos must be 5 MB or smaller.`);
       } else if (remaining <= 0) {
         errors.push(`You can attach up to ${MAX_PHOTOS} photos.`);
       } else {
@@ -273,7 +277,7 @@ export default function ReviewForm({
 
       <div className="review-form-label-row">
         <span className="review-form-label">Photos</span>
-        <span className="review-form-hint">{photos.length}/{MAX_PHOTOS} · JPEG, PNG, or WebP</span>
+        <span className="review-form-hint">{photos.length}/{MAX_PHOTOS} · JPEG, PNG, or WebP · up to 5 MB each</span>
       </div>
       <div className="review-upload-grid">
         {photos.map((photo) => (

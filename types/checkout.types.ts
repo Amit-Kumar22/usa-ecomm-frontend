@@ -2,10 +2,15 @@ import type { Money } from './category.types';
 
 export type { Address, AddressFormErrors, AddressRequest, AddressType } from './address.types';
 
+/** POST /api/v1/checkout/preview — CheckoutPreviewRequest (OpenAPI). */
 export interface CheckoutPreviewRequest {
   addressId: string;
   couponCode?: string;
+  /** Whole loyalty points to use, minimum 0. Omitted when none are used. */
+  redeemPoints?: number;
   serviceLevel: 'STANDARD' | 'EXPRESS';
+  /** Use the store credit balance. Omitted (server default false) when not used. */
+  useStoreCredit?: boolean;
 }
 
 export interface DeliveryEstimate {
@@ -54,7 +59,14 @@ export interface OrderItem {
   variantName?: string;
 }
 
+/**
+ * USD. total = itemsSubtotal - itemDiscount - comboDiscount - couponDiscount + shippingFee
+ * + packagingFee + importDuties + customsFees + salesTax - pointsDiscount - storeCredit.
+ * total is what PayPal charges.
+ */
 export interface PriceBreakdown {
+  /** Saving from combo offers (buy-together deals). */
+  comboDiscount?: Money;
   couponDiscount?: Money;
   customsFees?: Money;
   freeShippingApplied?: boolean;
@@ -62,28 +74,68 @@ export interface PriceBreakdown {
   itemDiscount?: Money;
   itemsSubtotal?: Money;
   packagingFee?: Money;
+  /** Loyalty points used, as money. */
+  pointsDiscount?: Money;
   salesTax?: Money;
   shippingFee?: Money;
+  /** Store credit used (gift cards, goodwill). */
+  storeCredit?: Money;
+  /** The final amount PayPal charges, after points and store credit. */
   total?: Money;
 }
 
+/** A combo offer found in the cart — AppliedCombo (OpenAPI). Its saving is in pricing.comboDiscount. */
+export interface AppliedCombo {
+  comboId?: string;
+  name?: string;
+  saving?: Money;
+  /** Complete sets in the cart. */
+  sets?: number;
+  slug?: string;
+}
+
+/** Points and store credit for this checkout — CheckoutRewards (OpenAPI). */
+export interface CheckoutRewards {
+  /** Most points this order can use; 0 when none. */
+  maxRedeemablePoints?: number;
+  minRedeemPoints?: number;
+  pointsBalance?: number;
+  pointsEnabled?: boolean;
+  /** Points used in this preview. */
+  pointsRedeemed?: number;
+  /** Points this order earns once delivered. */
+  pointsToEarn?: number;
+  /** Points worth USD 1. */
+  redeemPointsPerDollar?: number;
+  storeCreditBalance?: Money;
+  storeCreditEnabled?: boolean;
+}
+
 export interface CheckoutPreview {
+  combos?: AppliedCombo[];
   couponCode?: string;
   deliveryEstimate?: DeliveryEstimate;
   incoterm?: string;
   items?: OrderItem[];
   parcel?: Parcel;
   pricing?: PriceBreakdown;
+  rewards?: CheckoutRewards;
   serviceLevel?: 'STANDARD' | 'EXPRESS';
   shippingAddress?: ShippingAddress;
   shippingOptions?: ShippingOption[];
 }
 
+/** POST /api/v1/orders — CreateOrderRequest (OpenAPI). */
 export interface CreateOrderRequest {
   addressId: string;
   couponCode?: string;
+  /** pricing.total.amount from the preview the customer accepted; refused (409) if it changed. */
   expectedTotal: number;
+  /** Loyalty points to use; see rewards.maxRedeemablePoints in the preview. */
+  redeemPoints?: number;
   serviceLevel: 'STANDARD' | 'EXPRESS';
+  /** Use the store credit balance (gift cards, goodwill). */
+  useStoreCredit?: boolean;
 }
 
 export interface OrderPayment {
@@ -106,5 +158,7 @@ export interface Order {
   publicId?: string;
   serviceLevel?: 'STANDARD' | 'EXPRESS';
   shippingAddress?: ShippingAddress;
+  /** PENDING_PAYMENT for a new order. */
   status?: string;
+  paymentStatus?: string;
 }

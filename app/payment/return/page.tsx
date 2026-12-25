@@ -6,6 +6,10 @@ import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { useCurrency } from '../../../context/CurrencyContext';
 import StoreHeader from '../../../components/layout/StoreHeader';
+import GiftCardPaymentReturn, {
+  type GiftCardReturnParams,
+  readGiftCardReturnParams,
+} from '../../../components/payment/GiftCardPaymentReturn';
 import {
   paymentService,
   PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY,
@@ -34,7 +38,44 @@ function formatMoney(m?: { amount: string; currency: string } | null): string {
   }
 }
 
+type ReturnFlow =
+  | { kind: 'detecting' }
+  | { kind: 'order' }
+  | { kind: 'giftCard'; params: GiftCardReturnParams | null };
+
+/**
+ * PayPal sends both payments back here. ?giftCard=<purchaseId>&token=<paypalOrderId> is a gift
+ * card purchase: only the gift card capture runs. Without giftCard the regular order flow below
+ * runs exactly as before; the two never call each other's capture.
+ */
 export default function PayPalReturnPage() {
+  const [flow, setFlow] = useState<ReturnFlow>({ kind: 'detecting' });
+
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search);
+    setFlow(query.has('giftCard')
+      ? { kind: 'giftCard', params: readGiftCardReturnParams(query) }
+      : { kind: 'order' });
+  }, []);
+
+  if (flow.kind === 'order') return <OrderPaymentReturn />;
+
+  return (
+    <>
+      <StoreHeader showSubNav={false} showLocation={false} />
+      {flow.kind === 'giftCard' ? (
+        <GiftCardPaymentReturn params={flow.params} />
+      ) : (
+        <main className="payment-page payment-result-page">
+          <div className="account-card payment-result-card"><p className="muted">Loading payment confirmation...</p></div>
+        </main>
+      )}
+    </>
+  );
+}
+
+/** Regular order payment return (unchanged). */
+function OrderPaymentReturn() {
   const { accessToken, loading: authLoading } = useAuth();
   const { format: formatEstimate, isConverted } = useCurrency();
   const [identifiersReady, setIdentifiersReady] = useState(false);

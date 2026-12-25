@@ -1,9 +1,11 @@
 'use client';
 
 import React from 'react';
+import { useBodyScrollLock } from '../../hooks/use-body-scroll-lock';
 import { AlertCircle, Loader2, Pencil, X } from 'lucide-react';
 import AddressTypeIcon from './AddressTypeIcon';
-import { addressTypeLabel } from '../../lib/address';
+import AddressVerificationBadge from './AddressVerificationBadge';
+import { addressTypeLabel, verificationStatusInfo } from '../../lib/address';
 import type { Address } from '../../types/address.types';
 
 interface AddressDetailsModalProps {
@@ -38,10 +40,11 @@ export default function AddressDetailsModal({
   onEdit,
   onRetry,
 }: AddressDetailsModalProps) {
+  useBodyScrollLock(true);
   const cityLine = [address?.city, address?.state].filter(Boolean).join(', ');
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+    <div className="modal-backdrop address-modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
       <div className="modal address-details-modal" role="dialog" aria-modal="true" aria-labelledby="address-details-title">
@@ -81,6 +84,7 @@ export default function AddressDetailsModal({
                 <div className="address-card-badges">
                   <span className="badge gray">{addressTypeLabel(address.addressType)}</span>
                   {address.defaultAddress && <span className="badge green">Default address</span>}
+                  <AddressVerificationBadge status={address.verificationStatus} />
                 </div>
               </div>
             </div>
@@ -94,6 +98,12 @@ export default function AddressDetailsModal({
               <DetailItem label="ZIP code" value={address.zip} />
               <DetailItem label="Country" value={address.country || 'United States'} />
               <DetailItem label="Delivery city" value={cityLine} />
+              <DetailItem
+                label="USPS verification"
+                value={verificationStatusInfo(address.verificationStatus)?.hint || verificationStatusInfo(address.verificationStatus)?.label || 'Not available'}
+              />
+              {address.verificationNotes && <DetailItem label="Verification notes" value={address.verificationNotes} />}
+              {address.verificationCheckedAt && <DetailItem label="Last checked" value={formatDate(address.verificationCheckedAt)} />}
               <DetailItem label="Added" value={formatDate(address.createdAt)} />
               <DetailItem label="Last updated" value={formatDate(address.updatedAt)} />
             </div>

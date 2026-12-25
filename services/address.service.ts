@@ -1,5 +1,6 @@
 import { apiFetch } from '../lib/api';
 import type { Address, AddressRequest } from '../types/checkout.types';
+import type { AddressVerification, AddressVerifyRequest, ZipLookup } from '../types/address.types';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -64,6 +65,32 @@ export const addressService = {
       { method: 'DELETE' },
       token ?? undefined,
     ),
+
+  /** City and state for a 5-digit ZIP (public; no sign-in needed). */
+  lookupZip: async (zip: string, signal?: AbortSignal) => {
+    const raw = await apiFetch<unknown>(
+      `/api/v1/public/zip/${encodeURIComponent(zip)}`,
+      { cache: 'no-store', signal },
+    );
+    return (unwrapPayload(raw) || {}) as ZipLookup;
+  },
+
+  /** Checks the lines with USPS. Saves nothing. */
+  verify: async (data: AddressVerifyRequest, token?: string | null) => {
+    const body: AddressVerifyRequest = {
+      city: data.city,
+      line1: data.line1,
+      ...(data.line2 ? { line2: data.line2 } : {}),
+      state: data.state,
+      zip: data.zip,
+    };
+    const raw = await apiFetch<unknown>(
+      '/api/v1/me/addresses/verify',
+      { method: 'POST', body: JSON.stringify(body) },
+      token ?? undefined,
+    );
+    return (unwrapPayload(raw) || {}) as AddressVerification;
+  },
 
   setDefault: async (addressId: string, token?: string | null) => {
     const raw = await apiFetch<unknown>(

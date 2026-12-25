@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -24,6 +24,7 @@ import {
 import { invalidatePublicPagesCache } from '../../../services/public/public-store.service';
 import {
   SUPPORTED_PAGES,
+  pageSlugKey,
   type AdminPage,
   type AdminPageSummary,
 } from '../../../types/page.types';
@@ -42,6 +43,8 @@ type StatusFilter = 'all' | 'published' | 'draft' | 'not-created';
 
 interface PageRow extends AdminPageSummary {
   description: string;
+  /** The server's list (which includes unwritten pages) does not offer this page yet. */
+  notOnServer: boolean;
 }
 
 function PagesInner() {
@@ -67,6 +70,8 @@ function PagesInner() {
     targetPublished: boolean;
   } | null>(null);
   const [toggling, setToggling] = useState(false);
+  const togglingRef = useRef(false);
+  const [listLoaded, setListLoaded] = useState(false);
 
   const handleAuthError = (err: unknown): boolean => {
     const status = getApiStatus(err);
@@ -83,6 +88,7 @@ function PagesInner() {
     setError('');
     try {
       setRawPages(await getAdminPages(accessToken));
+      setListLoaded(true);
     } catch (err: unknown) {
       const status = getApiStatus(err);
       if (status === 401 || status === 403) setBlockedStatus(status);
@@ -96,23 +102,38 @@ function PagesInner() {
     loadPages();
   }, [loadPages]);
 
-  // The API returns all five pages; keep the fixed order and fill in a page
-  // the response somehow omits as "not created" rather than dropping it.
+  // The API lists every page, also those not written yet (exists=false). Keep the fixed
+  // order of the nine storefront pages, use the slug exactly as the server spells it, and
+  // keep a page the response omits as "not created" (flagged) rather than dropping it.
   const rows = useMemo<PageRow[]>(() => {
-    const bySlug = new Map(rawPages.map((p) => [p.slug, p]));
-    return SUPPORTED_PAGES.map((meta) => {
-      const remote = bySlug.get(meta.slug);
-      const exists = remote?.exists ?? false;
+    const byKey = new Map(rawPages.filter((p) => p?.slug).map((p) => [pageSlugKey(p.slug), p]));
+    const known = SUPPORTED_PAGES.map((meta) => {
+      const remote = byKey.get(pageSlugKey(meta.slug));
+      const exists = remote?.exists === true;
       return {
-        slug: meta.slug,
+        slug: remote?.slug || meta.slug,
         title: remote?.title?.trim() || meta.defaultTitle,
         exists,
         published: Boolean(exists && remote?.published),
         updatedAt: remote?.updatedAt ?? null,
         description: meta.description,
+        notOnServer: listLoaded && !remote,
       };
     });
-  }, [rawPages]);
+    const knownKeys = new Set(SUPPORTED_PAGES.map((meta) => pageSlugKey(meta.slug)));
+    const extra = rawPages
+      .filter((p) => p?.slug && !knownKeys.has(pageSlugKey(p.slug)))
+      .map((p) => ({
+        slug: p.slug,
+        title: p.title?.trim() || p.slug,
+        exists: p.exists === true,
+        published: Boolean(p.exists && p.published),
+        updatedAt: p.updatedAt ?? null,
+        description: '',
+        notOnServer: false,
+      }));
+    return [...known, ...extra];
+  }, [listLoaded, rawPages]);
 
   const counts = useMemo(() => ({
     total: rows.length,
@@ -151,8 +172,9 @@ function PagesInner() {
   };
 
   const confirmToggleStatus = async () => {
-    if (!toggleTarget || !accessToken) return;
+    if (!toggleTarget || !accessToken || togglingRef.current) return;
     const { row, targetPublished } = toggleTarget;
+    togglingRef.current = true;
     setToggling(true);
 
     try {
@@ -182,7 +204,7 @@ function PagesInner() {
         'success',
         targetPublished
           ? `"${row.title}" is now published on the website.`
-          : `"${row.title}" was unpublished and moved to Draft.`,
+          : `"${row.title}" was unpublished and is no longer on the website.`,
       );
       await loadPages();
     } catch (err: unknown) {
@@ -193,6 +215,7 @@ function PagesInner() {
         getApiMessage(err, `Failed to ${targetPublished ? 'publish' : 'unpublish'} "${row.title}".`),
       );
     } finally {
+      togglingRef.current = false;
       setToggling(false);
     }
   };
@@ -202,7 +225,7 @@ function PagesInner() {
       <div>
         <h1 className="page-title">Content pages</h1>
         <p className="page-sub" style={{ marginBottom: 0 }}>
-          Create, edit and publish the About, Shipping, Refund, Privacy and Terms pages shown on the storefront.
+          Create, edit and publish the storefront information pages: About, policies, FAQ, Size Guide, Returns &amp; Exchanges and Contact.
         </p>
       </div>
       {!blockedStatus && (
@@ -241,7 +264,7 @@ function PagesInner() {
           <div className="kpi-value green">{loading ? '—' : counts.published}</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Draft</div>
+          <div className="kpi-label">Unpublished</div>
           <div className="kpi-value saffron">{loading ? '—' : counts.draft}</div>
         </div>
         <div className="kpi-card">
@@ -282,7 +305,7 @@ function PagesInner() {
             >
               <option value="all">All statuses</option>
               <option value="published">Published</option>
-              <option value="draft">Draft</option>
+              <option value="draft">Unpublished</option>
               <option value="not-created">Not created</option>
             </select>
 
@@ -315,7 +338,7 @@ function PagesInner() {
             </thead>
             <tbody>
               {loading ? (
-                Array.from({ length: 5 }).map((_, idx) => (
+                Array.from({ length: SUPPORTED_PAGES.length }).map((_, idx) => (
                   <tr key={idx}>
                     <td><div className="skeleton" style={{ width: 150, height: 16, borderRadius: 6 }} /></td>
                     <td><div className="skeleton" style={{ width: 110, height: 14, borderRadius: 6 }} /></td>
@@ -343,7 +366,12 @@ function PagesInner() {
                           <span className="cms-page-icon"><FileText size={16} /></span>
                           <div>
                             <div className="cms-page-name">{row.title}</div>
-                            <small className="muted">{row.description}</small>
+                            {row.description && <small className="muted">{row.description}</small>}
+                            {row.notOnServer && (
+                              <small className="cms-server-note" title="The server's page list does not include this page yet, so saving it may be refused.">
+                                Not offered by the server yet
+                              </small>
+                            )}
                           </div>
                         </div>
                       </td>

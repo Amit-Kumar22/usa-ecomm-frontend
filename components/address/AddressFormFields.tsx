@@ -22,10 +22,16 @@ interface AddressFormFieldsProps {
   errors?: AddressFormErrors;
   onChange: (next: AddressRequest) => void;
   value: AddressRequest;
+  /** Shown beside the ZIP input (the Fetch Address button). */
+  zipAction?: React.ReactNode;
+  /** Shown under the ZIP input (lookup result, countdown). */
+  zipStatus?: React.ReactNode;
+  /** Shown after City and State (the Verify Address button and its result). */
+  addressAction?: React.ReactNode;
 }
 
-function FieldError({ message }: { message?: string }) {
-  return message ? <span className="field-error">{message}</span> : null;
+function FieldError({ id, message }: { id?: string; message?: string }) {
+  return message ? <span className="field-error" id={id}>{message}</span> : null;
 }
 
 export default function AddressFormFields({
@@ -33,6 +39,9 @@ export default function AddressFormFields({
   errors = {},
   onChange,
   value,
+  zipAction,
+  zipStatus,
+  addressAction,
 }: AddressFormFieldsProps) {
   return (
     <div className="checkout-form-grid">
@@ -64,6 +73,43 @@ export default function AddressFormFields({
         />
         <FieldError message={errors.phone} />
       </label>
+      <label className="field">
+        Address type
+        <select
+          disabled={disabled}
+          value={value.addressType}
+          onChange={(e) => onChange({ ...value, addressType: e.target.value as AddressRequest['addressType'] })}
+          aria-invalid={!!errors.addressType}
+        >
+          {ADDRESS_TYPE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+        <FieldError message={errors.addressType} />
+      </label>
+      <div className="field address-zip-field">
+        <label htmlFor="address-form-zip" className="address-field-label">ZIP code</label>
+        <div className="address-zip-row">
+          <input
+            id="address-form-zip"
+            autoComplete="postal-code"
+            disabled={disabled}
+            inputMode="text"
+            maxLength={10}
+            value={value.zip}
+            onChange={(e) => onChange({ ...value, zip: e.target.value })}
+            placeholder="94103 or 94103-1234"
+            required
+            aria-invalid={!!errors.zip}
+            aria-describedby={errors.zip ? 'address-form-zip-error' : undefined}
+          />
+          {zipAction}
+        </div>
+        <FieldError id="address-form-zip-error" message={errors.zip} />
+        {zipStatus}
+      </div>
       <label className="field span-2">
         Address line 1
         <input
@@ -78,7 +124,7 @@ export default function AddressFormFields({
         <FieldError message={errors.line1} />
       </label>
       <label className="field span-2">
-        Address line 2 <span className="field-hint">(optional)</span>
+        <span className="address-field-label">Address line 2 <span className="field-hint">(optional)</span></span>
         <input
           autoComplete="address-line2"
           disabled={disabled}
@@ -112,37 +158,7 @@ export default function AddressFormFields({
         />
         <FieldError message={errors.state} />
       </label>
-      <label className="field">
-        ZIP code
-        <input
-          autoComplete="postal-code"
-          disabled={disabled}
-          inputMode="text"
-          maxLength={10}
-          value={value.zip}
-          onChange={(e) => onChange({ ...value, zip: e.target.value })}
-          placeholder="94103 or 94103-1234"
-          required
-          aria-invalid={!!errors.zip}
-        />
-        <FieldError message={errors.zip} />
-      </label>
-      <label className="field">
-        Address type
-        <select
-          disabled={disabled}
-          value={value.addressType}
-          onChange={(e) => onChange({ ...value, addressType: e.target.value as AddressRequest['addressType'] })}
-          aria-invalid={!!errors.addressType}
-        >
-          {ADDRESS_TYPE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <FieldError message={errors.addressType} />
-      </label>
+      {addressAction && <div className="span-2 address-verify-slot">{addressAction}</div>}
       <label className="checkout-checkbox span-2">
         <input
           type="checkbox"

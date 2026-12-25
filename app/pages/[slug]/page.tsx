@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import StoreHeader from '../../../components/layout/StoreHeader';
 import MarkdownRenderer from '../../../components/common/MarkdownRenderer';
 import { normalizePageBody } from '../../../lib/pageBody';
+import { sortPagesBySupportedOrder } from '../../../types/page.types';
 import {
   getPublicPageBySlug,
   getPublicPages,
@@ -85,7 +86,7 @@ export default async function DynamicStorePage({ params }: { params: { slug: str
 
   const publishedPages: PublicPageSummary[] =
     pagesResult.status === 'fulfilled'
-      ? pagesResult.value.filter((p) => p.exists === true && p.published === true)
+      ? sortPagesBySupportedOrder(pagesResult.value.filter((p) => p.exists === true && p.published === true))
       : [];
   const lastUpdated = formatDate(page.updatedAt || page.publishedAt);
   const formattedBody = normalizePageBody(page.body);

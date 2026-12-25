@@ -3,6 +3,7 @@ import { photoErrorFromBlob } from '../lib/issue-photo';
 import type {
   CustomerReview,
   PublicReview,
+  PublicReviewSort,
   ReviewEligibility,
   ReviewPage,
   ReviewPhoto,
@@ -39,15 +40,40 @@ export const reviewService = {
     );
   },
 
-  getPublicReviews(slug: string, page: number, size: number, signal?: AbortSignal) {
+  getPublicReviews(slug: string, page: number, size: number, signal?: AbortSignal, sort: PublicReviewSort = 'NEWEST') {
     const params = new URLSearchParams({
       page: String(page),
       size: String(size),
-      sort: 'NEWEST',
+      sort,
     });
     return apiFetch<ReviewPage<PublicReview>>(
       `/api/v1/public/catalog/products/${encodeURIComponent(slug)}/reviews?${params.toString()}`,
       { cache: 'no-store', signal },
+    );
+  },
+
+  /** GET /me/helpful-reviews?product={slug} — ids of the reviews I marked helpful. */
+  async getHelpfulReviews(productSlug: string | undefined, token: string, signal?: AbortSignal): Promise<string[]> {
+    const params = productSlug ? `?${new URLSearchParams({ product: productSlug }).toString()}` : '';
+    const raw = await apiFetch<unknown>(`/api/v1/me/helpful-reviews${params}`, { cache: 'no-store', signal }, token);
+    return Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : [];
+  },
+
+  /** PUT /me/helpful-reviews/{reviewId} — 204. Approved reviews of others only; repeating changes nothing. */
+  markReviewHelpful(reviewId: string, token: string) {
+    return apiFetch<void>(
+      `/api/v1/me/helpful-reviews/${encodeURIComponent(reviewId)}`,
+      { method: 'PUT' },
+      token,
+    );
+  },
+
+  /** DELETE /me/helpful-reviews/{reviewId} — 204; does nothing when there was no vote. */
+  removeHelpfulReview(reviewId: string, token: string) {
+    return apiFetch<void>(
+      `/api/v1/me/helpful-reviews/${encodeURIComponent(reviewId)}`,
+      { method: 'DELETE' },
+      token,
     );
   },
 

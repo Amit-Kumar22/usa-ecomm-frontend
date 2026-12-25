@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { useBodyScrollLock } from '../../hooks/use-body-scroll-lock';
 import { AlertTriangle, Loader2, Trash2 } from 'lucide-react';
 import type { Address } from '../../types/address.types';
 
@@ -19,11 +20,12 @@ export default function DeleteAddressDialog({
   onClose,
   onConfirm,
 }: DeleteAddressDialogProps) {
+  useBodyScrollLock(true);
   const addressLine = [address.line1, address.line2].filter(Boolean).join(', ');
   const cityLine = [address.city, address.state].filter(Boolean).join(', ');
 
   return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={(event) => {
+    <div className="modal-backdrop address-modal-backdrop" role="presentation" onMouseDown={(event) => {
       if (event.target === event.currentTarget && !deleting) onClose();
     }}>
       <div className="confirm-box address-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-address-title">

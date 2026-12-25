@@ -17,7 +17,7 @@ import {
   humanizeEnum,
   isNotificationPage,
   notificationVisual,
-  resolveNotificationLink,
+  notificationDestination,
   sortNewestFirst,
 } from '../../lib/notifications';
 import type { CustomerNotification } from '../../types/notification.types';
@@ -207,7 +207,7 @@ function NotificationDropdown({ triggerRef, onClose }: DropdownProps) {
   }, [onClose, triggerRef]);
 
   const openDestination = (notification: CustomerNotification): boolean => {
-    const destination = resolveNotificationLink(notification.link);
+    const destination = notificationDestination(notification);
     if (!destination) return false;
     if (destination.kind === 'internal') {
       onClose();
@@ -386,7 +386,7 @@ function DropdownItem({
       onClick={onClick}
       disabled={disabled}
       aria-busy={processing}
-      aria-expanded={resolveNotificationLink(notification.link) ? undefined : expanded}
+      aria-expanded={notificationDestination(notification) ? undefined : expanded}
       aria-label={`${notification.read ? '' : 'Unread: '}${notification.title}`}
     >
       <span className={`${styles.typeIcon} ${styles[`tone-${tone}`]}`} aria-hidden="true">

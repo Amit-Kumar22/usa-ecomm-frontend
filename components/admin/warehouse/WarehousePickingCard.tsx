@@ -1,11 +1,38 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, ScanLine } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { errorMessage, pickLineRemaining, pickingProgress, warehouseErrorCode } from '../../../lib/warehouse';
+import { isWarehouseRole } from '../../../lib/authHelpers';
+import {
+  errorMessage,
+  errorStatus,
+  pickLineRemaining,
+  pickingProgress,
+  warehouseApiErrorCode,
+  warehouseErrorCode,
+} from '../../../lib/warehouse';
 import { warehouseService } from '../../../services/warehouse.service';
 import type { WarehouseOrder } from '../../../types/warehouse.types';
+
+/** Messages for POST /warehouse/orders/{orderId}/start-picking failures; each 409 code on its own. */
+const START_PICKING_CONFLICTS: Record<string, string> = {
+  STOCK_NOT_ALLOCATED: 'Pre-order ka stock abhi allocate nahi hua',
+  NO_OPEN_SHIPMENT: 'No open shipment is available for this order.',
+  INSUFFICIENT_STOCK: 'Insufficient stock available for picking.',
+  SHIPMENT_STATE_CONFLICT: 'Shipment state conflict. Please refresh and try again.',
+};
+
+export function startPickingErrorMessage(cause: unknown): string {
+  const status = errorStatus(cause);
+  if (status === 409) {
+    return START_PICKING_CONFLICTS[warehouseApiErrorCode(cause)] ?? errorMessage(cause, 'Could not start picking.');
+  }
+  if (status === 401) return 'Your session has expired. Please sign in again.';
+  if (status === 403) return 'Access denied. Starting picking requires WAREHOUSE_STAFF, ADMIN or SUPER_ADMIN.';
+  if (status === 404) return 'This order was not found. Refresh the queue and try again.';
+  return errorMessage(cause, 'Could not start picking.');
+}
 
 interface WarehousePickingCardProps {
   order: WarehouseOrder;
@@ -14,34 +41,46 @@ interface WarehousePickingCardProps {
 }
 
 export default function WarehousePickingCard({ order, notify, onUpdated }: WarehousePickingCardProps) {
-  const { accessToken } = useAuth();
+  const { accessToken, logout, isAdmin, user } = useAuth();
+  // The endpoint requires a warehouse or admin role (403 otherwise, which is still handled).
+  const mayStartPicking = isAdmin || isWarehouseRole(user?.role);
   const shipment = order.shipment;
   const progress = pickingProgress(shipment);
   const status = shipment?.status;
-  const canStart = !shipment && ['PAID', 'PROCESSING'].includes(order.orderStatus);
+  const canStart = mayStartPicking && !shipment && ['PAID', 'PROCESSING'].includes(order.orderStatus);
   const canScan = Boolean(shipment && ['READY', 'PICKING'].includes(status ?? '') && !progress.complete);
   const [code, setCode] = useState('');
   const [batchNo, setBatchNo] = useState('');
   const [quantity, setQuantity] = useState(1);
   const [busy, setBusy] = useState(false);
+  // Blocks a second start-picking request from a fast double click before `busy` re-renders.
+  const startingRef = useRef(false);
 
   const startPicking = async () => {
-    if (!order.orderId || busy) return;
+    if (!order.orderId || busy || startingRef.current) return;
+    startingRef.current = true;
     setBusy(true);
     try {
-      await warehouseService.startPicking(order.orderId, accessToken);
-      let updated: WarehouseOrder;
+      // 200: the order after the request (pick list built by the server, FEFO; PAID -> PROCESSING).
+      const started = await warehouseService.startPicking(order.orderId, accessToken);
+      const returned = started.orderId ? started : null;
+      if (returned) onUpdated(returned);
+      // Reload so the pick list and status shown are the server's latest, as before.
       try {
-        updated = await warehouseService.getOrder(order.orderId, accessToken);
+        onUpdated(await warehouseService.getOrder(order.orderId, accessToken));
       } catch (cause) {
-        notify('error', `Picking started, but the updated pick list could not be loaded: ${errorMessage(cause, 'refresh failed')}`);
-        return;
+        if (!returned) {
+          notify('error', `Picking started, but the updated pick list could not be loaded: ${errorMessage(cause, 'refresh failed')}`);
+          return;
+        }
       }
-      onUpdated(updated);
       notify('success', 'Pick list created using first-expiry-first-out batches.');
     } catch (cause) {
-      notify('error', errorMessage(cause, 'Could not start picking.'));
+      // Nothing was started and the order is unchanged; it can be picked once the conflict clears.
+      notify('error', startPickingErrorMessage(cause));
+      if (errorStatus(cause) === 401) logout();
     } finally {
+      startingRef.current = false;
       setBusy(false);
     }
   };

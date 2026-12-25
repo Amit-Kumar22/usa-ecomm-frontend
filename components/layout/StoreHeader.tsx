@@ -10,6 +10,7 @@ import { AuthNavbarLink } from '../auth/AuthNavbarLink';
 import NotificationBell from '../notifications/NotificationBell';
 import CurrencySelector from './CurrencySelector';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useStoreInfo } from '../../context/StoreInfoContext';
 import { isAdminPath } from '../../lib/areaAccess';
 
 interface StoreHeaderProps {
@@ -32,7 +33,9 @@ function StoreHeaderContent({
   onSearchSubmit,
 }: StoreHeaderProps) {
   const { count: cartCount } = useCart();
-  const { formatUsd } = useCurrency();
+  const { format } = useCurrency();
+  const store = useStoreInfo();
+  const freeShippingFrom = store?.freeShippingThreshold ? format(store.freeShippingThreshold) : '';
   const { requireAuth, isAuthenticated } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -71,7 +74,7 @@ function StoreHeaderContent({
       <div className="announcement-bar">
         <div className="announcement-inner">
           <span>✦ Authentic Flavours of Bihar, Delivered Across the USA ✦</span>
-          <span className="announcement-extra">Free Shipping on Orders Over {formatUsd(49)}</span>
+          {freeShippingFrom && <span className="announcement-extra">Free Shipping on Orders Over {freeShippingFrom}</span>}
         </div>
       </div>
 

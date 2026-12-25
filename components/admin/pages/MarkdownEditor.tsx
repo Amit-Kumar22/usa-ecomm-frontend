@@ -18,6 +18,7 @@ import {
   Quote,
 } from 'lucide-react';
 import MarkdownRenderer, { sanitizeMarkdownUrl } from '../../common/MarkdownRenderer';
+import { normalizePageBody } from '../../../lib/pageBody';
 
 interface MarkdownEditorProps {
   value: string;
@@ -344,7 +345,7 @@ export default function MarkdownEditor({
         {showPreview && (
           <div className="md-preview-pane" aria-label="Markdown live preview">
             {value.trim() ? (
-              <MarkdownRenderer content={value} />
+              <MarkdownRenderer content={normalizePageBody(value)} />
             ) : (
               <p className="muted" style={{ margin: 0 }}>
                 Nothing to preview yet. Start writing Markdown to see a live preview.

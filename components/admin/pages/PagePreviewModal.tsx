@@ -80,7 +80,7 @@ export default function PagePreviewModal({
                 </div>
                 <div>
                   <dt>Status</dt>
-                  <dd>{page.published ? 'Published' : 'Draft (not public)'}</dd>
+                  <dd>{page.published ? 'Published' : 'Unpublished (not public)'}</dd>
                 </div>
                 <div>
                   <dt>Last updated</dt>

@@ -32,7 +32,7 @@ export default function PublishConfirmModal({
             </>
           ) : (
             <>
-              Unpublishing <strong>“{title}”</strong> will revert it to Draft and remove it from the public website and footer.
+              Unpublishing <strong>“{title}”</strong> will make it unpublished and remove it from the public website and footer.
             </>
           )}
         </p>

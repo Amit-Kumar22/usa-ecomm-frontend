@@ -107,6 +107,7 @@ export default function NotificationTable({
                       {n.recipient
                         ? <span className="notif-recipient" title={n.recipient}>{n.recipient}</span>
                         : <span className="muted">{n.channel === 'PUSH' ? 'Push device' : '—'}</span>}
+                      {n.userId && <small className="notif-sub mono" title={`Customer ${n.userId}`}>User {n.userId}</small>}
                     </td>
                     <td><span className={channelClass(n.channel)}>{n.channel || '—'}</span></td>
                     <td><span className="notif-template">{humanizeEnum(n.template)}</span></td>
@@ -116,10 +117,18 @@ export default function NotificationTable({
                         : <span className="muted">—</span>}
                     </td>
                     <td><span className="badge gray">{categoryLabel(n.category)}</span></td>
-                    <td><span className={statusClass(n.status)}>{humanizeEnum(n.status)}</span></td>
+                    <td>
+                      <span className={statusClass(n.status)}>{humanizeEnum(n.status)}</span>
+                      {n.lastError && <small className="notif-sub notif-sub-error" title={n.lastError}>{n.lastError}</small>}
+                    </td>
                     <td className="text-center">{n.attempts ?? 0}</td>
                     <td className="notif-date">{formatNotificationDate(n.createdAt)}</td>
-                    <td className="notif-date">{formatNotificationDate(n.sentAt)}</td>
+                    <td className="notif-date">
+                      {formatNotificationDate(n.sentAt)}
+                      {n.nextAttemptAt && n.status !== 'SENT' && (
+                        <small className="notif-sub">Next try {formatNotificationDate(n.nextAttemptAt)}</small>
+                      )}
+                    </td>
                     <td>
                       <AdminRowActions
                         view={{ onClick: () => onView(n), title: 'View details', ariaLabel: `View details of notification ${n.id}` }}

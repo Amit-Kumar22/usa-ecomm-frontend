@@ -1,5 +1,5 @@
 import { apiFetch } from '../../lib/api';
-import type { HomeFeed, PageResponse, ProductDetail, ProductSummary } from '../../types/product.types';
+import type { HomeFeed, PageResponse, ProductDetail, ProductSummary, PublicPreorder } from '../../types/product.types';
 
 export type PublicProductSort = 'relevance' | 'popular' | 'newest' | 'price_asc' | 'price_desc' | 'featured';
 export type PublicProductType = 'food' | 'apparel';
@@ -125,7 +125,39 @@ function parseCatalogFilters(value: unknown): PublicCatalogFilters {
   };
 }
 
+const PREORDER_CACHE_TTL_MS = 60 * 1000;
+const preorderCache = new Map<string, { data: PublicPreorder[]; timestamp: number }>();
+const preorderInFlight = new Map<string, Promise<PublicPreorder[]>>();
+
+function isPublicPreorder(value: unknown): value is PublicPreorder {
+  return Boolean(value && typeof value === 'object' && typeof (value as PublicPreorder).variantId === 'string');
+}
+
 export const publicProductService = {
+  /**
+   * GET /api/v1/public/preorders?product={slug}: one entry per variant with pre-order on,
+   * empty when the product has none. Shared and cached briefly so a page asks once per product.
+   */
+  preorders: (slug: string, force = false): Promise<PublicPreorder[]> => {
+    const key = slug.trim();
+    if (!key) return Promise.resolve([]);
+    const cached = preorderCache.get(key);
+    if (!force && cached && Date.now() - cached.timestamp < PREORDER_CACHE_TTL_MS) return Promise.resolve(cached.data);
+    const pending = preorderInFlight.get(key);
+    if (!force && pending) return pending;
+    const request = apiFetch<unknown>(`/api/v1/public/preorders?${new URLSearchParams({ product: key }).toString()}`, { cache: 'no-store' })
+      .then((raw) => {
+        const data = Array.isArray(raw) ? raw.filter(isPublicPreorder) : [];
+        preorderCache.set(key, { data, timestamp: Date.now() });
+        return data;
+      })
+      .finally(() => {
+        preorderInFlight.delete(key);
+      });
+    preorderInFlight.set(key, request);
+    return request;
+  },
+
   list: (params: PublicProductQuery = {}) => {
     const qs = catalogQueryString(params);
     const path = `/api/v1/public/catalog/products?${qs}`;

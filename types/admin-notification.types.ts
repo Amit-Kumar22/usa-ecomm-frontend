@@ -2,8 +2,13 @@
 export type NotificationStatus = 'PENDING' | 'SENDING' | 'SENT' | 'FAILED' | 'SKIPPED';
 export type NotificationChannel = 'EMAIL' | 'PUSH' | 'SMS';
 export type NotificationCategory = 'TRANSACTIONAL' | 'MARKETING' | 'STAFF';
+/** Every template GET /api/v1/admin/notifications accepts (OpenAPI enum, same order). */
 export type NotificationTemplate =
   | 'EMAIL_VERIFICATION'
+  | 'SIGN_IN_CODE'
+  | 'GIFT_CARD'
+  | 'RETURN_UPDATE'
+  | 'SUBSCRIPTION_BOX'
   | 'WELCOME'
   | 'PASSWORD_RESET'
   | 'PASSWORD_CHANGED'
@@ -17,8 +22,10 @@ export type NotificationTemplate =
   | 'REFUND_ISSUED'
   | 'ISSUE_UPDATE'
   | 'BACK_IN_STOCK'
+  | 'PRICE_DROP'
   | 'REVIEW_APPROVED'
   | 'REVIEW_REJECTED'
+  | 'QUESTION_ANSWERED'
   | 'ABANDONED_CART'
   | 'ORDER_REVIEW_ALERT'
   | 'INVENTORY_ALERT';

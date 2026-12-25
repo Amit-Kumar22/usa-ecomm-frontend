@@ -313,3 +313,15 @@ export interface ApiProduct {
   nutrition?: string;
   available?: boolean;
 }
+
+/** GET /api/v1/public/preorders?product={slug} — PublicPreorder (OpenAPI): one entry per variant with pre-order on. */
+export interface PublicPreorder {
+  /** Can be pre-ordered now: show "Pre-order" instead of "Out of stock". */
+  available?: boolean;
+  note?: string | null;
+  /** Units left to pre-order. */
+  remaining?: number | null;
+  /** Expected dispatch date (YYYY-MM-DD). */
+  shipsOn?: string | null;
+  variantId?: string;
+}

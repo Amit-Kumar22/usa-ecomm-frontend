@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 import { CurrencyProvider } from '../context/CurrencyContext';
+import { StoreInfoProvider } from '../context/StoreInfoContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { StockAlertProvider } from '../context/StockAlertContext';
@@ -35,6 +36,7 @@ function Storefront({
 
   return (
     <StorefrontGate>
+      <StoreInfoProvider initialStore={initialStore}>
       <CurrencyProvider>
       <NotificationProvider>
         <CartProvider>
@@ -55,6 +57,7 @@ function Storefront({
         </CartProvider>
       </NotificationProvider>
       </CurrencyProvider>
+      </StoreInfoProvider>
     </StorefrontGate>
   );
 }

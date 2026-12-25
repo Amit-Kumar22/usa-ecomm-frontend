@@ -20,6 +20,7 @@ import type {
   PublicStoreInfo,
 } from '../../types/store.types';
 import { useCurrency } from '../../context/CurrencyContext';
+import { sortPagesBySupportedOrder } from '../../types/page.types';
 
 interface StoreFooterProps {
   initialPages?: PublicPageSummary[];
@@ -47,7 +48,7 @@ export default function StoreFooter({
   const { format, currency: displayCurrency } = useCurrency();
   const [pages, setPages] = useState<PublicPageSummary[]>(() =>
     Array.isArray(initialPages)
-      ? initialPages.filter((p) => p.exists === true && p.published === true)
+      ? sortPagesBySupportedOrder(initialPages.filter((p) => p.exists === true && p.published === true))
       : [],
   );
   const [store, setStore] = useState<PublicStoreInfo | null>(
@@ -75,11 +76,12 @@ export default function StoreFooter({
         if (!active) return;
         if (pagesRes.status === 'fulfilled') {
           setPagesLoadFailed(false);
-          setPages(
+          // Only published pages, in the fixed order About … Contact.
+          setPages(sortPagesBySupportedOrder(
             (pagesRes.value || []).filter(
               (p) => p.exists === true && p.published === true,
             ),
-          );
+          ));
         } else {
           setPagesLoadFailed(true);
         }
@@ -161,13 +163,13 @@ export default function StoreFooter({
             aria-expanded={openSection === 'policies'}
             onClick={() => toggleSection('policies')}
           >
-            <span>Policies</span>
+            <span>Help &amp; policies</span>
             <ChevronDown size={15} />
           </button>
-          <h4 className="footer-col-heading">Policies</h4>
+          <h4 className="footer-col-heading">Help &amp; policies</h4>
           <div className="footer-col-body">
             {loading && pages.length === 0 ? (
-              <span className="footer-muted-note">Loading policies...</span>
+              <span className="footer-muted-note">Loading pages...</span>
             ) : pages.length > 0 ? (
               pages.map((page) => (
                 <Link

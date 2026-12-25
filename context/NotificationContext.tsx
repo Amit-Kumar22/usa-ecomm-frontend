@@ -222,11 +222,18 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
     setMarkingAll(true);
     const request = (async () => {
       try {
-        await notificationService.markAllRead(token);
+        const result = await notificationService.markAllRead(token);
         if (ownerRef.current !== owner) return false;
-        setUnreadCount(0);
+        // The response's unread count is authoritative (it can be above 0 if new ones arrived).
+        const remaining = typeof result?.unread === 'number' && Number.isFinite(result.unread) && result.unread >= 0
+          ? Math.floor(result.unread)
+          : null;
+        if (remaining !== null) setUnreadCount(remaining);
         emit({ kind: 'all-read' });
-        showToast('success', 'All notifications marked as read.');
+        showToast('success', remaining && remaining > 0
+          ? `Notifications marked as read. ${remaining} new unread notification${remaining === 1 ? '' : 's'} arrived since.`
+          : 'All notifications marked as read.');
+        // Re-read the badge from GET /unread-count either way.
         void refreshUnreadCount();
         return true;
       } catch (error: unknown) {

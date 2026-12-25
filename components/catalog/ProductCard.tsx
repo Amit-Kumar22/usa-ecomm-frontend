@@ -10,6 +10,7 @@ import { useCart } from '../../context/CartContext';
 import type { ProductSummary } from '../../types/product.types';
 import { discountPercent } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
+import { usePreorders } from '../../hooks/use-preorders';
 
 export default function ProductCard({
   product,
@@ -37,7 +38,18 @@ export default function ProductCard({
     && productCartItems.some((item) => item.variantId === product.defaultVariantId);
   const outOfStock = product.stockStatus === 'OUT_OF_STOCK';
   const isUnavailable = available === false;
-  const disabledForAdd = outOfStock || isUnavailable;
+  // Zero stock is not always final: GET /public/preorders (cached per product) says whether
+  // the product takes pre-orders. Only sold-out cards ask; the server still validates the add.
+  const { byVariant: preorders, loading: preorderLoading } = usePreorders([product.slug], outOfStock && !isUnavailable);
+  const defaultPreorder = product.defaultVariantId ? preorders.get(product.defaultVariantId) : undefined;
+  const anyPreorder = Array.from(preorders.values()).some((entry) => entry.available === true);
+  const canPreorderHere = outOfStock && !isUnavailable && defaultPreorder?.available === true
+    && !(product.productType === 'APPAREL' && (product.variantCount ?? 0) > 1);
+  // A pre-order line has no live stock (maxQuantity 0): the pre-order's remaining units cap it.
+  const preorderMax = canPreorderHere
+    ? (typeof defaultPreorder?.remaining === 'number' && defaultPreorder.remaining > 0 ? defaultPreorder.remaining : 99)
+    : undefined;
+  const disabledForAdd = (outOfStock && !canPreorderHere) || isUnavailable;
   const tags = Array.isArray(product.tags) ? product.tags : [];
   const badge = tags.find((t) => /best\s*seller|bestseller/i.test(t)) ? 'Bestseller'
     : tags.find((t) => /new/i.test(t)) ? 'New'
@@ -56,8 +68,13 @@ export default function ProductCard({
   const productPath = `/products/${encodeURIComponent(product.slug)}`;
   // Alerts are per variant. With one variant the card can subscribe directly; with
   // several, the customer picks the sold-out option on the product page.
-  const canNotifyHere = outOfStock && !isUnavailable && variantCount <= 1 && Boolean(product.defaultVariantId);
-  const notifyOnProductPage = outOfStock && !isUnavailable && !canNotifyHere;
+  // Pre-order wins over "Notify me": a single-variant card adds the pre-order directly,
+  // and a product with several options sends the customer to choose one.
+  const preorderOnProductPage = outOfStock && !isUnavailable && !canPreorderHere && (anyPreorder && (variantCount > 1 || needsChoice));
+  const canNotifyHere = outOfStock && !isUnavailable && !canPreorderHere && !preorderOnProductPage && !preorderLoading
+    && variantCount <= 1 && Boolean(product.defaultVariantId);
+  const notifyOnProductPage = outOfStock && !isUnavailable && !canPreorderHere && !preorderOnProductPage && !canNotifyHere && !preorderLoading;
+  const checkingPreorder = outOfStock && !isUnavailable && preorderLoading;
   // Compact "400 g · 4.8 ★ (126)" line: pack size for food, sizes for clothing.
   const sizeText = showClothing && sizes.length > 0
     ? `Size ${sizes.slice(0, 4).join(' / ')}${sizes.length > 4 ? ` +${sizes.length - 4}` : ''}`
@@ -118,7 +135,13 @@ export default function ProductCard({
               <b>{formatMoney(product.price)}</b>
               {discount > 0 && <del>{formatMoney(product.compareAtPrice)}</del>}
             </div>
-            {canNotifyHere ? (
+            {checkingPreorder ? (
+              <span className="add is-disabled" aria-hidden="true">Checking…</span>
+            ) : preorderOnProductPage ? (
+              <span className={`add${inCartQty > 0 ? ' is-in-cart' : ''}`} aria-hidden="true">
+                {inCartQty > 0 ? `In cart (${inCartQty})` : 'Pre-order'}
+              </span>
+            ) : canNotifyHere ? (
               <NotifyMeButton
                 variantId={product.defaultVariantId as string}
                 productPath={productPath}
@@ -139,11 +162,12 @@ export default function ProductCard({
             <CartQuantityControl
               variantId={product.defaultVariantId}
               disabled={disabledForAdd}
+              maxQuantity={preorderMax}
               addClassName="add"
               stepperClassName="product-stepper"
               iconSize={13}
-              addLabel={<>Add to Cart</>}
-              ariaLabel={`Add ${product.name} to cart`}
+              addLabel={<>{canPreorderHere ? 'Pre-order' : 'Add to Cart'}</>}
+              ariaLabel={canPreorderHere ? `Pre-order ${product.name}` : `Add ${product.name} to cart`}
               stepperLabel={`${product.name} in cart`}
             />
             )}

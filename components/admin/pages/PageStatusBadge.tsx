@@ -22,5 +22,5 @@ export default function PageStatusBadge({
   if (published) {
     return <span className="badge green">Published</span>;
   }
-  return <span className="badge saffron">Draft</span>;
+  return <span className="badge saffron">Unpublished</span>;
 }

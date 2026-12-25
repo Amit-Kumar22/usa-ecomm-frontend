@@ -4,15 +4,17 @@ import {
   CircleAlert,
   CreditCard,
   Mail,
+  MessageCircle,
   Package,
   PackageCheck,
   RotateCcw,
+  ShoppingCart,
   Star,
   Tag,
   Truck,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import type { CustomerNotificationPage } from '../types/notification.types';
+import type { CustomerNotification, CustomerNotificationPage } from '../types/notification.types';
 
 export type NotificationTone =
   | 'order'
@@ -46,11 +48,13 @@ export function notificationVisual(
   if (has('PAYMENT', 'PAID', 'INVOICE', 'CHARGE')) return { icon: CreditCard, tone: 'payment' };
   if (has('SHIP', 'DELIVER', 'DISPATCH', 'TRANSIT', 'TRACK')) return { icon: Truck, tone: 'delivery' };
   if (has('STOCK', 'RESTOCK', 'AVAILABLE')) return { icon: PackageCheck, tone: 'stock' };
+  if (has('SUBSCRIPTION', 'CART')) return { icon: ShoppingCart, tone: 'order' };
+  if (has('QUESTION', 'ANSWER')) return { icon: MessageCircle, tone: 'review' };
   if (has('REVIEW', 'RATING')) return { icon: Star, tone: 'review' };
   if (has('ISSUE', 'REPORT', 'COMPLAINT', 'SUPPORT', 'TICKET')) return { icon: CircleAlert, tone: 'issue' };
   if (has('VERIFICATION', 'VERIFY')) return { icon: BadgeCheck, tone: 'account' };
   if (has('EMAIL', 'ACCOUNT', 'PASSWORD', 'PROFILE')) return { icon: Mail, tone: 'account' };
-  if (has('PROMO', 'MARKETING', 'OFFER', 'COUPON', 'SALE')) return { icon: Tag, tone: 'promo' };
+  if (has('PRICE', 'PROMO', 'MARKETING', 'OFFER', 'COUPON', 'SALE')) return { icon: Tag, tone: 'promo' };
   if (has('ORDER')) return { icon: Package, tone: 'order' };
   return { icon: Bell, tone: 'general' };
 }
@@ -87,6 +91,24 @@ export function resolveNotificationLink(
   } catch {
     return null;
   }
+}
+
+/**
+ * Where a notification leads when clicked, in this order:
+ * 1. SUBSCRIPTION_BOX (referenceType CART, referenceId null) always opens the cart.
+ * 2. Otherwise the backend's link, under the rules of resolveNotificationLink.
+ * Any other type, known or not, without a usable link has no destination: it is only shown.
+ * No route is ever built from referenceId.
+ */
+export function notificationDestination(
+  notification: Pick<CustomerNotification, 'type' | 'referenceType' | 'link'> & { template?: string | null },
+): NotificationDestination | null {
+  const type = String(notification.type ?? notification.template ?? '').trim().toUpperCase();
+  const referenceType = String(notification.referenceType ?? '').trim().toUpperCase();
+  if (type === 'SUBSCRIPTION_BOX' || (type === '' && referenceType === 'CART')) {
+    return { kind: 'internal', href: '/cart' };
+  }
+  return resolveNotificationLink(notification.link);
 }
 
 export function formatRelativeTime(value: string): string {

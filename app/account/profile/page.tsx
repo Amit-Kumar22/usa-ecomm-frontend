@@ -16,6 +16,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { addressService } from '../../../services/address.service';
 import { addressErrorMessage, addressTypeLabel, sortAddressesDefaultFirst } from '../../../lib/address';
 import AddressTypeIcon from '../../../components/address/AddressTypeIcon';
+import AddressVerificationBadge from '../../../components/address/AddressVerificationBadge';
 import type { Address } from '../../../types/address.types';
 
 export default function ProfilePage() {
@@ -230,6 +231,7 @@ export default function ProfilePage() {
                     <strong>{address.fullName || 'Recipient'}</strong>
                     <span>{addressTypeLabel(address.addressType)}</span>
                     {address.defaultAddress && <span className="profile-settings-default">Default</span>}
+                    <AddressVerificationBadge status={address.verificationStatus} />
                   </div>
                   <p>{[address.line1, address.line2, address.city, address.state, address.zip].filter(Boolean).join(', ')}</p>
                   {address.phone && <small>{address.phone}</small>}

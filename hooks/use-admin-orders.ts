@@ -3,9 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { adminOrdersService } from '../services/admin/admin-orders.service';
-import { buildOrderQueryRecord, EMPTY_ORDER_FILTERS, errorMessage } from '../lib/admin-orders';
+import { adminPreorderService } from '../services/admin/admin-preorder.service';
+import { publicProductService } from '../services/public/public-product.service';
+import { buildOrderQueryRecord, EMPTY_ORDER_FILTERS, errorStatus, orderLoadErrorMessage, preorderStatusesFor } from '../lib/admin-orders';
 import type {
   AdminOrder,
+  PreorderHold,
   AdminOrderListResponse,
   AdminOrderSummary,
   OrderFilterValues,
@@ -57,8 +60,24 @@ function hasAnyFilter(values: OrderFilterValues): boolean {
   );
 }
 
+/**
+ * The sort sent to the API: the chosen column, then newest first (and order number) as
+ * tie-breakers so rows with equal values keep a stable order across pages.
+ */
+function buildSort(field: OrderSortField, direction: OrderSortDirection): string[] {
+  const sort = [`${field},${direction}`];
+  if (field !== 'createdAt') sort.push('createdAt,DESC');
+  if (field !== 'orderNumber') sort.push('orderNumber,DESC');
+  return sort;
+}
+
 export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
   const { accessToken } = useAuth();
+  // A refreshed access token is the same session: read it from a ref so the list is not
+  // fetched again every time the token rotates.
+  const tokenRef = useRef(accessToken);
+  tokenRef.current = accessToken;
+  const hasToken = Boolean(accessToken);
 
   const [draft, setDraft] = useState<OrderFilterValues>({ ...EMPTY_ORDER_FILTERS });
   const [applied, setApplied] = useState<OrderFilterValues>({ ...EMPTY_ORDER_FILTERS });
@@ -73,7 +92,7 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
   const controllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    if (!accessToken) {
+    if (!hasToken) {
       setLoading(false);
       setResult(createEmptyResult(size));
       return;
@@ -90,18 +109,18 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
     const query = buildOrderQueryRecord(applied, {
       page,
       size,
-      sort: [`${sortField},${sortDirection}`],
+      sort: buildSort(sortField, sortDirection),
     });
 
     adminOrdersService
-      .list(query, accessToken, controller.signal)
+      .list(query, tokenRef.current, controller.signal)
       .then((response) => {
         if (!active) return;
         setResult(response);
       })
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return;
-        setError(errorMessage(cause, 'Failed to load orders.'));
+        setError(orderLoadErrorMessage(cause, 'list'));
         setResult(createEmptyResult(size));
       })
       .finally(() => {
@@ -112,7 +131,7 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
       active = false;
       controller.abort();
     };
-  }, [accessToken, applied, page, size, sortField, sortDirection, reloadKey]);
+  }, [hasToken, applied, page, size, sortField, sortDirection, reloadKey]);
 
   const applyFilters = useCallback(() => {
     setPageState(0);
@@ -212,6 +231,9 @@ export interface UseAdminOrderDetailResult {
 
 export function useAdminOrderDetail(orderId: string | null): UseAdminOrderDetailResult {
   const { accessToken } = useAuth();
+  const tokenRef = useRef(accessToken);
+  tokenRef.current = accessToken;
+  const hasToken = Boolean(accessToken);
   const [order, setOrder] = useState<AdminOrder | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -225,7 +247,7 @@ export function useAdminOrderDetail(orderId: string | null): UseAdminOrderDetail
       setLoading(false);
       return;
     }
-    if (!accessToken) {
+    if (!hasToken) {
       setLoading(false);
       return;
     }
@@ -236,13 +258,16 @@ export function useAdminOrderDetail(orderId: string | null): UseAdminOrderDetail
     setError('');
 
     adminOrdersService
-      .getById(orderId, accessToken)
+      .getById(orderId, tokenRef.current)
       .then((response) => {
         if (active && request === requestId.current) setOrder(response);
       })
       .catch((cause: unknown) => {
         if (active && request === requestId.current) {
-          setError(errorMessage(cause, 'Failed to load order details.'));
+          // A missing or forbidden order must not keep showing the previous one.
+          const status = errorStatus(cause);
+          if (status === 404 || status === 403) setOrder(null);
+          setError(orderLoadErrorMessage(cause, 'detail'));
         }
       })
       .finally(() => {
@@ -252,9 +277,91 @@ export function useAdminOrderDetail(orderId: string | null): UseAdminOrderDetail
     return () => {
       active = false;
     };
-  }, [orderId, accessToken, reloadKey]);
+  }, [orderId, hasToken, reloadKey]);
 
   const reload = useCallback(() => setReloadKey((key) => key + 1), []);
 
   return { order, loading, error, reload, setOrder };
+}
+
+export interface AdminOrderItemExtras {
+  /** Pre-order hold by variantId, for this order only. */
+  preorders: Record<string, PreorderHold>;
+  /** Product image by productId (the order item itself has none). */
+  images: Record<string, string>;
+}
+
+/**
+ * Pre-order holds and product images for an order's lines. Holds come from
+ * GET /api/v1/admin/preorders/orders (no order filter, so the lists are matched by orderId),
+ * looked up only while the order's status allows a waiting hold. Either lookup failing
+ * (e.g. 403 for a role without pre-order access) just leaves the lines without that extra.
+ */
+export function useAdminOrderItemExtras(order: AdminOrder | null): AdminOrderItemExtras {
+  const { accessToken } = useAuth();
+  const tokenRef = useRef(accessToken);
+  tokenRef.current = accessToken;
+  const hasToken = Boolean(accessToken);
+  const [preorders, setPreorders] = useState<Record<string, PreorderHold>>({});
+  const [images, setImages] = useState<Record<string, string>>({});
+
+  const orderId = order?.order?.publicId ?? '';
+  const orderStatus = order?.order?.status ?? '';
+  const items = order?.order?.items;
+  const productKey = useMemo(
+    () => Array.from(new Set((items ?? []).map((item) => item.productId).filter((id): id is string => Boolean(id)))).sort().join('|'),
+    [items],
+  );
+
+  useEffect(() => {
+    const statuses = preorderStatusesFor(orderStatus);
+    if (!hasToken || !orderId || statuses.length === 0) {
+      setPreorders({});
+      return;
+    }
+    const controller = new AbortController();
+    let active = true;
+    Promise.all(statuses.map((status) => adminPreorderService
+      .listOrders(status, tokenRef.current, controller.signal)
+      .catch(() => [] as PreorderHold[])))
+      .then((lists) => {
+        if (!active) return;
+        const next: Record<string, PreorderHold> = {};
+        for (const hold of lists.flat()) {
+          if (hold.orderId === orderId && hold.variantId) next[hold.variantId] = hold;
+        }
+        setPreorders(next);
+      });
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [hasToken, orderId, orderStatus]);
+
+  useEffect(() => {
+    if (!productKey) {
+      setImages({});
+      return;
+    }
+    const wanted = new Set(productKey.split('|'));
+    let active = true;
+    // Same source as the customer's order page: one public catalog page, matched by productId.
+    publicProductService.list({ page: 0, size: 100 })
+      .then(({ content }) => {
+        if (!active) return;
+        const next: Record<string, string> = {};
+        for (const product of content ?? []) {
+          if (wanted.has(product.publicId) && product.imageUrl) next[product.publicId] = product.imageUrl;
+        }
+        setImages(next);
+      })
+      .catch(() => {
+        if (active) setImages({});
+      });
+    return () => {
+      active = false;
+    };
+  }, [productKey]);
+
+  return { preorders, images };
 }

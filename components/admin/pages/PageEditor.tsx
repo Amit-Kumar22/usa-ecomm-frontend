@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   Calendar,
@@ -17,6 +17,7 @@ import {
 } from '../../../services/admin/admin-page.service';
 import { invalidatePublicPagesCache } from '../../../services/public/public-store.service';
 import {
+  SUPPORTED_PAGES,
   getSupportedPageMeta,
   isSupportedPageSlug,
   type AdminPage,
@@ -64,6 +65,8 @@ export default function PageEditor({ slug }: PageEditorProps) {
   const [savedSnapshot, setSavedSnapshot] = useState<string>('');
 
   const [saving, setSaving] = useState(false);
+  // Blocks a second PUT from a fast double click before `saving` re-renders.
+  const savingRef = useRef(false);
   const [error, setError] = useState('');
   // A load failure (other than "not created yet") must block saving, or a
   // PUT with the empty form would overwrite the real page.
@@ -199,7 +202,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
   };
 
   const performSave = async (targetPublished: boolean) => {
-    if (!accessToken || saving || loading || loadFailed) return;
+    if (!accessToken || savingRef.current || loading || loadFailed) return;
 
     const validationError = validateBeforeSave(targetPublished);
     if (validationError) {
@@ -208,6 +211,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
       return;
     }
 
+    savingRef.current = true;
     setSaving(true);
     try {
       const saved = await updateAdminPage(
@@ -245,7 +249,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
         'success',
         saved.published
           ? `"${nextValues.title}" saved and published on the website.`
-          : `"${nextValues.title}" saved as Draft (not publicly visible).`,
+          : `"${nextValues.title}" saved as unpublished (not publicly visible).`,
       );
     } catch (err: unknown) {
       setConfirmState({ open: false, targetPublished });
@@ -254,8 +258,14 @@ export default function PageEditor({ slug }: PageEditorProps) {
         setBlockedStatus(status);
         return;
       }
+      if (status === 404) {
+        // PUT 404 = "Unknown slug": the server does not offer this page yet.
+        showToast('error', `The server does not offer the "${slug}" page yet, so it could not be saved. Your changes are still here.`);
+        return;
+      }
       showToast('error', getApiMessage(err, 'Failed to save the page. Your changes are still here; try again.'));
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
@@ -280,7 +290,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
       <div className="panel" style={{ maxWidth: 620 }}>
         <h2 style={{ marginTop: 0 }}>Unknown Page Slug</h2>
         <p className="muted">
-          The slug <code>{slug}</code> is not one of the five supported website pages.
+          The slug <code>{slug}</code> is not one of the {SUPPORTED_PAGES.length} supported website pages.
         </p>
       </div>
     );
@@ -344,7 +354,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
                 disabled={saving || loading || loadFailed}
                 onClick={() => performSave(false)}
               >
-                <Save size={14} /> {saving ? 'Saving...' : 'Save as Draft'}
+                <Save size={14} /> {saving ? 'Saving...' : 'Save Unpublished'}
               </button>
               <button
                 type="button"
@@ -471,7 +481,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
                           setConfirmState({ open: true, targetPublished: wantPublish });
                         }}
                       />
-                      {values.published ? 'Published (Live)' : 'Draft (Hidden)'}
+                      {values.published ? 'Published (Live)' : 'Unpublished (Hidden)'}
                     </label>
                   </div>
                 </div>

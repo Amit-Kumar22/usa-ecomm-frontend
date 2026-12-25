@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { authService } from '../services/auth.service';
 import { accountService } from '../services/account.service';
 import { tokenStorage } from '../lib/tokenStorage';
-import { getCartToken } from '../lib/cartStorage';
+import { clearCartToken, getCartToken } from '../lib/cartStorage';
 import { refreshStoredSession, setSessionExpiredListener } from '../lib/api';
 import { postLoginPath, staffLandingPath } from '../lib/areaAccess';
 import { safeRedirectPath } from '../lib/safeRedirect';
@@ -222,11 +222,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     loginSubmittingRef.current = true;
     try {
-      // The guest cart is not sent here: the role is still unknown and an admin account must
-      // not receive it. CartContext merges it once a customer is signed in.
-      const raw = await authService.login(data);
+      // Sending the guest cart token makes the server merge the guest cart into the account
+      // (POST /api/v1/cart/merge is then only needed as a retry).
+      const guestCartToken = getCartToken();
+      const raw = await authService.login(data, guestCartToken);
       const session = normalizeAuthResponse(raw, { email: data.email });
       if (!session) throw new Error('Invalid login response');
+      // The server merged the guest cart sent with this request; no second merge is needed.
+      if (guestCartToken) clearCartToken();
 
       await enterByRole(session, options?.redirectTo);
       return session;
@@ -242,9 +245,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const verifyEmail = useCallback(async (email: string, code: string) => {
-    const raw = await authService.verifyEmail({ email, code }, getCartToken());
+    const guestCartToken = getCartToken();
+    const raw = await authService.verifyEmail({ email, code }, guestCartToken);
     const session = normalizeAuthResponse(raw, { email });
     if (session) {
+      // The server merged the guest cart sent with this request; no second merge is needed.
+      if (guestCartToken) clearCartToken();
       const hadPending = !!pendingActionRef.current;
       await startSession(session);
       const landing = staffLandingPath(session.user.role);
@@ -292,9 +298,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const googleLogin = useCallback(async (idToken: string, options?: { redirectTo?: string | null }) => {
-    const raw = await authService.google({ idToken });
+    const guestCartToken = getCartToken();
+    const raw = await authService.google({ idToken }, guestCartToken);
     const session = normalizeAuthResponse(raw);
     if (!session) throw new Error('Unable to sign in with Google. Please try again.');
+    // The server merged the guest cart sent with this request; no second merge is needed.
+    if (guestCartToken) clearCartToken();
     // Google sign-in is for customer accounts only; staff sign in with email and password.
     if (normalizeRole(session.user.role) !== 'CUSTOMER') {
       if (session.tokens.refreshToken) {

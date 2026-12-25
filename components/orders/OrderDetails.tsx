@@ -15,11 +15,11 @@ import {
   UserRound,
   X,
 } from 'lucide-react';
-import { useAdminOrderDetail } from '../../hooks/use-admin-orders';
+import { useAdminOrderDetail, useAdminOrderItemExtras } from '../../hooks/use-admin-orders';
 import { formatMoney, formatDateTime, reviewReasonLabel, type OrderPermissions } from '../../lib/admin-orders';
 import { safeTrackingUrl } from '../../lib/orders';
 import OrderStatusBadge from './OrderStatusBadge';
-import OrderItems from './OrderItems';
+import OrderItems, { formatSaving, hasSaving } from './OrderItems';
 import OrderTimeline from './OrderTimeline';
 import OrderNotes from './OrderNotes';
 import OrderActions from './OrderActions';
@@ -58,30 +58,47 @@ function Fact({ label, value }: { label: string; value?: string | number | null 
   );
 }
 
-function AmountRow({ label, value, total = false }: { label: string; value?: Money | null; total?: boolean }) {
+function AmountRow({ label, value, total = false, discount = false }: { label: string; value?: Money | null; total?: boolean; discount?: boolean }) {
+  const shown = discount ? formatSaving(value) : formatMoney(value);
   return (
-    <div className={`orders-amount-row ${total ? 'orders-amount-total' : ''}`}>
+    <div className={`orders-amount-row ${total ? 'orders-amount-total' : ''}${discount && shown.startsWith('−') ? ' orders-amount-discount' : ''}`}>
       <span>{label}</span>
-      <strong>{formatMoney(value)}</strong>
+      <strong>{shown}</strong>
     </div>
   );
 }
 
+/**
+ * The backend's own figures. Its formula:
+ * total = itemsSubtotal - itemDiscount - comboDiscount - couponDiscount + shippingFee + packagingFee
+ *       + importDuties + customsFees + salesTax - pointsDiscount - storeCredit.
+ * Discounts are listed first and only when above zero; charges are always listed.
+ * Nothing is recalculated here; Final total is pricing.total.
+ */
 function PricingBreakdown({ pricing, total }: { pricing?: OrderPricingBreakdown | null; total?: Money | null }) {
-  const rows = [
-    ['Items subtotal', pricing?.itemsSubtotal],
-    ['Item discount', pricing?.itemDiscount],
-    ['Coupon discount', pricing?.couponDiscount],
-    ['Shipping fee', pricing?.shippingFee],
-    ['Packaging fee', pricing?.packagingFee],
-    ['Import duties', pricing?.importDuties],
-    ['Customs fees', pricing?.customsFees],
-    ['Sales tax', pricing?.salesTax],
-  ] as const;
+  const rows: Array<[string, Money | null | undefined, boolean]> = ([
+    ['Items subtotal', pricing?.itemsSubtotal, false],
+    ['Item discount', pricing?.itemDiscount, true],
+    ['Coupon discount', pricing?.couponDiscount, true],
+    ['Combo discount', pricing?.comboDiscount, true],
+    ['Loyalty points discount', pricing?.pointsDiscount, true],
+    ['Store credit', pricing?.storeCredit, true],
+    ['Shipping fee', pricing?.shippingFee, false],
+    ['Packaging fee', pricing?.packagingFee, false],
+    ['Import duties', pricing?.importDuties, false],
+    ['Customs fees', pricing?.customsFees, false],
+    ['Sales tax', pricing?.salesTax, false],
+  ] as Array<[string, Money | null | undefined, boolean]>).filter(([, amount, discount]) => !discount || hasSaving(amount));
 
   return (
     <div className="orders-pricing-list">
-      {rows.map(([label, amount]) => <AmountRow key={label} label={label} value={amount} />)}
+      {rows.map(([label, amount, discount]) => <AmountRow key={label} label={label} value={amount} discount={discount} />)}
+      {typeof pricing?.freeShippingApplied === 'boolean' && (
+        <div className="orders-amount-row">
+          <span>Free shipping applied</span>
+          <strong>{pricing.freeShippingApplied ? 'Yes' : 'No'}</strong>
+        </div>
+      )}
       <AmountRow label="Final total" value={pricing?.total ?? total} total />
     </div>
   );
@@ -135,6 +152,7 @@ function ShipmentCard({ shipment }: { shipment: OrderShipment }) {
 
 export default function OrderDetails({ orderId, token, permissions, onClose, onChanged, asPage = false }: OrderDetailsProps) {
   const { order, loading, error, reload, setOrder } = useAdminOrderDetail(orderId);
+  const { preorders, images } = useAdminOrderItemExtras(order);
 
   useEffect(() => {
     if (!orderId) return;
@@ -148,7 +166,10 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
   if (!orderId) return null;
 
   function handleUpdated(updated: AdminOrder, message: string) {
-    setOrder(updated);
+    // Show the order the API returned, then read it again so history, notes, parcels and
+    // shipments are exactly the backend's latest state.
+    if (updated && typeof updated === 'object' && 'order' in updated) setOrder(updated);
+    reload();
     onChanged(message, true);
   }
 
@@ -267,7 +288,7 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
 
               <section className="payment-section">
                 <h4><Package size={15} /> Items <span className="payment-count">{(o.items ?? []).length}</span></h4>
-                <OrderItems items={o.items} />
+                <OrderItems items={o.items} preorders={preorders} images={images} />
               </section>
 
               <section className="payment-section">

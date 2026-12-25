@@ -22,6 +22,7 @@ import {
   stockTone,
 } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
+import { formatShipsOn, usePreorders } from '../../hooks/use-preorders';
 import type { ProductDetail, ProductSummary, NutritionFacts } from '../../types/product.types';
 import type { CategoryRef } from '../../types/category.types';
 import type { ProductVariant } from '../../types/variant.types';
@@ -248,15 +249,26 @@ export default function ProductDetailClient({
 
   const stockStatus = selectedVariant?.stockStatus ?? product.stockStatus;
   const outOfStock = stockStatus === 'OUT_OF_STOCK';
-  const maxQty = selectedVariant?.maxQtyPerOrder ?? null;
+  // Pre-order is only asked about when something is sold out; a failed request offers none.
+  const hasSoldOut = outOfStock || variants.some((v) => v.stockStatus === 'OUT_OF_STOCK');
+  const { byVariant: preorders, loading: preorderLoading } = usePreorders([product.slug], hasSoldOut);
+  const preorderFor = (v?: ProductVariant | null) =>
+    (v && v.stockStatus === 'OUT_OF_STOCK' && preorders.get(v.publicId)?.available === true ? preorders.get(v.publicId) : undefined);
+  const preorder = preorderFor(selectedVariant);
+  const canPreorder = Boolean(preorder);
+  const preorderRemaining = typeof preorder?.remaining === 'number' && preorder.remaining > 0 ? preorder.remaining : null;
+  const perOrderMax = selectedVariant?.maxQtyPerOrder ?? null;
+  const maxQty = preorderRemaining !== null
+    ? Math.min(preorderRemaining, perOrderMax ?? preorderRemaining)
+    : perOrderMax;
   const displayPrice = selectedVariant?.price ?? null;
   const displayCompare = selectedVariant?.compareAtPrice ?? null;
   const discount = discountPercent(displayPrice, displayCompare);
   const variantId = selectedVariant?.publicId ?? null;
   const cartItem = variantId ? items.find((item) => item.variantId === variantId) : undefined;
   const inCart = Boolean(cartItem);
-  // Stock alerts are per variant: only a sold-out variant offers "Notify me".
-  const showNotify = outOfStock && Boolean(variantId);
+  // Stock alerts are per variant: only a sold-out variant without pre-order offers "Notify me".
+  const showNotify = outOfStock && !canPreorder && Boolean(variantId);
 
   // Back from the login page with ?notify=<variantId>: select that variant and finish
   // the alert request. The parameter is removed so a reload does not repeat it.
@@ -410,7 +422,9 @@ export default function ProductDetailClient({
                 {product.category.name}
               </Link>
             )}
-            <span className={`badge ${stockTone(stockStatus)}`}>{stockLabel(stockStatus) || 'Availability'}</span>
+            {canPreorder
+              ? <span className="badge saffron">Pre-order</span>
+              : <span className={`badge ${stockTone(stockStatus)}`}>{stockLabel(stockStatus) || 'Availability'}</span>}
             {product.rating?.average != null && product.rating.count > 0 && (
               <a className="detail-rating" href="#product-reviews-title">
                 <Star size={13} fill="#D4A853" stroke="#D4A853" aria-hidden="true" />
@@ -523,7 +537,7 @@ export default function ProductDetailClient({
                           onClick={() => selectVariant(v.publicId)}
                         >
                           <span>{v.name || v.sku}</span>
-                          <small>{purchasable(v) ? formatMoney(v.price) : alertSet ? 'Alert set' : 'Sold out'}</small>
+                          <small>{purchasable(v) ? formatMoney(v.price) : preorderFor(v) ? 'Pre-order' : alertSet ? 'Alert set' : 'Sold out'}</small>
                         </button>
                       );
                     })}
@@ -582,10 +596,10 @@ export default function ProductDetailClient({
               variantId={variantId}
               quantity={qty}
               maxQuantity={maxQty}
-              disabled={outOfStock}
+              disabled={outOfStock && !canPreorder}
               addClassName="detail-add"
               stepperClassName="detail-stepper"
-              addLabel={<><ShoppingBag size={17} /> {outOfStock ? 'Out of stock' : 'Add to cart'}</>}
+              addLabel={<><ShoppingBag size={17} /> {canPreorder ? 'Pre-order' : outOfStock ? (preorderLoading ? 'Checking…' : 'Out of stock') : 'Add to cart'}</>}
               ariaLabel={`Add ${product.name} to cart`}
               stepperLabel={`${product.name} in cart`}
             />
@@ -609,6 +623,14 @@ export default function ProductDetailClient({
               <Heart size={19} fill={wishlisted ? 'currentColor' : 'none'} />
             </button>
           </div>
+
+          {canPreorder && (
+            <p className="detail-preorder-note">
+              Pre-order{preorder?.shipsOn ? <> · expected to ship <b>{formatShipsOn(preorder.shipsOn)}</b></> : null}
+              {preorderRemaining !== null && <> · {preorderRemaining} left</>}
+              {preorder?.note ? <> · {preorder.note}</> : null}
+            </p>
+          )}
 
           <ProductDeliveryDetails />
 

@@ -14,6 +14,7 @@ const links = [
   { href: '/account/wishlist', label: 'Wishlist' },
   { href: '/account/stock-alerts', label: 'My stock alerts' },
   { href: '/account/reviews', label: 'My reviews' },
+  { href: '/account/gift-cards', label: 'Gift cards' },
   { href: '/account/notifications', label: 'Notifications' },
   { href: '/account/notification-preferences', label: 'Notification preferences' },
 ];

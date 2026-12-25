@@ -1,18 +1,25 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Star } from 'lucide-react';
+import { AlertCircle, ChevronLeft, ChevronRight, RefreshCw, Star, ThumbsUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { errorMessage, errorStatus } from '../../lib/issues';
 import { reviewService } from '../../services/review.service';
 import type { ProductDetail } from '../../types/product.types';
-import type { PublicReview, ReviewEligibility, ReviewPage } from '../../types/review.types';
+import type { PublicReview, PublicReviewSort, ReviewEligibility, ReviewPage } from '../../types/review.types';
 import ReviewPhotoGallery from './ReviewPhotoGallery';
 import ReviewStars from './ReviewStars';
 
 const PAGE_SIZE = 10;
+
+const SORT_OPTIONS: { value: PublicReviewSort; label: string }[] = [
+  { value: 'NEWEST', label: 'Newest' },
+  { value: 'MOST_HELPFUL', label: 'Most Helpful' },
+  { value: 'HIGHEST', label: 'Highest rated' },
+  { value: 'LOWEST', label: 'Lowest rated' },
+];
 
 function reviewDate(value: string): string {
   const date = new Date(value);
@@ -37,7 +44,13 @@ export default function ProductReviewsSection({ product }: { product: ProductDet
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsError, setReviewsError] = useState('');
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState<PublicReviewSort>('NEWEST');
   const [reloadKey, setReloadKey] = useState(0);
+  /** Review ids I marked helpful (GET /me/helpful-reviews?product=slug); signed-in customers only. */
+  const [helpfulIds, setHelpfulIds] = useState<Set<string>>(() => new Set());
+  const [helpfulBusy, setHelpfulBusy] = useState<Record<string, boolean>>({});
+  const helpfulBusyRef = useRef<Set<string>>(new Set());
+  const [helpfulMessage, setHelpfulMessage] = useState<{ reviewId: string; text: string } | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
@@ -67,11 +80,97 @@ export default function ProductReviewsSection({ product }: { product: ProductDet
     return () => controller.abort();
   }, [accessToken, authLoading, product.publicId, reloadKey]);
 
+  // Never carry one product's votes or busy state over to another product or session.
+  useEffect(() => {
+    setHelpfulIds(new Set());
+    setHelpfulBusy({});
+    helpfulBusyRef.current = new Set();
+    setHelpfulMessage(null);
+    if (authLoading || !accessToken) return;
+    const controller = new AbortController();
+    reviewService.getHelpfulReviews(product.slug, accessToken, controller.signal)
+      .then((ids) => {
+        if (!controller.signal.aborted) setHelpfulIds(new Set(ids));
+      })
+      .catch(() => {
+        // Buttons stay unpressed; a vote still works and corrects the state.
+      });
+    return () => controller.abort();
+  }, [accessToken, authLoading, product.slug]);
+
+  /** Reads the current page again: helpfulCount on the public review is the source of truth. */
+  const syncReviews = useCallback(() => {
+    reviewService.getPublicReviews(product.slug, page, PAGE_SIZE, undefined, sort)
+      .then((response) => setReviews(response))
+      .catch(() => {
+        // The adjusted count stays until the next load.
+      });
+  }, [page, product.slug, sort]);
+
+  const toggleHelpful = (review: PublicReview) => {
+    if (!accessToken) {
+      requireAuth(() => undefined);
+      return;
+    }
+    const id = review.reviewId;
+    if (helpfulBusyRef.current.has(id)) return;
+    const pressed = helpfulIds.has(id);
+    helpfulBusyRef.current.add(id);
+    setHelpfulBusy((prev) => ({ ...prev, [id]: true }));
+    setHelpfulMessage(null);
+    const request = pressed
+      ? reviewService.removeHelpfulReview(id, accessToken)
+      : reviewService.markReviewHelpful(id, accessToken);
+    request
+      .then(() => {
+        setHelpfulIds((prev) => {
+          const next = new Set(prev);
+          if (pressed) next.delete(id);
+          else next.add(id);
+          return next;
+        });
+        // Show the change at once, then read the backend's count.
+        setReviews((prev) => (prev ? {
+          ...prev,
+          content: prev.content.map((item) => (item.reviewId === id
+            ? { ...item, helpfulCount: Math.max(0, (item.helpfulCount ?? 0) + (pressed ? -1 : 1)) }
+            : item)),
+        } : prev));
+        syncReviews();
+      })
+      .catch((cause: unknown) => {
+        const status = errorStatus(cause);
+        if (status === 401) {
+          requireAuth(() => undefined);
+          return;
+        }
+        setHelpfulMessage({
+          reviewId: id,
+          text: status === 422
+            ? 'You can’t mark your own review as helpful.'
+            : status === 404
+              ? 'This review is no longer available.'
+              : status === 429
+                ? 'Too many requests. Please wait a moment and try again.'
+                : errorMessage(cause, 'Your vote could not be saved. Please try again.'),
+        });
+        if (status === 404) syncReviews();
+      })
+      .finally(() => {
+        helpfulBusyRef.current.delete(id);
+        setHelpfulBusy((prev) => {
+          const next = { ...prev };
+          delete next[id];
+          return next;
+        });
+      });
+  };
+
   useEffect(() => {
     const controller = new AbortController();
     setReviewsLoading(true);
     setReviewsError('');
-    reviewService.getPublicReviews(product.slug, page, PAGE_SIZE, controller.signal)
+    reviewService.getPublicReviews(product.slug, page, PAGE_SIZE, controller.signal, sort)
       .then((response) => setReviews(response))
       .catch((cause: unknown) => {
         if (!controller.signal.aborted) {
@@ -82,7 +181,7 @@ export default function ProductReviewsSection({ product }: { product: ProductDet
         if (!controller.signal.aborted) setReviewsLoading(false);
       });
     return () => controller.abort();
-  }, [page, product.slug, reloadKey]);
+  }, [page, product.slug, sort, reloadKey]);
 
   const reviewParams = new URLSearchParams({
     productId: product.publicId,
@@ -128,6 +227,23 @@ export default function ProductReviewsSection({ product }: { product: ProductDet
         ) : null}
       </div>
 
+      {(reviews?.totalElements ?? 0) > 1 && (
+        <div className="product-review-toolbar">
+          <label htmlFor="review-sort">Sort by</label>
+          <select
+            id="review-sort"
+            value={sort}
+            onChange={(event) => {
+              setSort(event.target.value as PublicReviewSort);
+              setPage(0);
+            }}
+            disabled={reviewsLoading}
+          >
+            {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </div>
+      )}
+
       {reviewsError ? (
         <div className="product-review-message is-error" role="alert">
           <span>{reviewsError}</span>
@@ -151,6 +267,28 @@ export default function ProductReviewsSection({ product }: { product: ProductDet
                 </header>
                 <p className="product-review-body">{review.body}</p>
                 <ReviewPhotoGallery photos={review.photos ?? []} />
+                <footer className="product-review-footer">
+                  {eligibility?.reviewId && eligibility.reviewId === review.reviewId ? (
+                    <span className="review-helpful-own">
+                      <ThumbsUp size={13} aria-hidden="true" /> Helpful ({review.helpfulCount ?? 0}) · Your review
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={`review-helpful-button${helpfulIds.has(review.reviewId) ? ' is-pressed' : ''}`}
+                      aria-pressed={helpfulIds.has(review.reviewId)}
+                      onClick={() => toggleHelpful(review)}
+                      disabled={Boolean(helpfulBusy[review.reviewId])}
+                      title={!accessToken ? 'Sign in to mark reviews as helpful' : helpfulIds.has(review.reviewId) ? 'Remove your helpful vote' : 'Mark this review as helpful'}
+                    >
+                      <ThumbsUp size={13} aria-hidden="true" fill={helpfulIds.has(review.reviewId) ? 'currentColor' : 'none'} />
+                      Helpful ({review.helpfulCount ?? 0})
+                    </button>
+                  )}
+                  {helpfulMessage?.reviewId === review.reviewId && (
+                    <span className="review-helpful-error" role="alert">{helpfulMessage.text}</span>
+                  )}
+                </footer>
               </article>
             ))}
           </div>

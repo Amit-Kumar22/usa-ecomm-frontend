@@ -3,7 +3,7 @@
 import React from 'react';
 import { ExternalLink, MapPin, Package, Truck } from 'lucide-react';
 import OrderStatusBadge from '../../orders/OrderStatusBadge';
-import { formatDateTime } from '../../../lib/admin-orders';
+import { formatDateTime, formatMoney } from '../../../lib/admin-orders';
 import { safeTrackingUrl } from '../../../lib/orders';
 import {
   formatAddress,
@@ -64,6 +64,17 @@ export default function WarehouseOrderOverview({ order }: { order: WarehouseOrde
             <strong>{shipment?.carrier || shipment?.provider || 'Not booked'}</strong>
             <small>Provider: {shipment?.provider || '—'}</small>
             <small>{shipment?.trackingNumber || 'No tracking number yet'}</small>
+            {shipment?.shippingCost && (shipment.shippingCost.amount != null || shipment.shippingCost.amountMinor != null) && (
+              <small>
+                Shipping cost: {formatMoney({
+                  amount: shipment.shippingCost.amount != null ? String(shipment.shippingCost.amount) : (Number(shipment.shippingCost.amountMinor) / 100).toFixed(2),
+                  amountMinor: typeof shipment.shippingCost.amountMinor === 'number'
+                    ? shipment.shippingCost.amountMinor
+                    : Math.round(Number(shipment.shippingCost.amount) * 100),
+                  currency: shipment.shippingCost.currency || 'USD',
+                })}
+              </small>
+            )}
             {trackingUrl && (
               <a href={trackingUrl} target="_blank" rel="noopener noreferrer">
                 Open tracking <ExternalLink size={11} />
@@ -73,6 +84,7 @@ export default function WarehouseOrderOverview({ order }: { order: WarehouseOrde
           <div className="warehouse-summary-item">
             <span><Package size={13} /> Packing</span>
             <strong>{formatWeight(shipment?.grossWeightG)}</strong>
+            {shipment?.netWeightG != null && <small>Net weight: {formatWeight(shipment.netWeightG)}</small>}
             <small>{formatDimensions(shipment)}</small>
             <small>{shipment?.boxName || 'Box not named'}</small>
           </div>

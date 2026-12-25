@@ -114,6 +114,9 @@ export interface OrderFilterValues {
   flagged: '' | 'true' | 'false';
 }
 
+/** Shared with the customer side: see types/order.types.ts. */
+export type { PreorderHold, PreorderHoldStatus } from './order.types';
+
 export interface CancelOrderRequest {
   reason: string;
 }

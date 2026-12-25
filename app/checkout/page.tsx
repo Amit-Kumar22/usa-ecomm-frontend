@@ -6,14 +6,16 @@ import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { useRouter } from 'next/navigation';
 import {
-  AlertCircle, ArrowLeft, Check, CheckCircle2, Clock, Lock, MapPin, Package,
-  Pencil, Phone, Plus, ShieldCheck, Tag, Trash2, Truck, X, Zap,
+  AlertCircle, ArrowLeft, Check, CheckCircle2, Clock, Gift, Lock, MapPin, Package,
+  Pencil, Phone, Plus, ShieldCheck, Tag, Trash2, Truck, Wallet, X, Zap,
 } from 'lucide-react';
-import { checkoutService } from '../../services/checkout.service';
+import { checkoutErrorCode, checkoutErrorStatus, checkoutService } from '../../services/checkout.service';
+import { newIdempotencyKey } from '../../lib/payments';
 import { addressService } from '../../services/address.service';
 import { usStateService } from '../../services/public/us-state.service';
 import AddressFormModal from '../../components/address/AddressFormModal';
 import AddressTypeIcon from '../../components/address/AddressTypeIcon';
+import AddressVerificationBadge from '../../components/address/AddressVerificationBadge';
 import DeleteAddressDialog from '../../components/address/DeleteAddressDialog';
 import StoreHeader from '../../components/layout/StoreHeader';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -25,11 +27,59 @@ import {
   sortAddressesDefaultFirst,
 } from '../../lib/address';
 import { useAddressForm } from '../../hooks/use-address-form';
-import type { Address, CheckoutPreview, Order } from '../../types/checkout.types';
+import type { Address, CheckoutPreview, CheckoutPreviewRequest, CreateOrderRequest, Order } from '../../types/checkout.types';
 
 function moneyAmount(m?: { amount: string } | null) {
   const n = Number(m?.amount ?? 0);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** 429 gets a plain-language message; everything else keeps the backend's own text. */
+function checkoutMessage(err: unknown, fallback: string): string {
+  if (checkoutErrorStatus(err) === 429) return 'Too many requests. Please wait a moment and try again.';
+  if (checkoutErrorStatus(err) === undefined && err instanceof TypeError) {
+    return 'We could not reach the store. Check your connection and try again.';
+  }
+  return err instanceof Error && err.message.trim() ? err.message.trim() : fallback;
+}
+
+/** Discounts are shown as −amount whatever sign the API uses. */
+function absMoney<T extends { amount: string; amountMinor?: number }>(m: T): T {
+  const minor = typeof m.amountMinor === 'number' ? Math.abs(m.amountMinor) : m.amountMinor;
+  return { ...m, amount: String(Math.abs(moneyAmount(m))), amountMinor: minor };
+}
+
+interface RewardChoice {
+  redeemPoints: number;
+  useStoreCredit: boolean;
+}
+
+const NO_REWARDS: RewardChoice = { redeemPoints: 0, useStoreCredit: false };
+/** Kept for this browser tab so leaving and coming back to checkout keeps the choice. */
+const REWARDS_STORAGE_KEY = 'bb_checkout_rewards';
+
+function readStoredRewards(): RewardChoice {
+  try {
+    const raw = window.sessionStorage.getItem(REWARDS_STORAGE_KEY);
+    if (!raw) return NO_REWARDS;
+    const parsed = JSON.parse(raw) as Partial<RewardChoice>;
+    const points = Number(parsed.redeemPoints);
+    return {
+      redeemPoints: Number.isInteger(points) && points > 0 ? points : 0,
+      useStoreCredit: parsed.useStoreCredit === true,
+    };
+  } catch {
+    return NO_REWARDS;
+  }
+}
+
+function storeRewards(choice: RewardChoice | null) {
+  try {
+    if (!choice || (choice.redeemPoints <= 0 && !choice.useStoreCredit)) window.sessionStorage.removeItem(REWARDS_STORAGE_KEY);
+    else window.sessionStorage.setItem(REWARDS_STORAGE_KEY, JSON.stringify(choice));
+  } catch {
+    // Storage blocked: the choice lasts until the page is left.
+  }
 }
 
 const SERVICE_OPTIONS = [
@@ -39,7 +89,9 @@ const SERVICE_OPTIONS = [
 
 function CheckoutPageInner() {
   const { accessToken } = useAuth();
-  const { format: formatMoney, formatCharge, isConverted, option: currencyOption } = useCurrency();
+  const { format: formatMoney, formatCharge, formatUsd, isConverted, option: currencyOption } = useCurrency();
+  const formatDiscount = (m?: { amount: string; currency: string; amountMinor?: number } | null) =>
+    (m ? `−${formatMoney(absMoney(m))}` : '');
   const { refresh: refreshCart } = useCart();
   const router = useRouter();
 
@@ -52,6 +104,17 @@ function CheckoutPageInner() {
   const [applyingCoupon, setApplyingCoupon] = useState(false);
   const appliedCouponRef = useRef('');
 
+  // Loyalty points and store credit sent with every preview and with the order.
+  const [rewardChoice, setRewardChoice] = useState<RewardChoice>(NO_REWARDS);
+  const rewardChoiceRef = useRef<RewardChoice>(NO_REWARDS);
+  const [pointsInput, setPointsInput] = useState('');
+  const [pointsError, setPointsError] = useState('');
+  const [priceNotice, setPriceNotice] = useState('');
+  /** Bumped by every preview request; a response is shown only if it is still the latest. */
+  const previewSeq = useRef(0);
+  /** The request behind the preview on screen: the order is placed with exactly these choices. */
+  const previewRequestRef = useRef<CheckoutPreviewRequest | null>(null);
+
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
@@ -63,7 +126,11 @@ function CheckoutPageInner() {
   const [deleteAddressError, setDeleteAddressError] = useState('');
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const [idempotencyKey, setIdempotencyKey] = useState('');
+  /** One key per order attempt: reused only to retry the very same request body. */
+  const orderAttemptRef = useRef<{ key: string; body: string } | null>(null);
+  const placingRef = useRef(false);
+  /** Set once an order exists, so a second order is never created from this page. */
+  const placedOrderRef = useRef(false);
   const [placing, setPlacing] = useState(false);
   const [order, setOrder] = useState<Order | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -79,6 +146,13 @@ function CheckoutPageInner() {
 
   useEffect(() => () => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
+  }, []);
+
+  useEffect(() => {
+    const stored = readStoredRewards();
+    rewardChoiceRef.current = stored;
+    setRewardChoice(stored);
+    if (stored.redeemPoints > 0) setPointsInput(String(stored.redeemPoints));
   }, []);
 
   useEffect(() => {
@@ -145,22 +219,57 @@ function CheckoutPageInner() {
     setPreview(null);
   }, [addresses, selectedAddressId]);
 
-  const runPreview = async (addrId: string, svc: 'STANDARD' | 'EXPRESS' | null, coupon: string) => {
-    if (!addrId || !accessToken) return;
+  const buildPreviewRequest = (
+    addrId: string,
+    svc: 'STANDARD' | 'EXPRESS' | null,
+    coupon: string,
+    rewards: RewardChoice,
+  ): CheckoutPreviewRequest => ({
+    addressId: addrId,
+    serviceLevel: svc || 'STANDARD',
+    couponCode: coupon || undefined,
+    redeemPoints: rewards.redeemPoints > 0 ? rewards.redeemPoints : undefined,
+    useStoreCredit: rewards.useStoreCredit || undefined,
+  });
+
+  const runPreview = async (
+    addrId: string,
+    svc: 'STANDARD' | 'EXPRESS' | null,
+    coupon: string,
+    rewards: RewardChoice = rewardChoiceRef.current,
+  ): Promise<CheckoutPreview | null> => {
+    if (!addrId || !accessToken) return null;
+    const seq = ++previewSeq.current;
+    const request = buildPreviewRequest(addrId, svc, coupon, rewards);
     setLoadingPreview(true);
     setError('');
     try {
-      const data = await checkoutService.preview(
-        { addressId: addrId, serviceLevel: svc || 'STANDARD', couponCode: coupon || undefined },
-        accessToken,
-      );
+      const data = await checkoutService.preview(request, accessToken);
+      if (seq !== previewSeq.current) return null;
+      previewRequestRef.current = request;
       setPreview(data);
       if (data.couponCode) setAppliedCoupon(data.couponCode);
+      return data;
     } catch (err: unknown) {
+      if (seq !== previewSeq.current) return null;
+      const message = checkoutMessage(err, 'Failed to load checkout preview');
+      // A points or store-credit choice the server refuses (400): drop it once and price again,
+      // so the customer is not left without a summary or a way to change it.
+      if (checkoutErrorStatus(err) === 400 && (rewards.redeemPoints > 0 || rewards.useStoreCredit)) {
+        rewardChoiceRef.current = NO_REWARDS;
+        setRewardChoice(NO_REWARDS);
+        storeRewards(null);
+        setPointsInput('');
+        setPointsError(message);
+        return runPreview(addrId, svc, coupon, NO_REWARDS);
+      }
+      previewRequestRef.current = null;
       setPreview(null);
-      setError(err instanceof Error ? err.message : 'Failed to load checkout preview');
+      setError(message);
+      if (checkoutErrorCode(err) === 'COUPON_NOT_APPLICABLE') setCouponError(message);
+      return null;
     } finally {
-      setLoadingPreview(false);
+      if (seq === previewSeq.current) setLoadingPreview(false);
     }
   };
 
@@ -190,38 +299,36 @@ function CheckoutPageInner() {
     if (!accessToken || applyingCoupon || loadingPreview) return;
 
     setApplyingCoupon(true);
+    const seq = ++previewSeq.current;
+    const request = buildPreviewRequest(selectedAddressId, serviceLevel, code, rewardChoiceRef.current);
     try {
-      const data = await checkoutService.preview(
-        {
-          addressId: selectedAddressId,
-          serviceLevel: serviceLevel || 'STANDARD',
-          couponCode: code,
-        },
-        accessToken,
-      );
+      const data = await checkoutService.preview(request, accessToken);
+      if (seq !== previewSeq.current) return;
+      previewRequestRef.current = request;
       setPreview(data);
       const confirmedCode = (data.couponCode || code).toUpperCase();
       setAppliedCoupon(confirmedCode);
       setCouponInput(confirmedCode);
       setError('');
     } catch (err: unknown) {
-      const status =
-        err && typeof err === 'object' && 'status' in err
-          ? Number((err as { status?: unknown }).status)
-          : undefined;
-      if (status === 422) {
+      if (seq !== previewSeq.current) return;
+      // The backend's own message, e.g. "This coupon is not available for your account."
+      // (COUPON_NOT_APPLICABLE for coupons limited to customer segments or subscriptions).
+      const backendMessage = err instanceof Error ? err.message.trim() : '';
+      if (checkoutErrorStatus(err) === 429 || (checkoutErrorStatus(err) === undefined && err instanceof TypeError)) {
+        setCouponError(checkoutMessage(err, ''));
+      } else if (backendMessage) {
+        setCouponError(backendMessage);
+      } else if (checkoutErrorStatus(err) === 422) {
         setCouponError(
           'This coupon is not applicable to this order. Check that it is active, within its valid dates, meets the minimum order value, has not reached its usage limit, and matches the products in your cart.',
         );
       } else {
-        setCouponError(
-          err instanceof Error && err.message
-            ? err.message
-            : 'This coupon is not valid for your cart.',
-        );
+        setCouponError('This coupon is not valid for your cart.');
       }
     } finally {
       setApplyingCoupon(false);
+      if (seq === previewSeq.current) setLoadingPreview(false);
     }
   };
 
@@ -233,6 +340,67 @@ function CheckoutPageInner() {
       void runPreview(selectedAddressId, serviceLevel, '');
     }
   };
+
+  const applyRewardChoice = (next: RewardChoice) => {
+    rewardChoiceRef.current = next;
+    setRewardChoice(next);
+    storeRewards(next);
+    setPriceNotice('');
+    if (selectedAddressId) void runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current, next);
+  };
+
+  const applyPoints = () => {
+    const rewards = preview?.rewards;
+    const raw = pointsInput.trim();
+    setPointsError('');
+    if (!rewards?.pointsEnabled) return;
+    if (!/^\d+$/.test(raw) || Number(raw) <= 0) {
+      setPointsError('Enter a whole number of points.');
+      return;
+    }
+    const points = Number(raw);
+    const min = rewards.minRedeemPoints ?? 0;
+    const max = rewards.maxRedeemablePoints ?? 0;
+    if (max <= 0) {
+      setPointsError('Points cannot be used on this order.');
+      return;
+    }
+    if (points < min) {
+      setPointsError(`Redeem at least ${min.toLocaleString()} points.`);
+      return;
+    }
+    if (points > max) {
+      setPointsError(`You can use up to ${max.toLocaleString()} points on this order.`);
+      return;
+    }
+    applyRewardChoice({ ...rewardChoiceRef.current, redeemPoints: points });
+  };
+
+  const removePoints = () => {
+    setPointsInput('');
+    setPointsError('');
+    applyRewardChoice({ ...rewardChoiceRef.current, redeemPoints: 0 });
+  };
+
+  const toggleStoreCredit = (checked: boolean) => {
+    applyRewardChoice({ ...rewardChoiceRef.current, useStoreCredit: checked });
+  };
+
+  // Drop a restored choice that this store or account no longer allows.
+  useEffect(() => {
+    const rewards = preview?.rewards;
+    if (!rewards) return;
+    const current = rewardChoiceRef.current;
+    const dropPoints = current.redeemPoints > 0 && rewards.pointsEnabled === false;
+    const dropCredit = current.useStoreCredit && rewards.storeCreditEnabled === false;
+    if (!dropPoints && !dropCredit) return;
+    if (dropPoints) setPointsInput('');
+    applyRewardChoice({
+      redeemPoints: dropPoints ? 0 : current.redeemPoints,
+      useStoreCredit: dropCredit ? false : current.useStoreCredit,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preview?.rewards]);
 
   const refreshAddresses = useCallback(async () => {
     if (!accessToken) return;
@@ -294,33 +462,99 @@ function CheckoutPageInner() {
   };
 
   const handlePlaceOrder = async () => {
-    if (!selectedAddressId || !serviceLevel || !preview?.pricing?.total?.amount) return;
-    const key = idempotencyKey || (typeof crypto !== 'undefined' ? crypto.randomUUID() : `${Date.now()}`);
-    setIdempotencyKey(key);
+    if (placingRef.current || placedOrderRef.current || loadingPreview) return;
+    const request = previewRequestRef.current;
+    const total = preview?.pricing?.total;
+    if (!selectedAddressId || !serviceLevel || !request || !total?.amount) return;
+    // The preview on screen must be for the current address and delivery option.
+    const choice = rewardChoiceRef.current;
+    if (
+      request.addressId !== selectedAddressId
+      || request.serviceLevel !== serviceLevel
+      // ...and for the coupon and rewards chosen now; otherwise price those first.
+      || (request.couponCode ?? '').toUpperCase() !== (appliedCouponRef.current ?? '').toUpperCase()
+      || (request.redeemPoints ?? 0) !== (choice.redeemPoints > 0 ? choice.redeemPoints : 0)
+      || (request.useStoreCredit === true) !== choice.useStoreCredit
+    ) {
+      void runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current);
+      return;
+    }
+    // pricing.total is what PayPal charges; send it as it is, never recomputed here.
+    const expectedTotal = Number(total.amount);
+    if (!Number.isFinite(expectedTotal) || expectedTotal <= 0) {
+      setError('The order total could not be confirmed. Refresh the page and try again.');
+      return;
+    }
+
+    // Exactly the choices the shown preview was priced with.
+    const body: CreateOrderRequest = {
+      addressId: request.addressId,
+      serviceLevel: request.serviceLevel,
+      couponCode: request.couponCode,
+      redeemPoints: request.redeemPoints,
+      useStoreCredit: request.useStoreCredit,
+      expectedTotal,
+    };
+    const fingerprint = JSON.stringify(body);
+    const previous = orderAttemptRef.current;
+    const key = previous && previous.body === fingerprint ? previous.key : newIdempotencyKey();
+    orderAttemptRef.current = { key, body: fingerprint };
+
+    placingRef.current = true;
     setPlacing(true);
     setError('');
+    setPriceNotice('');
     try {
-      const ord = await checkoutService.placeOrder(
-        {
-          addressId: selectedAddressId,
-          serviceLevel,
-          couponCode: appliedCoupon || undefined,
-          expectedTotal: Number(preview.pricing.total.amount),
-        },
-        key,
-        accessToken,
-      );
-      await refreshCart();
-      if (ord.publicId) router.push(`/payment/${ord.publicId}`);
+      const ord = await checkoutService.placeOrder(body, key, accessToken);
+      // Created (or replayed for this key): the order is PENDING_PAYMENT and the cart is empty.
+      placedOrderRef.current = true;
+      orderAttemptRef.current = null;
+      storeRewards(null);
+      await refreshCart().catch(() => undefined);
+      const orderId = ord.publicId || ord.payment?.orderId;
+      if (orderId) {
+        router.push(`/payment/${encodeURIComponent(orderId)}`);
+        return;
+      }
+      setOrder(ord);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to place order';
-      setError(msg);
-      if (msg.includes('CHECKOUT_TOTAL_CHANGED')) {
-        setIdempotencyKey('');
-        await runPreview(selectedAddressId, serviceLevel, appliedCoupon);
+      const code = checkoutErrorCode(err);
+      const status = checkoutErrorStatus(err);
+      const message = checkoutMessage(err, 'Failed to place order');
+
+      if (code === 'CHECKOUT_TOTAL_CHANGED') {
+        // Never retry with the old expectedTotal: price again and let the customer review it.
+        orderAttemptRef.current = null;
+        await runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current);
+        setPriceNotice('Your order total has changed. Please review the updated total, then press "Proceed to payment" again.');
+      } else if (code === 'INSUFFICIENT_STOCK' || code === 'CART_NOT_READY' || code === 'CART_EMPTY') {
+        orderAttemptRef.current = null;
+        await refreshCart().catch(() => undefined);
+        await runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current);
+        setError(code === 'CART_EMPTY' ? message : `${message} Update your cart if needed, then try again.`);
+      } else if (code === 'COUPON_NOT_APPLICABLE') {
+        orderAttemptRef.current = null;
+        setCouponError(message);
+        setError(message);
+      } else if (code === 'IDEMPOTENCY_KEY_REUSED') {
+        orderAttemptRef.current = null;
+        setError('Your checkout details changed while the order was being placed. Please press "Proceed to payment" again.');
+      } else if (status === undefined || status === 429 || status >= 500) {
+        // The order may or may not exist: keep the same key so a retry cannot create a second one.
+        setError(
+          status === undefined
+            ? 'We could not reach the server. Check your connection, then press "Proceed to payment" again. You will not be charged twice or get a duplicate order.'
+            : `${message} Press "Proceed to payment" again to retry; you will not get a duplicate order.`,
+        );
+      } else {
+        orderAttemptRef.current = null;
+        setError(message);
       }
     } finally {
-      setPlacing(false);
+      if (!placedOrderRef.current) {
+        placingRef.current = false;
+        setPlacing(false);
+      }
     }
   };
 
@@ -351,7 +585,7 @@ function CheckoutPageInner() {
               </div>
               <div>
                 <small>Total</small>
-                <b>{formatCharge(order.pricing?.total)}</b>
+                <b>{formatCharge(order.payment?.amount ?? order.pricing?.total)}</b>
               </div>
             </div>
             {order.payment?.expiresAt && (
@@ -374,6 +608,8 @@ function CheckoutPageInner() {
   }
 
   const pricing = serviceLevel ? preview?.pricing : undefined;
+  const rewards = preview?.rewards;
+  const combos = preview?.combos ?? [];
   const itemCount = preview?.items?.reduce((sum, it) => sum + (it.quantity || 0), 0) ?? 0;
   const deliveryEstimate = serviceLevel
     ? preview?.deliveryEstimate?.label
@@ -471,6 +707,7 @@ function CheckoutPageInner() {
                               <b>{a.fullName || 'Recipient'}</b>
                               {a.defaultAddress && <span className="badge green">Default</span>}
                               {a.addressType && <span className="badge gray">{addressTypeLabel(a.addressType)}</span>}
+                              <AddressVerificationBadge status={a.verificationStatus} />
                               {unshippable && <span className="badge red">Delivery unavailable</span>}
                             </span>
                             <span>{[a.line1, a.line2].filter(Boolean).join(', ')}</span>
@@ -608,6 +845,166 @@ function CheckoutPageInner() {
               )}
             </section>
 
+            {/* Rewards: loyalty points and store credit, from preview.rewards */}
+            {rewards && (rewards.pointsEnabled || rewards.storeCreditEnabled) && (
+              <section className="checkout-card checkout-rewards">
+                <div className="checkout-card-head">
+                  <div className="checkout-card-title">
+                    <span className="checkout-step-icon"><Wallet size={18} /></span>
+                    <div>
+                      <h2>Rewards</h2>
+                      <p>Use your loyalty points or store credit on this order.</p>
+                    </div>
+                  </div>
+                </div>
+
+                {rewards.pointsEnabled && (
+                  <div className="checkout-reward-block">
+                    <div className="checkout-reward-line">
+                      <span>Points balance</span>
+                      <b>{(rewards.pointsBalance ?? 0).toLocaleString()} pts</b>
+                    </div>
+                    {rewards.redeemPointsPerDollar ? (
+                      <p className="checkout-reward-hint">
+                        {rewards.redeemPointsPerDollar.toLocaleString()} points = {formatUsd(1)}
+                        {(rewards.minRedeemPoints ?? 0) > 0 && <> · minimum {(rewards.minRedeemPoints ?? 0).toLocaleString()} points</>}
+                        {' '}· up to {(rewards.maxRedeemablePoints ?? 0).toLocaleString()} on this order
+                      </p>
+                    ) : null}
+                    {(rewards.maxRedeemablePoints ?? 0) > 0 || rewardChoice.redeemPoints > 0 ? (
+                      <>
+                        <div className="coupon-row">
+                          <div className="coupon-input">
+                            <Gift size={16} />
+                            <input
+                              value={pointsInput}
+                              inputMode="numeric"
+                              onChange={(e) => {
+                                setPointsInput(e.target.value.replace(/[^\d]/g, ''));
+                                setPointsError('');
+                              }}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  applyPoints();
+                                }
+                              }}
+                              placeholder="Points to redeem"
+                              aria-label="Points to redeem"
+                            />
+                            {(rewards.maxRedeemablePoints ?? 0) > 0 && (
+                              <button
+                                type="button"
+                                className="checkout-reward-max"
+                                onClick={() => { setPointsInput(String(rewards.maxRedeemablePoints)); setPointsError(''); }}
+                              >
+                                Max
+                              </button>
+                            )}
+                          </div>
+                          <button
+                            type="button"
+                            className="btn dark small"
+                            onClick={applyPoints}
+                            disabled={!pointsInput.trim() || loadingPreview || applyingCoupon}
+                          >
+                            Redeem
+                          </button>
+                        </div>
+                        {pointsError && (
+                          <div className="checkout-error" style={{ marginTop: 10 }}>
+                            <AlertCircle size={15} /> {pointsError}
+                          </div>
+                        )}
+                        {rewardChoice.redeemPoints > 0 && (
+                          <div className="coupon-applied">
+                            <span>
+                              <CheckCircle2 size={15} /> {(rewards.pointsRedeemed ?? rewardChoice.redeemPoints).toLocaleString()} points applied
+                              {moneyAmount(pricing?.pointsDiscount) > 0 && <> ({formatDiscount(pricing?.pointsDiscount)})</>}
+                            </span>
+                            <button type="button" onClick={removePoints} aria-label="Stop using points" disabled={loadingPreview}>
+                              <X size={15} />
+                            </button>
+                          </div>
+                        )}
+                        {rewardChoice.redeemPoints > 0
+                          && typeof rewards.pointsRedeemed === 'number'
+                          && rewards.pointsRedeemed < rewardChoice.redeemPoints && (
+                          <p className="checkout-reward-hint">
+                            Only {rewards.pointsRedeemed.toLocaleString()} of the {rewardChoice.redeemPoints.toLocaleString()} points can be used on this order.
+                          </p>
+                        )}
+                      </>
+                    ) : (
+                      <p className="checkout-reward-hint">
+                        {(rewards.pointsBalance ?? 0) < (rewards.minRedeemPoints ?? 0)
+                          ? `You need at least ${(rewards.minRedeemPoints ?? 0).toLocaleString()} points to redeem.`
+                          : 'Points cannot be used on this order.'}
+                      </p>
+                    )}
+                    {(rewards.pointsToEarn ?? 0) > 0 && (
+                      <p className="checkout-reward-hint">
+                        You will earn <b>{(rewards.pointsToEarn ?? 0).toLocaleString()} points</b> once this order is delivered.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {rewards.storeCreditEnabled && (
+                  <div className="checkout-reward-block">
+                    <label className={`checkout-reward-toggle${moneyAmount(rewards.storeCreditBalance) > 0 ? '' : ' disabled'}`}>
+                      <input
+                        type="checkbox"
+                        checked={rewardChoice.useStoreCredit}
+                        disabled={loadingPreview || (moneyAmount(rewards.storeCreditBalance) <= 0 && !rewardChoice.useStoreCredit)}
+                        onChange={(e) => toggleStoreCredit(e.target.checked)}
+                      />
+                      <span>
+                        <b>Use store credit</b>
+                        <small>Balance {formatMoney(rewards.storeCreditBalance) || formatUsd(0)}</small>
+                      </span>
+                      {moneyAmount(pricing?.storeCredit) > 0 && (
+                        <em>{formatDiscount(pricing?.storeCredit)}</em>
+                      )}
+                    </label>
+                  </div>
+                )}
+              </section>
+            )}
+
+            {/* Combo offers found in the cart, from preview.combos; their saving is pricing.comboDiscount */}
+            {combos.length > 0 && (
+              <section className="checkout-card checkout-combos">
+                <div className="checkout-card-head">
+                  <div className="checkout-card-title">
+                    <span className="checkout-step-icon"><Gift size={18} /></span>
+                    <div>
+                      <h2>Combo offers</h2>
+                      <p>Buy-together deals applied to your cart.</p>
+                    </div>
+                  </div>
+                </div>
+                <ul className="checkout-combo-list">
+                  {combos.map((combo, index) => (
+                    <li key={combo.comboId || combo.slug || `${combo.name}-${index}`}>
+                      <span className="checkout-combo-name">
+                        <b>{combo.name || 'Combo offer'}</b>
+                        {typeof combo.sets === 'number' && combo.sets > 0 && (
+                          <small>{combo.sets} {combo.sets === 1 ? 'set' : 'sets'} in your cart</small>
+                        )}
+                      </span>
+                      {combo.saving && moneyAmount(combo.saving) > 0 && (
+                        <span className="checkout-combo-saving">{formatDiscount(combo.saving)}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {moneyAmount(pricing?.comboDiscount) > 0 && (
+                  <p className="checkout-reward-hint">Combo discount {formatDiscount(pricing?.comboDiscount)} is included in your total.</p>
+                )}
+              </section>
+            )}
+
             {/* Items */}
             <section className="checkout-card">
               <div className="checkout-card-head">
@@ -662,12 +1059,15 @@ function CheckoutPageInner() {
             )}
             {pricing && (
               <div className="checkout-summary-rows">
-                <div className="checkout-summary-row"><span>Items subtotal</span><span>{formatMoney(pricing.itemsSubtotal)}</span></div>
+                <div className="checkout-summary-row"><span>Subtotal</span><span>{formatMoney(pricing.itemsSubtotal)}</span></div>
                 {moneyAmount(pricing.itemDiscount) > 0 && (
-                  <div className="checkout-summary-row discount"><span>Item discount</span><span>-{formatMoney(pricing.itemDiscount)}</span></div>
+                  <div className="checkout-summary-row discount"><span>Product discount</span><span>{formatDiscount(pricing.itemDiscount)}</span></div>
                 )}
                 {moneyAmount(pricing.couponDiscount) > 0 && (
-                  <div className="checkout-summary-row discount"><span>Coupon discount</span><span>-{formatMoney(pricing.couponDiscount)}</span></div>
+                  <div className="checkout-summary-row discount"><span>Coupon discount</span><span>{formatDiscount(pricing.couponDiscount)}</span></div>
+                )}
+                {moneyAmount(pricing.comboDiscount) > 0 && (
+                  <div className="checkout-summary-row discount"><span>Combo discount</span><span>{formatDiscount(pricing.comboDiscount)}</span></div>
                 )}
                 <div className="checkout-summary-row">
                   <span>Shipping {pricing.freeShippingApplied && <span className="badge green" style={{ marginLeft: 6 }}>Free</span>}</span>
@@ -677,14 +1077,21 @@ function CheckoutPageInner() {
                   <div className="checkout-summary-row"><span>Packaging</span><span>{formatMoney(pricing.packagingFee)}</span></div>
                 )}
                 {moneyAmount(pricing.importDuties) > 0 && (
-                  <div className="checkout-summary-row"><span>Import duties</span><span>{formatMoney(pricing.importDuties)}</span></div>
+                  <div className="checkout-summary-row"><span>Estimated US duties</span><span>{formatMoney(pricing.importDuties)}</span></div>
                 )}
                 {moneyAmount(pricing.customsFees) > 0 && (
                   <div className="checkout-summary-row"><span>Customs fees</span><span>{formatMoney(pricing.customsFees)}</span></div>
                 )}
                 {moneyAmount(pricing.salesTax) > 0 && (
-                  <div className="checkout-summary-row"><span>Sales tax</span><span>{formatMoney(pricing.salesTax)}</span></div>
+                  <div className="checkout-summary-row"><span>Estimated sales tax</span><span>{formatMoney(pricing.salesTax)}</span></div>
                 )}
+                {moneyAmount(pricing.pointsDiscount) > 0 && (
+                  <div className="checkout-summary-row discount"><span>Loyalty points</span><span>{formatDiscount(pricing.pointsDiscount)}</span></div>
+                )}
+                {moneyAmount(pricing.storeCredit) > 0 && (
+                  <div className="checkout-summary-row discount"><span>Store credit</span><span>{formatDiscount(pricing.storeCredit)}</span></div>
+                )}
+                {/* pricing.total already includes every line above: it is what PayPal charges. */}
                 <div className="checkout-summary-row total"><span>Total</span><span>{formatMoney(pricing.total)}</span></div>
                 {isConverted && (
                   <p className="currency-charge-note">
@@ -694,10 +1101,15 @@ function CheckoutPageInner() {
                 )}
               </div>
             )}
+            {priceNotice && (
+              <div className="checkout-error checkout-price-notice" role="status">
+                <AlertCircle size={15} /> {priceNotice}
+              </div>
+            )}
             <button
               className="btn primary checkout-place"
               onClick={handlePlaceOrder}
-              disabled={placing || loadingPreview || !preview || !selectedAddressId || !serviceLevel}
+              disabled={placing || loadingPreview || !preview || !pricing?.total || !selectedAddressId || !serviceLevel}
             >
               {placing ? 'Preparing payment...' : <><Lock size={16} /> Proceed to payment</>}
             </button>
@@ -718,6 +1130,7 @@ function CheckoutPageInner() {
             onSubmit={(values) => void submitAddressForm(values)}
             open={addressForm.open}
             submitError={addressForm.submitError}
+        submitFieldErrors={addressForm.submitFieldErrors}
             submitting={addressForm.submitting}
           />
 

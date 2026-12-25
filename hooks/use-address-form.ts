@@ -2,8 +2,8 @@
 
 import { useCallback, useRef, useState } from 'react';
 import { addressService } from '../services/address.service';
-import { addressErrorMessage } from '../lib/address';
-import type { Address, AddressRequest } from '../types/address.types';
+import { addressErrorMessage, addressFieldErrors } from '../lib/address';
+import type { Address, AddressFormErrors, AddressRequest } from '../types/address.types';
 
 export interface AddressFormControllerState {
   address: Address | null;
@@ -13,6 +13,8 @@ export interface AddressFormControllerState {
   mode: 'create' | 'edit';
   open: boolean;
   submitError: string;
+  /** The backend's field errors from the last failed save. */
+  submitFieldErrors: AddressFormErrors;
   submitting: boolean;
 }
 
@@ -24,6 +26,7 @@ const INITIAL_STATE: AddressFormControllerState = {
   mode: 'create',
   open: false,
   submitError: '',
+  submitFieldErrors: {},
   submitting: false,
 };
 
@@ -50,6 +53,7 @@ export function useAddressForm(
       mode: 'edit',
       open: true,
       submitError: '',
+      submitFieldErrors: {},
       submitting: false,
     }));
 
@@ -97,7 +101,7 @@ export function useAddressForm(
     if (!accessToken || !form.open || form.submitting) return;
     const mode = form.mode;
     const id = form.id;
-    setForm((prev) => ({ ...prev, submitError: '', submitting: true }));
+    setForm((prev) => ({ ...prev, submitError: '', submitFieldErrors: {}, submitting: true }));
     try {
       const saved = mode === 'edit' && id
         ? await addressService.update(id, values, accessToken)
@@ -108,6 +112,7 @@ export function useAddressForm(
       setForm((prev) => ({
         ...prev,
         submitError: addressErrorMessage(error, 'Could not save this address.'),
+        submitFieldErrors: addressFieldErrors(error),
         submitting: false,
       }));
     }

@@ -249,6 +249,13 @@ export function latestShipmentEvent(events?: ShipmentEvent[] | null): ShipmentEv
   return sorted.length ? sorted[sorted.length - 1] : null;
 }
 
+/** The backend's exact problem+json errorCode (e.g. STOCK_NOT_ALLOCATED), or '' when absent. */
+export function warehouseApiErrorCode(error: unknown): string {
+  const data = error && typeof error === 'object' ? (error as { data?: unknown }).data : undefined;
+  const code = data && typeof data === 'object' ? (data as { errorCode?: unknown }).errorCode : undefined;
+  return typeof code === 'string' ? code.trim().toUpperCase() : '';
+}
+
 export function warehouseErrorCode(error: unknown): string {
   if (!error || typeof error !== 'object') return '';
   const record = error as Record<string, unknown>;

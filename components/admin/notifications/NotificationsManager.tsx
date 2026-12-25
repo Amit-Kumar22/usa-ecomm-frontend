@@ -68,6 +68,8 @@ export default function NotificationsManager() {
   const [selected, setSelected] = useState<AdminNotification | null>(null);
   const [confirmOnOpen, setConfirmOnOpen] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
+  /** Blocks a second retry request from a fast double click before state re-renders. */
+  const retryingRef = useRef(false);
 
   const [toast, setToast] = useState<Toast | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -205,12 +207,16 @@ export default function NotificationsManager() {
 
   /* ---------- Retry (ADMIN / SUPER_ADMIN, FAILED + retryable only) ---------- */
   const retry = async (n: AdminNotification) => {
-    if (!accessToken || retryingId) return;
+    if (!accessToken || retryingId || retryingRef.current) return;
+    retryingRef.current = true;
     setRetryingId(n.id);
     try {
       const updated = await adminNotificationService.retry(n.id, accessToken);
-      const next = updated && updated.id ? updated : { ...n, status: 'PENDING' as const, retryable: false };
-      setSelected((prev) => (prev && prev.id === n.id ? next : prev));
+      // Show exactly what the server returned; the list reload below brings the rest.
+      if (updated && updated.id) {
+        setSelected((prev) => (prev && prev.id === n.id ? updated : prev));
+        setRows((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+      }
       setConfirmOnOpen(false);
       showToast('success', `Notification queued to send again${n.recipient ? ` to ${n.recipient}` : ''}.`);
       setReloadKey((k) => k + 1);
@@ -218,6 +224,7 @@ export default function NotificationsManager() {
       showToast('error', notificationErrorMessage(err, 'retry this notification'));
       if ((err as { status?: number })?.status === 409) setReloadKey((k) => k + 1);
     } finally {
+      retryingRef.current = false;
       setRetryingId(null);
     }
   };

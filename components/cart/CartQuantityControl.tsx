@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { Minus, Plus } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 
 interface CartQuantityControlProps {
@@ -33,12 +32,13 @@ export default function CartQuantityControl({
   stepperLabel,
   onAdded,
 }: CartQuantityControlProps) {
-  const { requireAuth } = useAuth();
   const { items, addItem, updateItem, removeItem } = useCart();
   const [busy, setBusy] = useState(false);
 
   const item = variantId ? items.find((entry) => entry.variantId === variantId) : undefined;
-  const max = item?.maxQuantity ?? maxQuantity ?? null;
+  // maxQuantity is 0 for a line with no live stock (e.g. a pre-order); then the page's own
+  // limit applies and the server still checks every change.
+  const max = item?.maxQuantity && item.maxQuantity > 0 ? item.maxQuantity : maxQuantity ?? item?.maxQuantity ?? null;
   const atMax = item ? max != null && item.quantity >= max : false;
 
   const stop = (e: React.MouseEvent) => {
@@ -49,7 +49,8 @@ export default function CartQuantityControl({
   const handleAdd = (e: React.MouseEvent) => {
     stop(e);
     if (!variantId || disabled || busy) return;
-    requireAuth(async () => {
+    // Guests can add too: their cart is kept with its cart token and merged at sign-in.
+    void (async () => {
       setBusy(true);
       try {
         await addItem(variantId, quantity);
@@ -59,7 +60,7 @@ export default function CartQuantityControl({
       } finally {
         setBusy(false);
       }
-    });
+    })();
   };
 
   const change = async (next: number) => {

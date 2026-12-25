@@ -8,6 +8,7 @@ import ProductGrid from './ProductGrid';
 import { publicProductService } from '../../services/public/public-product.service';
 import { bannerLink, categoryHref, collectionHref, moneyNumber } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useStoreInfo } from '../../context/StoreInfoContext';
 import type { Banner, HomeCollection, HomeFeed } from '../../types/product.types';
 import type { CategoryNode } from '../../types/category.types';
 
@@ -85,7 +86,9 @@ function PromoBannerCard({ banner, collections }: { banner: Banner; collections:
 }
 
 export default function HomeClient() {
-  const { format: formatMoney, formatUsd } = useCurrency();
+  const { format: formatMoney } = useCurrency();
+  const store = useStoreInfo();
+  const freeShippingFrom = store?.freeShippingThreshold ? formatMoney(store.freeShippingThreshold) : '';
   const [home, setHome] = useState<HomeFeed | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -179,7 +182,7 @@ export default function HomeClient() {
               </Link>
               <Link className="btn ghost hero-cta-ghost" href="/shop">All Sweets &amp; Snacks</Link>
             </div>
-            <p className="hero-note"><Truck size={14} /> Free shipping on orders over {formatUsd(49)} · Delivered across the USA</p>
+            <p className="hero-note"><Truck size={14} /> {freeShippingFrom ? `Free shipping on orders over ${freeShippingFrom} · ` : ''}Delivered across the USA</p>
           </div>
 
           <div className="hero-visual">
