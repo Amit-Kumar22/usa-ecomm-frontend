@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useRef, useState } from 'react';
+import { useAuth } from '../../../context/AuthContext';
+import VariantPreorderSettings from '../preorders/VariantPreorderSettings';
 import { Edit3, Loader2, Plus, Power, Trash2 } from 'lucide-react';
 import { adminVariantService } from '../../../services/admin/admin-variant.service';
 import { toAdminError, type AdminErrorInfo } from '../../../lib/admin-api-errors';
@@ -145,6 +147,7 @@ export default function ProductVariants({
   onNotify,
 }: ProductVariantsProps) {
   const isApparel = productType === 'APPAREL';
+  const { isAdmin } = useAuth();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<AdminVariant | null>(null);
   const [form, setForm] = useState<VariantFormState>(emptyForm);
@@ -500,6 +503,18 @@ export default function ProductVariants({
               <input type="checkbox" checked={form.active} onChange={(e) => set('active', e.target.checked)} />
               Active (available for purchase)
             </label>
+
+            {editing && (
+              <section className="vp-section" aria-label="Pre-order settings">
+                <div className="product-form-section-title">Pre-order settings</div>
+                <VariantPreorderSettings
+                  variantId={editing.publicId}
+                  token={token}
+                  canEdit={!readOnly && isAdmin}
+                  onSaved={(saved) => onNotify?.(`Pre-order for "${editing.name || editing.sku}" ${saved.enabled ? 'enabled' : 'disabled'}.`)}
+                />
+              </section>
+            )}
 
             <div className="modal-actions">
               <button data-modal-close type="button" className="btn ghost" onClick={() => setModalOpen(false)} disabled={saving}>

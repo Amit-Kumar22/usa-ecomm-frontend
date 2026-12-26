@@ -307,6 +307,10 @@ export default function OrderDetailsPage() {
   const [preorders, setPreorders] = useState<PreorderHold[]>([]);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returnNotice, setReturnNotice] = useState('');
+  const [createdReturnId, setCreatedReturnId] = useState<string | null>(null);
+  // Order History links here with ?return=1 to open the return form once eligibility is known.
+  const returnRequested = searchParams.get('return') === '1';
+  const returnAutoOpened = useRef(false);
   const detailRequestId = useRef(0);
   const detailRequestInFlight = useRef(false);
   const cancellationInFlight = useRef(false);
@@ -426,6 +430,21 @@ export default function OrderDetailsPage() {
     { label: 'Delivered', statuses: ['DELIVERED'] },
   ];
   const currentStatus = (order?.status || '').toUpperCase();
+
+  // ?return=1 (from Order History): open the form once, only when the API says the order is eligible.
+  // The parameter is dropped so a reload does not reopen it; an ineligible order shows its reason instead.
+  useEffect(() => {
+    if (!returnRequested || returnAutoOpened.current || returnsState.loading) return;
+    if (!returnsState.policy || !order) return;
+    returnAutoOpened.current = true;
+    const params = new URLSearchParams(window.location.search);
+    params.delete('return');
+    const query = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+    if (returnsState.policy.enabled === true && returnsState.eligibility?.eligible === true && currentStatus === 'DELIVERED') {
+      setReturnOpen(true);
+    }
+  }, [returnRequested, returnsState.loading, returnsState.policy, returnsState.eligibility, order, currentStatus]);
   const activeStage = progressStages.findIndex((stage) => stage.statuses.includes(currentStatus));
   const trackingShipment = detail?.shipments?.find((shipment) => shipment.trackingNumber || shipment.trackingUrl);
   const shipments = Array.isArray(detail?.shipments) ? detail?.shipments ?? [] : [];
@@ -573,9 +592,10 @@ export default function OrderDetailsPage() {
   const returnPolicy = returnsState.policy;
   const returnEligibility = returnsState.eligibility;
   const returnEligible = returnPolicy?.enabled === true && returnEligibility?.eligible === true;
+  // Returns are only for delivered orders, while the store has them switched on.
   const canRequestReturn = returnPolicy?.enabled === true
     && Boolean(returnEligibility)
-    && (returnEligible || currentStatus === 'DELIVERED');
+    && currentStatus === 'DELIVERED';
   const returnBlockedReason = returnEligible ? '' : (returnEligibility?.reason?.trim() || 'Items from this order can’t be returned.');
   const invoicePending = detail.invoiceAvailable !== true
     && ['UNPAID', 'PENDING'].includes(paymentStatus)
@@ -625,7 +645,7 @@ export default function OrderDetailsPage() {
               <button
                 className="btn outline orders-return-button"
                 type="button"
-                onClick={() => { setReturnNotice(''); setReturnOpen(true); }}
+                onClick={() => { setReturnNotice(''); setCreatedReturnId(null); setReturnOpen(true); }}
                 disabled={!returnEligible || returnsState.loading}
                 title={returnEligible ? undefined : returnBlockedReason}
               >
@@ -751,6 +771,7 @@ export default function OrderDetailsPage() {
           items={items}
           token={accessToken}
           notice={returnNotice}
+          createdReturnId={createdReturnId}
           onChanged={(message) => {
             if (message) setReturnNotice(message);
             void refreshReturns();
@@ -774,14 +795,17 @@ export default function OrderDetailsPage() {
       {returnOpen && returnEligible && (
         <ReturnRequestModal
           orderId={order.publicId}
+          orderNumber={order.orderNumber}
+          issueHref={reportingWindow.canReport ? issueReportHref : undefined}
           eligibility={returnsState.eligibility}
           items={items}
           images={productImages}
           token={accessToken}
           onClose={() => setReturnOpen(false)}
           onUnauthorized={logout}
-          onSubmitted={() => {
+          onSubmitted={(record) => {
             setReturnOpen(false);
+            setCreatedReturnId(record.returnId);
             setReturnNotice('Your return request was sent. We’ll review it and email you the next steps.');
             void refreshReturns();
             void loadDetails();

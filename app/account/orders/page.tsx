@@ -2,13 +2,14 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Package, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import { humanizeOrderStatus, orderStatusTone, paymentStatusTone } from '../../../lib/orders';
 import { useCurrency } from '../../../context/CurrencyContext';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../services/order.service';
 import { publicProductService } from '../../../services/public/public-product.service';
 import type { OrderListResponse } from '../../../types/order.types';
+import { useReturnPolicy } from '../../../hooks/use-return-policy';
 
 const DEFAULT_PAGE_SIZE = 20;
 
@@ -39,6 +40,8 @@ function formatOrderListDate(value?: string | null): string {
 
 export default function OrdersPage() {
   const { format, formatCharge, isConverted } = useCurrency();
+  // Return Items shows only while the store's return policy is switched on.
+  const { enabled: returnsEnabled } = useReturnPolicy();
   const { accessToken, logout } = useAuth();
   const [response, setResponse] = useState<OrderListResponse | null>(null);
   const [page, setPage] = useState(0);
@@ -204,6 +207,12 @@ export default function OrdersPage() {
                         View details
                       </Link>
                     )}
+                  {returnsEnabled && upper(order.status) === 'DELIVERED' && (
+                    // Eligibility is checked on the order page before the form opens.
+                    <Link className="btn outline orders-list-return" href={`/account/orders/${encodeURIComponent(order.publicId)}?return=1`}>
+                      <RotateCcw size={13} /> Return items
+                    </Link>
+                  )}
                 </div>
               </article>
             ))}

@@ -62,8 +62,18 @@ export interface GoogleAuthRequest {
 }
 
 export interface ChangePasswordRequest {
-  currentPassword: string;
+  /** Required when the account already has a password; omitted to set a first password. */
+  currentPassword?: string;
   newPassword: string;
+}
+
+/** POST /api/v1/auth/email-code: guest checkout sign-in code. */
+export interface EmailCodeRequest {
+  email: string;
+  /** Used only when the email has no account yet. */
+  fullName?: string;
+  /** Used only when the email has no account yet. */
+  marketingOptIn?: boolean;
 }
 
 export interface PendingAction {

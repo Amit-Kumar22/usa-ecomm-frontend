@@ -14,7 +14,7 @@ interface ProductGridProps {
   emptyAction?: React.ReactNode;
 }
 
-function ProductSkeleton() {
+export function ProductSkeleton() {
   return (
     <div className="product product-skeleton" aria-hidden>
       <div className="product-img">

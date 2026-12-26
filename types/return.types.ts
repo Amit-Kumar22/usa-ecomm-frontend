@@ -38,8 +38,10 @@ export interface ReturnSettings {
 export interface ReturnEligibilityItem {
   itemId?: string | null;
   variantId?: string | null;
-  /** Units that can still be returned. */
+  /** Units that can still be returned (published schema). */
   quantity?: number | null;
+  /** Same meaning, under the name some backend builds use; read when present. */
+  maxQuantity?: number | null;
   returnable?: boolean | null;
   reason?: string | null;
   productName?: string | null;

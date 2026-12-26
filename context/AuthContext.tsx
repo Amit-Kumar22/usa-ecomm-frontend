@@ -4,13 +4,15 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { useRouter } from 'next/navigation';
 import { authService } from '../services/auth.service';
 import { accountService } from '../services/account.service';
+import { cartService } from '../services/cart.service';
 import { tokenStorage } from '../lib/tokenStorage';
 import { clearCartToken, getCartToken } from '../lib/cartStorage';
 import { refreshStoredSession, setSessionExpiredListener } from '../lib/api';
 import { postLoginPath, staffLandingPath } from '../lib/areaAccess';
 import { safeRedirectPath } from '../lib/safeRedirect';
 import { normalizeAuthResponse, isAccessTokenFresh, isAdminRole, isStaffRole, isSuperAdminRole, normalizeRole } from '../lib/authHelpers';
-import type { AuthSession, AuthUser, LoginRequest, RegisterRequest, PendingAction } from '../types/auth.types';
+import type { AuthSession, AuthUser, EmailCodeRequest, LoginRequest, RegisterRequest, PendingAction } from '../types/auth.types';
+import type { Cart } from '../types/cart.types';
 import type { CustomerProfile } from '../types/customer-profile.types';
 
 interface AuthContextValue {
@@ -38,6 +40,16 @@ interface AuthContextValue {
   forgotPassword: (email: string) => Promise<void>;
   resetPassword: (token: string, newPassword: string) => Promise<void>;
   resendOtp: (email: string) => Promise<void>;
+  /** Guest checkout: emails a sign-in code (202 whether or not the email is known). */
+  requestEmailCode: (data: EmailCodeRequest) => Promise<void>;
+  /**
+   * Guest checkout: signs in with the emailed code, then moves the guest cart into the
+   * account before the session starts. `cart` is the merged cart, or null when there was
+   * nothing to merge or the merge must be retried (the cart keeps its retry).
+   */
+  verifyEmailCode: (email: string, code: string) => Promise<{ session: AuthSession; cart: Cart | null }>;
+  /** Sets a first password on a password-less account (no current password). */
+  setPassword: (newPassword: string) => Promise<AuthSession | null>;
   googleLogin: (idToken: string, options?: { redirectTo?: string | null }) => Promise<AuthSession | null>;
   refreshSession: () => Promise<string | null>;
   requireAuth: (action: () => void | Promise<void>) => void;
@@ -49,10 +61,15 @@ interface AuthContextValue {
   syncMarketingConsent: (consent: boolean) => void;
 }
 
-/** /me returns the consent as `marketingOptIn`; the account pages read `marketingConsent`. */
+/**
+ * /me returns the consent as `marketingOptIn` and the password state as `hasPassword`;
+ * the account pages read `marketingConsent` and `passwordAvailable`.
+ */
 function withMarketingConsent(p: CustomerProfile): CustomerProfile {
   const raw = p as CustomerProfile & { marketingOptIn?: boolean };
-  return { ...p, marketingConsent: Boolean(raw.marketingConsent ?? raw.marketingOptIn) };
+  const next: CustomerProfile = { ...p, marketingConsent: Boolean(raw.marketingConsent ?? raw.marketingOptIn) };
+  if (typeof raw.hasPassword === 'boolean') next.passwordAvailable = raw.hasPassword;
+  return next;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -297,6 +314,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await authService.resendOtp({ email });
   }, []);
 
+  const requestEmailCode = useCallback(async (data: EmailCodeRequest) => {
+    const body: EmailCodeRequest = { email: data.email.trim() };
+    if (data.fullName && data.fullName.trim()) body.fullName = data.fullName.trim();
+    if (typeof data.marketingOptIn === 'boolean') body.marketingOptIn = data.marketingOptIn;
+    await authService.requestEmailCode(body);
+  }, []);
+
+  const verifyEmailCode = useCallback(async (email: string, code: string) => {
+    const raw = await authService.verifyEmailCode({ email: email.trim(), code });
+    const session = normalizeAuthResponse(raw, { email: email.trim() });
+    if (!session) throw new Error('Unable to sign in. Please try again.');
+    // Guest checkout is for customer accounts; staff sign in with email and password.
+    if (normalizeRole(session.user.role) !== 'CUSTOMER') {
+      if (session.tokens.refreshToken) {
+        authService.logout({ refreshToken: session.tokens.refreshToken }).catch(() => { /* never stored */ });
+      }
+      throw new Error('This sign-in option is for customer accounts only. Please sign in with your email and password.');
+    }
+    // This endpoint does not merge the guest cart, so merge it now, before checkout reads the
+    // cart. On failure the token stays and the cart's one retry after sign-in runs instead.
+    let cart: Cart | null = null;
+    const guestCartToken = getCartToken();
+    if (guestCartToken) {
+      try {
+        cart = await cartService.merge(guestCartToken, session.tokens.accessToken);
+        clearCartToken();
+      } catch {
+        cart = null;
+      }
+    }
+    await startSession(session);
+    return { session, cart };
+  }, [startSession]);
+
+  const setPassword = useCallback(async (newPassword: string) => {
+    // No currentPassword: the account has none (POST /auth/change-password allows that).
+    const raw = await authService.changePassword({ newPassword }, accessToken);
+    const current = user ?? tokenStorage.getUser();
+    const session = normalizeAuthResponse(raw, current ? {
+      id: current.id, email: current.email, fullName: current.fullName, name: current.name,
+      phone: current.phone, role: current.role, permissions: current.permissions,
+    } : undefined);
+    // A fresh session for this device; the other sessions were ended by the server.
+    if (session) applySession(session);
+    setProfile((prev) => (prev ? { ...prev, passwordAvailable: true, hasPassword: true } : prev));
+    return session;
+  }, [accessToken, applySession, user]);
+
   const googleLogin = useCallback(async (idToken: string, options?: { redirectTo?: string | null }) => {
     const guestCartToken = getCartToken();
     const raw = await authService.google({ idToken }, guestCartToken);
@@ -393,11 +458,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     loading, authModalOpen, openAuthModal, closeAuthModal,
     login, register, verifyEmail, logout, logoutAll, changePassword,
     forgotPassword, resetPassword, resendOtp, googleLogin, refreshSession, requireAuth,
+    requestEmailCode, verifyEmailCode, setPassword,
     profile, profileLoading,
     fetchProfile, updateProfile, deleteAccount, updateMarketingConsent, syncMarketingConsent,
   }), [user, accessToken, refreshToken, loading, authModalOpen, openAuthModal, closeAuthModal,
     login, register, verifyEmail, logout, logoutAll, changePassword, forgotPassword,
     resetPassword, resendOtp, googleLogin, refreshSession, requireAuth,
+    requestEmailCode, verifyEmailCode, setPassword,
     profile, profileLoading, fetchProfile, updateProfile, deleteAccount, updateMarketingConsent, syncMarketingConsent, isAccountBlocked]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

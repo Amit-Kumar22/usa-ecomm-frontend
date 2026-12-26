@@ -40,8 +40,8 @@ function expectReturn(raw: unknown): ReturnRequestRecord {
 }
 
 export const returnService = {
-  /** Public return rules; enabled false means returns are off. Cached for a minute. */
-  async policy(force = false): Promise<ReturnSettings> {
+  /** GET /public/returns/policy — enabled false means returns are off. Cached for a minute. */
+  async getReturnPolicy(force = false): Promise<ReturnSettings> {
     if (!force && policyCache && Date.now() - policyCache.at < POLICY_TTL_MS) return policyCache.value;
     if (policyInFlight) return policyInFlight;
     policyInFlight = apiFetch<unknown>('/api/v1/public/returns/policy', { cache: 'no-store' }, null)
@@ -54,24 +54,32 @@ export const returnService = {
     return policyInFlight;
   },
 
-  async eligibility(orderId: string, token?: string | null): Promise<ReturnEligibility> {
+  /** GET /me/returns/eligibility?orderId= — per item: returnable and how many units. */
+  async getReturnEligibility(orderId: string, token?: string | null): Promise<ReturnEligibility> {
     const query = new URLSearchParams({ orderId });
     const raw = await apiFetch<unknown>(`${myReturnsPath}/eligibility?${query.toString()}`, { cache: 'no-store' }, token);
     const value = isRecord(raw) ? (raw as ReturnEligibility) : {};
     return { ...value, items: Array.isArray(value.items) ? value.items.filter(isRecord) : [] };
   },
 
-  /** My returns, newest first. */
-  async list(page = 0, size = 100, token?: string | null): Promise<ReturnPage> {
+  /** GET /me/returns — newest first; size 1-100. */
+  async getMyReturns(page = 0, size = 20, token?: string | null): Promise<ReturnPage> {
     const query = new URLSearchParams({ page: String(page), size: String(size) });
     return toPage(await apiFetch<unknown>(`${myReturnsPath}?${query.toString()}`, { cache: 'no-store' }, token));
   },
 
-  async create(request: CreateReturnRequest, token?: string | null): Promise<ReturnRequestRecord> {
+  /** GET /me/returns/{returnId}. */
+  async getReturnDetails(returnId: string, token?: string | null): Promise<ReturnRequestRecord> {
+    return expectReturn(await apiFetch<unknown>(`${myReturnsPath}/${encodeURIComponent(returnId)}`, { cache: 'no-store' }, token));
+  },
+
+  /** POST /me/returns — 201 with the REQUESTED return. */
+  async createReturn(request: CreateReturnRequest, token?: string | null): Promise<ReturnRequestRecord> {
     return expectReturn(await apiFetch<unknown>(myReturnsPath, { method: 'POST', body: JSON.stringify(request) }, token));
   },
 
-  async cancel(returnId: string, token?: string | null): Promise<ReturnRequestRecord> {
+  /** POST /me/returns/{id}/cancel — before the items are sent back; 409 when too late. No body. */
+  async cancelReturn(returnId: string, token?: string | null): Promise<ReturnRequestRecord> {
     return expectReturn(await apiFetch<unknown>(
       `${myReturnsPath}/${encodeURIComponent(returnId)}/cancel`,
       { method: 'POST' },
@@ -79,7 +87,8 @@ export const returnService = {
     ));
   },
 
-  async markShipped(returnId: string, request: ReturnShippedRequest, token?: string | null): Promise<ReturnRequestRecord> {
+  /** POST /me/returns/{id}/shipped — optional carrier (max 60) and tracking number (max 80); 409 when not approved. */
+  async markReturnAsShipped(returnId: string, request: ReturnShippedRequest, token?: string | null): Promise<ReturnRequestRecord> {
     return expectReturn(await apiFetch<unknown>(
       `${myReturnsPath}/${encodeURIComponent(returnId)}/shipped`,
       { method: 'POST', body: JSON.stringify(request) },
@@ -87,8 +96,8 @@ export const returnService = {
     ));
   },
 
-  /** PDF or image; only when hasLabel is true. */
-  downloadLabel(returnId: string, token?: string | null): Promise<Blob> {
+  /** GET /me/returns/{id}/label — PDF or image as a Blob, with the session token; only when hasLabel is true (404 otherwise). */
+  downloadReturnLabel(returnId: string, token?: string | null): Promise<Blob> {
     return apiFetchBlob(`${myReturnsPath}/${encodeURIComponent(returnId)}/label`, { cache: 'no-store' }, token);
   },
 };

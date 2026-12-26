@@ -2,11 +2,12 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ChevronRight, MapPin, MapPinPlus, Package } from 'lucide-react';
+import { ChevronRight, MapPin, MapPinPlus } from 'lucide-react';
 import { useAuth } from '../../hooks/useAuth';
 import { addressService } from '../../services/address.service';
 import { addressTypeLabel, sortAddressesDefaultFirst } from '../../lib/address';
 import type { Address } from '../../types/address.types';
+import DeliveryEstimate from './DeliveryEstimate';
 
 type LoadState = { status: 'idle' | 'loading' | 'ready' | 'error'; address: Address | null };
 
@@ -19,7 +20,15 @@ function addressLine(a: Address): string {
  * "Delivery details" on the product page: the signed-in shopper's default saved address, read from the
  * same /me/addresses API as the account Addresses page and checkout (so changes there show up here).
  */
-export default function ProductDeliveryDetails() {
+export default function ProductDeliveryDetails({
+  variantId = null,
+  quantity = 1,
+}: {
+  /** The selected variant; the estimate is for this variant only. */
+  variantId?: string | null;
+  /** The quantity being bought (the cart quantity once it is in the cart). */
+  quantity?: number;
+}) {
   const { accessToken, isAuthenticated, loading: authLoading, openAuthModal } = useAuth();
   const [state, setState] = useState<LoadState>({ status: 'idle', address: null });
   const [attempt, setAttempt] = useState(0);
@@ -107,13 +116,12 @@ export default function ProductDeliveryDetails() {
       <h2 id="pdp-delivery-title">Delivery details</h2>
       <div className="pdp-delivery-card">
         {row}
-        <div className="pdp-delivery-row">
-          <span className="pdp-delivery-icon"><Package size={18} /></span>
-          <span className="pdp-delivery-body">
-            <strong>Delivery options at checkout</strong>
-            <small>Shipping speed and charges are shown before you pay.</small>
-          </span>
-        </div>
+        <DeliveryEstimate
+          variantId={variantId}
+          quantity={quantity}
+          defaultAddress={state.status === 'ready' ? state.address : null}
+          addressPending={authLoading || (Boolean(accessToken) && (state.status === 'loading' || state.status === 'idle'))}
+        />
       </div>
     </section>
   );

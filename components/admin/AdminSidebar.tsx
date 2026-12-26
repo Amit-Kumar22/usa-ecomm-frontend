@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
-  ChevronDown, ClipboardList, LifeBuoy, ShoppingCart, Users, Warehouse, X,
+  CalendarClock, ChevronDown, ClipboardList, LifeBuoy, ShoppingCart, Users, Warehouse, X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
@@ -12,6 +12,7 @@ import {
   adminSections,
   isNavItemActive,
   issueItems,
+  rewardsItems,
   notificationItems,
   overviewItems,
   warehouseItems,
@@ -73,9 +74,12 @@ export default function AdminSidebar({
           label: 'Sales',
           icon: ShoppingCart,
           collapsible: true,
-          items: [{ href: '/admin/orders', label: 'Orders', icon: ClipboardList }],
+          items: [
+            { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
+            { href: '/admin/preorders', label: 'Pre-orders', icon: CalendarClock },
+          ],
         },
-        { label: 'Customer support', icon: LifeBuoy, items: [...issueItems, ...notificationItems] },
+        { label: 'Customer support', icon: LifeBuoy, items: [...issueItems, ...rewardsItems, ...notificationItems] },
         {
           label: 'Users',
           icon: Users,

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { adminUserService } from '../../../services/admin/admin-user.service';
 import { useAuth } from '../../../context/AuthContext';
@@ -64,10 +65,10 @@ function CustomersInner() {
         </div>
         <div className="table-wrap">
           <table className="data-table">
-            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th><th>Status</th></tr></thead>
+            <thead><tr><th>Name</th><th>Email</th><th>Phone</th><th>Joined</th><th>Status</th><th>Rewards</th></tr></thead>
             <tbody>
-              {loading ? <tr><td colSpan={5} className="muted">Loading...</td></tr> :
-                rows.length === 0 ? <tr><td colSpan={5} className="muted">No customers.</td></tr> :
+              {loading ? <tr><td colSpan={6} className="muted">Loading...</td></tr> :
+                rows.length === 0 ? <tr><td colSpan={6} className="muted">No customers.</td></tr> :
                 rows.map((c) => (
                   <tr key={c.publicId}>
                     <td>{c.fullName || '—'}</td>
@@ -75,6 +76,7 @@ function CustomersInner() {
                     <td>{c.phone || '—'}</td>
                     <td>{c.createdAt ? new Date(c.createdAt).toLocaleDateString() : '—'}</td>
                     <td>{c.status ? c.status.replace(/_/g, ' ').toLowerCase() : '—'}</td>
+                    <td><Link className="btn ghost small" href={`/admin/rewards?user=${encodeURIComponent(c.publicId)}`}>View rewards</Link></td>
                   </tr>
                 ))}
             </tbody>

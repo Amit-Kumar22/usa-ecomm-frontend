@@ -1,11 +1,21 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { validatePassword } from '../../../components/auth/RegisterForm';
+import SetPasswordCard from '../../../components/account/SetPasswordCard';
 
 export default function SecurityPage() {
-  const { changePassword, logout, logoutAll } = useAuth();
+  const { accessToken, changePassword, logout, logoutAll, profile, profileLoading, fetchProfile } = useAuth();
+  const profileRequested = useRef(false);
+  // Password-less accounts have no current password to type: they set one instead.
+  const passwordless = profile?.passwordAvailable === false;
+
+  useEffect(() => {
+    if (!accessToken || profile || profileLoading || profileRequested.current) return;
+    profileRequested.current = true;
+    void fetchProfile();
+  }, [accessToken, profile, profileLoading, fetchProfile]);
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -32,6 +42,7 @@ export default function SecurityPage() {
   return (
     <div className="account-card">
       <h2>Security</h2>
+      {passwordless ? <SetPasswordCard /> : (
       <form className="account-grid" onSubmit={submit} style={{ maxWidth: 520 }}>
         <label className="field" style={{ gridColumn: '1 / -1' }}>Current password<input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required /></label>
         <label className="field">New password<input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" required /></label>
@@ -42,6 +53,7 @@ export default function SecurityPage() {
           <button className="btn primary" disabled={loading}>{loading ? 'Saving...' : 'Change password'}</button>
         </div>
       </form>
+      )}
 
       <div className="panel mt" style={{ marginTop: 24 }}>
         <h3 style={{ marginTop: 0 }}>Sessions</h3>

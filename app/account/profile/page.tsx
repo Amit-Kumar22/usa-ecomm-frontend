@@ -17,6 +17,7 @@ import { addressService } from '../../../services/address.service';
 import { addressErrorMessage, addressTypeLabel, sortAddressesDefaultFirst } from '../../../lib/address';
 import AddressTypeIcon from '../../../components/address/AddressTypeIcon';
 import AddressVerificationBadge from '../../../components/address/AddressVerificationBadge';
+import SetPasswordCard from '../../../components/account/SetPasswordCard';
 import type { Address } from '../../../types/address.types';
 
 export default function ProfilePage() {
@@ -142,15 +143,19 @@ export default function ProfilePage() {
         </div>
       )}
 
+      <SetPasswordCard onPasswordSet={() => showToast('success', 'Your password has been set.')} />
+
       <section className="profile-settings-section" aria-labelledby="profile-information-heading">
         <div className="profile-settings-section-head">
           <div>
             <h2 id="profile-information-heading">Personal information</h2>
             <p className="muted">Keep your contact details up to date.</p>
           </div>
-          <Link className="profile-settings-text-link" href="/account/security">
-            Change password <ChevronRight size={15} />
-          </Link>
+          {profile?.passwordAvailable !== false && (
+            <Link className="profile-settings-text-link" href="/account/security">
+              Change password <ChevronRight size={15} />
+            </Link>
+          )}
         </div>
 
         <form className="profile-settings-form" onSubmit={handleSave}>

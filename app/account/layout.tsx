@@ -10,10 +10,14 @@ import { useAuth } from '../../context/AuthContext';
 
 const links = [
   { href: '/account/orders', label: 'My orders' },
+  { href: '/account/preorders', label: 'My pre-orders' },
+  { href: '/account/returns', label: 'Returns & refunds' },
   { href: '/account/profile', label: 'Profile & addresses' },
   { href: '/account/wishlist', label: 'Wishlist' },
   { href: '/account/stock-alerts', label: 'My stock alerts' },
+  { href: '/account/price-alerts', label: 'My price alerts' },
   { href: '/account/reviews', label: 'My reviews' },
+  { href: '/account/questions', label: 'My questions' },
   { href: '/account/gift-cards', label: 'Gift cards' },
   { href: '/account/notifications', label: 'Notifications' },
   { href: '/account/notification-preferences', label: 'Notification preferences' },
@@ -75,7 +79,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   return (
     <ProtectedRoute>
       <StoreHeader />
-      <main className={`wrap account-shell ${pathname.startsWith('/account/orders') || pathname.startsWith('/account/reviews') || pathname.startsWith('/account/stock-alerts') || isNotificationsPage ? 'orders-account-shell' : ''} ${isOrderDetailsPage ? 'order-detail-account-shell' : ''} ${pathname.startsWith('/account/profile') ? 'profile-account-shell' : ''} ${isIssueReportPage ? 'issue-report-account-shell' : ''} ${isNotificationsPage ? 'notifications-account-shell' : ''} ${pathname.startsWith('/account/wishlist') ? 'wishlist-account-shell' : ''}`}>
+      <main className={`wrap account-shell ${pathname.startsWith('/account/orders') || pathname.startsWith('/account/reviews') || pathname.startsWith('/account/questions') || pathname.startsWith('/account/preorders') || pathname.startsWith('/account/stock-alerts') || isNotificationsPage ? 'orders-account-shell' : ''} ${isOrderDetailsPage ? 'order-detail-account-shell' : ''} ${pathname.startsWith('/account/profile') ? 'profile-account-shell' : ''} ${isIssueReportPage ? 'issue-report-account-shell' : ''} ${isNotificationsPage ? 'notifications-account-shell' : ''} ${pathname.startsWith('/account/wishlist') ? 'wishlist-account-shell' : ''}`}>
         {isIssueReportPage ? (
           <div className="account-menu-dropdown" ref={menuWrapRef}>
             <button

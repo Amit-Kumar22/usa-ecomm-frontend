@@ -49,8 +49,8 @@ export function useOrderReturns(
     setLoading(true);
     setError('');
     const [policyResult, returnsResult] = await Promise.allSettled([
-      returnService.policy(true),
-      returnService.list(0, 100, authToken),
+      returnService.getReturnPolicy(true),
+      returnService.getMyReturns(0, 100, authToken),
     ]);
     if (current !== seq.current) return;
 
@@ -65,7 +65,7 @@ export function useOrderReturns(
 
     if (nextPolicy?.enabled === true) {
       try {
-        const result = await returnService.eligibility(orderId, authToken);
+        const result = await returnService.getReturnEligibility(orderId, authToken);
         if (current !== seq.current) return;
         setEligibility(result);
       } catch (eligibilityError) {

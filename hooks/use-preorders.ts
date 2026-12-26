@@ -51,3 +51,17 @@ export function formatShipsOn(value?: string | null): string {
     ? value
     : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
+
+/** "10 Jan 2027" from a YYYY-MM-DD ships-on date (read as a calendar date, no time-zone shift). */
+export function formatShipsAround(value?: string | null): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value || '');
+  if (!match) return value ? formatShipsOn(value) : '';
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const month = months[Number(match[2]) - 1];
+  return month ? `${Number(match[3])} ${month} ${match[1]}` : value || '';
+}
+
+/** Units left to pre-order, or null when the API gave no usable number. */
+export function preorderRemaining(entry?: { remaining?: number | null } | null): number | null {
+  return typeof entry?.remaining === 'number' && Number.isFinite(entry.remaining) ? Math.max(0, Math.floor(entry.remaining)) : null;
+}

@@ -4,12 +4,11 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { Minus, Plus, ShoppingBag, Trash2, AlertTriangle, Gift } from 'lucide-react';
 import { useCart } from '../../context/CartContext';
-import { useAuth } from '../../context/AuthContext';
 import { useRouter } from 'next/navigation';
 import StoreHeader from '../../components/layout/StoreHeader';
 import { useStoreInfo } from '../../context/StoreInfoContext';
 import { useCurrency } from '../../context/CurrencyContext';
-import { formatShipsOn, usePreorders } from '../../hooks/use-preorders';
+import { formatShipsAround, preorderRemaining, usePreorders } from '../../hooks/use-preorders';
 import type { Money } from '../../types/cart.types';
 
 /** Line issues from GET /api/v1/cart. */
@@ -39,14 +38,14 @@ export default function CartPage() {
   } = useCart();
   // The cart response has no pre-order flag: GET /public/preorders says which variants are on pre-order.
   const { byVariant: preorders } = usePreorders(items.map((item) => item.productSlug));
-  const { requireAuth } = useAuth();
   const { format: formatMoney, isConverted, formatCharge } = useCurrency();
   const router = useRouter();
   const [clearConfirm, setClearConfirm] = useState(false);
 
   const handleCheckout = () => {
     if (!readyForCheckout) return;
-    requireAuth(() => router.push('/checkout'));
+    // Guests continue too: checkout asks for their email and a one-time code.
+    router.push('/checkout');
   };
 
   const hasBlockingIssues = items.some((i) => (i.issues || []).some((x) => x !== 'PRICE_CHANGED'));
@@ -129,13 +128,15 @@ export default function CartPage() {
         <div className="cart-items">
           {items.map((item) => {
             const preorder = preorders.get(item.variantId);
-            const isPreorder = preorder?.available === true;
+            // Pre-order only while the variant has no live stock (maxQuantity 0) and the API allows it.
+            const preorderLeft = preorderRemaining(preorder);
+            const isPreorder = preorder?.available === true && !(typeof item.maxQuantity === 'number' && item.maxQuantity > 0);
             // A pre-order line has no live stock; it is not shown as an ordinary out-of-stock item.
             const issues = (item.issues || []).filter((iss) => !(isPreorder && iss === 'OUT_OF_STOCK'));
             const limit = item.maxQuantity && item.maxQuantity > 0
               ? item.maxQuantity
               : isPreorder
-                ? (typeof preorder?.remaining === 'number' && preorder.remaining > 0 ? preorder.remaining : 99)
+                ? (preorderLeft !== null && preorderLeft > 0 ? preorderLeft : 99)
                 : item.quantity;
             const overLimit = (issues.includes('INSUFFICIENT_STOCK') || issues.includes('MAX_QUANTITY_EXCEEDED'))
               && typeof item.maxQuantity === 'number' && item.maxQuantity > 0 && item.quantity > item.maxQuantity;
@@ -159,7 +160,12 @@ export default function CartPage() {
                     )}
                     {isPreorder && (
                       <div className="cart-item-note">
-                        Ships when stock arrives{preorder?.shipsOn ? <> · expected <b>{formatShipsOn(preorder.shipsOn)}</b></> : null}
+                        Ships when stock arrives{preorder?.shipsOn ? <> · ships around <b>{formatShipsAround(preorder.shipsOn)}</b></> : null}
+                      </div>
+                    )}
+                    {isPreorder && preorderLeft !== null && preorderLeft > 0 && item.quantity >= preorderLeft && (
+                      <div className="cart-item-note is-limit">
+                        Only {preorderLeft} unit{preorderLeft === 1 ? ' is' : 's are'} currently available for pre-order.
                       </div>
                     )}
                   </div>

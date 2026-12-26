@@ -9,7 +9,9 @@ export interface CustomerProfile {
   roles: string[];
   createdAt: string;
   lastLoginAt: string | null;
+  /** Mirrors the API's hasPassword (false for password-less and Google-only accounts). */
   passwordAvailable: boolean;
+  hasPassword?: boolean;
   marketingConsent: boolean;
   [key: string]: unknown;
 }

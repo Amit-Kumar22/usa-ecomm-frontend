@@ -5,12 +5,16 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star, UtensilsCrossed, Shirt, ShoppingBag as BagIcon } from 'lucide-react';
 import ProductGrid from './ProductGrid';
+import BoughtTogetherSection from './BoughtTogetherSection';
 import ProductReviewsSection from '../reviews/ProductReviewsSection';
+import ProductQuestionsSection from '../questions/ProductQuestionsSection';
 import ProductImageLightbox from './ProductImageLightbox';
 import ProductDeliveryDetails from './ProductDeliveryDetails';
 import CartQuantityControl from '../cart/CartQuantityControl';
 import StoreHeader from '../layout/StoreHeader';
 import NotifyMeButton, { NOTIFY_QUERY_PARAM } from '../stock-alerts/NotifyMeButton';
+import PriceDropAlert, { type PendingPriceAlert } from '../price-alerts/PriceDropAlert';
+import { PRICE_ALERT_QUERY } from '../../lib/price-alerts';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useStockAlerts } from '../../context/StockAlertContext';
@@ -22,7 +26,7 @@ import {
   stockTone,
 } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
-import { formatShipsOn, usePreorders } from '../../hooks/use-preorders';
+import { formatShipsAround, preorderRemaining as remainingOf, usePreorders } from '../../hooks/use-preorders';
 import type { ProductDetail, ProductSummary, NutritionFacts } from '../../types/product.types';
 import type { CategoryRef } from '../../types/category.types';
 import type { ProductVariant } from '../../types/variant.types';
@@ -208,6 +212,7 @@ export default function ProductDetailClient({
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(initialVariant?.publicId ?? null);
   /** Variant whose "Notify me" was started before signing in; finished once on return. */
   const [pendingNotifyId, setPendingNotifyId] = useState<string | null>(null);
+  const [pendingPriceAlert, setPendingPriceAlert] = useState<PendingPriceAlert | null>(null);
   const [imageIndex, setImageIndex] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [qty, setQty] = useState(1);
@@ -252,11 +257,17 @@ export default function ProductDetailClient({
   // Pre-order is only asked about when something is sold out; a failed request offers none.
   const hasSoldOut = outOfStock || variants.some((v) => v.stockStatus === 'OUT_OF_STOCK');
   const { byVariant: preorders, loading: preorderLoading } = usePreorders([product.slug], hasSoldOut);
-  const preorderFor = (v?: ProductVariant | null) =>
-    (v && v.stockStatus === 'OUT_OF_STOCK' && preorders.get(v.publicId)?.available === true ? preorders.get(v.publicId) : undefined);
+  // Pre-order only for this exact variant, only while it has no stock, only when the API says
+  // available, and never once its remaining pre-order units are used up.
+  const preorderFor = (v?: ProductVariant | null) => {
+    if (!v || v.stockStatus !== 'OUT_OF_STOCK') return undefined;
+    const entry = preorders.get(v.publicId);
+    if (entry?.available !== true || remainingOf(entry) === 0) return undefined;
+    return entry;
+  };
   const preorder = preorderFor(selectedVariant);
   const canPreorder = Boolean(preorder);
-  const preorderRemaining = typeof preorder?.remaining === 'number' && preorder.remaining > 0 ? preorder.remaining : null;
+  const preorderRemaining = remainingOf(preorder);
   const perOrderMax = selectedVariant?.maxQtyPerOrder ?? null;
   const maxQty = preorderRemaining !== null
     ? Math.min(preorderRemaining, perOrderMax ?? preorderRemaining)
@@ -269,6 +280,14 @@ export default function ProductDetailClient({
   const inCart = Boolean(cartItem);
   // Stock alerts are per variant: only a sold-out variant without pre-order offers "Notify me".
   const showNotify = outOfStock && !canPreorder && Boolean(variantId);
+  // The quantity has reached the pre-order cap (not just the per-order limit).
+  const preorderLimitReached = canPreorder && preorderRemaining !== null
+    && (perOrderMax === null || preorderRemaining <= perOrderMax)
+    && (cartItem?.quantity ?? qty) >= preorderRemaining;
+  // Pre-order data (or a new variant) can lower the cap after a quantity was chosen.
+  useEffect(() => {
+    if (maxQty !== null && maxQty > 0 && qty > maxQty) setQty(maxQty);
+  }, [maxQty, qty]);
 
   // Back from the login page with ?notify=<variantId>: select that variant and finish
   // the alert request. The parameter is removed so a reload does not repeat it.
@@ -283,6 +302,23 @@ export default function ProductDetailClient({
     if (!variant) return;
     setSelectedVariantId(variant.publicId);
     if (!purchasable(variant)) setPendingNotifyId(variant.publicId);
+  }, [variants]);
+
+  // Back from the login page with ?priceAlert=<variantId>&alertTarget=<price|any>: select that
+  // variant and finish the price alert. The parameters are removed so a reload does not repeat it.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requested = params.get(PRICE_ALERT_QUERY.variant);
+    if (!requested) return;
+    const target = params.get(PRICE_ALERT_QUERY.target) || 'any';
+    params.delete(PRICE_ALERT_QUERY.variant);
+    params.delete(PRICE_ALERT_QUERY.target);
+    const query = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+    const variant = variants.find((v) => v.publicId === requested);
+    if (!variant) return;
+    setSelectedVariantId(variant.publicId);
+    setPendingPriceAlert({ variantId: variant.publicId, target });
   }, [variants]);
 
   const mainImage = images[imageIndex] || images[0] || null;
@@ -625,14 +661,35 @@ export default function ProductDetailClient({
           </div>
 
           {canPreorder && (
-            <p className="detail-preorder-note">
-              Pre-order{preorder?.shipsOn ? <> · expected to ship <b>{formatShipsOn(preorder.shipsOn)}</b></> : null}
-              {preorderRemaining !== null && <> · {preorderRemaining} left</>}
-              {preorder?.note ? <> · {preorder.note}</> : null}
-            </p>
+            <div className="detail-preorder-note">
+              <p>
+                <b>Pre-order</b>
+                {preorder?.shipsOn ? <> · Ships around <b>{formatShipsAround(preorder.shipsOn)}</b></> : null}
+                {preorderRemaining !== null && <> · {preorderRemaining} left to pre-order</>}
+              </p>
+              {preorder?.note ? <p className="detail-preorder-extra">{preorder.note}</p> : null}
+              {preorderLimitReached && (
+                <p className="detail-preorder-limit" role="status">
+                  Only {preorderRemaining} unit{preorderRemaining === 1 ? ' is' : 's are'} currently available for pre-order.
+                </p>
+              )}
+            </div>
           )}
 
-          <ProductDeliveryDetails />
+          {variantId && (
+            <PriceDropAlert
+              key={variantId}
+              variantId={variantId}
+              variantName={variants.length > 1 ? selectedVariant?.name || selectedVariant?.sku : null}
+              productName={product.name}
+              productPath={productPath}
+              currentPrice={displayPrice}
+              pending={pendingPriceAlert}
+              onPendingHandled={() => setPendingPriceAlert(null)}
+            />
+          )}
+
+          <ProductDeliveryDetails variantId={variantId} quantity={cartItem?.quantity ?? qty} />
 
           {hasProductDetails && (
             <details className="product-detail-disclosure">
@@ -704,7 +761,12 @@ export default function ProductDetailClient({
         </div>
       </section>
 
+      {/* Hidden when empty or failed; Related products below stays as the fallback. */}
+      <BoughtTogetherSection slug={product.slug} />
+
       <ProductReviewsSection product={product} />
+
+      <ProductQuestionsSection productId={product.publicId} productSlug={product.slug} productName={product.name} />
 
       {related && related.length > 0 && (
         <section className="section wrap related-section">

@@ -8,7 +8,7 @@ import NotifyMeButton from '../stock-alerts/NotifyMeButton';
 import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
 import type { ProductSummary } from '../../types/product.types';
-import { discountPercent } from '../../lib/catalog';
+import { discountPercent, stockLabel } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
 import { usePreorders } from '../../hooks/use-preorders';
 
@@ -16,10 +16,16 @@ export default function ProductCard({
   product,
   addedAt = null,
   available = null,
+  showDescription = false,
+  showStock = false,
 }: {
   product: ProductSummary;
   addedAt?: string | null;
   available?: boolean | null;
+  /** Also show the short description (off by default, as on listings). */
+  showDescription?: boolean;
+  /** Also show an In stock / Low stock / Out of stock line. */
+  showStock?: boolean;
 }) {
   const discount = discountPercent(product.price, product.compareAtPrice);
   const { isWishlisted, toggle } = useWishlist();
@@ -113,6 +119,14 @@ export default function ProductCard({
         </div>
         <div className="product-info">
           <h3>{product.name}</h3>
+          {showDescription && product.shortDescription && (
+            <p className="product-card-desc">{product.shortDescription}</p>
+          )}
+          {showStock && stockLabel(product.stockStatus) && (
+            <p className={`product-card-stock is-${String(product.stockStatus).toLowerCase().replace(/_/g, '-')}`}>
+              {stockLabel(product.stockStatus)}
+            </p>
+          )}
           {(sizeText || hasRating || colours.length > 1 || (inCartQty > 0 && !defaultInCart)) && (
             <p className="product-card-meta">
               {sizeText && <span>{sizeText}</span>}

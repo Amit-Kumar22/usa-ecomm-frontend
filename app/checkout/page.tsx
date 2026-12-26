@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
+import { formatShipsAround, usePreorders } from '../../hooks/use-preorders';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle, ArrowLeft, Check, CheckCircle2, Clock, Gift, Lock, MapPin, Package,
@@ -20,6 +21,8 @@ import DeleteAddressDialog from '../../components/address/DeleteAddressDialog';
 import StoreHeader from '../../components/layout/StoreHeader';
 import { useCurrency } from '../../context/CurrencyContext';
 import ProtectedRoute from '../../components/auth/ProtectedRoute';
+import GuestCheckoutForm, { cartNeedsReview } from '../../components/auth/GuestCheckoutForm';
+import { loginUrlWithRedirect } from '../../lib/safeRedirect';
 import {
   addressErrorMessage,
   addressTypeLabel,
@@ -88,11 +91,21 @@ const SERVICE_OPTIONS = [
 ];
 
 function CheckoutPageInner() {
-  const { accessToken } = useAuth();
+  const { accessToken, user } = useAuth();
   const { format: formatMoney, formatCharge, formatUsd, isConverted, option: currencyOption } = useCurrency();
   const formatDiscount = (m?: { amount: string; currency: string; amountMinor?: number } | null) =>
     (m ? `−${formatMoney(absMoney(m))}` : '');
-  const { refresh: refreshCart } = useCart();
+  const { refresh: refreshCart, items: cartItems } = useCart();
+  // The preview has no pre-order flag; like the cart page, GET /public/preorders (cached) tells which
+  // lines have no stock and ship later. Only real shipsOn dates are shown.
+  const { byVariant: preorders } = usePreorders(cartItems.map((item) => item.productSlug));
+  const preorderShipsOn = (variantId?: string | null): string | null => {
+    if (!variantId) return null;
+    const line = cartItems.find((item) => item.variantId === variantId);
+    const entry = preorders.get(variantId);
+    if (!line || entry?.available !== true || (typeof line.maxQuantity === 'number' && line.maxQuantity > 0)) return null;
+    return entry.shipsOn || '';
+  };
   const router = useRouter();
 
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -626,6 +639,7 @@ function CheckoutPageInner() {
             <p className="eyebrow">Secure checkout</p>
             <h1 className="page-title">Checkout</h1>
             <p className="checkout-sub">Review your delivery details and complete your order.</p>
+            {user?.email && <p className="checkout-signed-in">Signed in as <b>{user.email}</b></p>}
           </div>
           <div className="checkout-steps" aria-label="Checkout progress">
             <span className="done"><Check size={13} /> Cart</span>
@@ -1024,6 +1038,11 @@ function CheckoutPageInner() {
                     <span className="checkout-item-body">
                       <b>{it.productName}</b>
                       <small>{it.variantName}{it.quantity ? ` · Qty ${it.quantity}` : ''}</small>
+                      {preorderShipsOn(it.variantId) !== null && (
+                        <small className="checkout-item-preorder">
+                          Pre-order{preorderShipsOn(it.variantId) ? ` · ships around ${formatShipsAround(preorderShipsOn(it.variantId))}` : ''}
+                        </small>
+                      )}
                     </span>
                     <span className="checkout-item-price">{formatMoney(it.netAmount || it.unitPrice)}</span>
                   </div>
@@ -1157,6 +1176,58 @@ function CheckoutPageInner() {
   );
 }
 
+/** Guests confirm their email with a one-time code here, then the same checkout continues. */
+function GuestCheckoutStep() {
+  const router = useRouter();
+  return (
+    <>
+      <StoreHeader />
+      <main className="checkout-page">
+        <div className="wrap">
+          <div className="checkout-head">
+            <div>
+              <p className="eyebrow">Secure checkout</p>
+              <h1 className="page-title">Checkout</h1>
+              <p className="checkout-sub">Enter your email to continue. No account or password needed.</p>
+            </div>
+            <div className="checkout-steps" aria-label="Checkout progress">
+              <span className="done"><Check size={13} /> Cart</span>
+              <span className="active"><b>2</b> Email</span>
+              <span><b>3</b> Delivery</span>
+              <span><b>4</b> Payment</span>
+            </div>
+          </div>
+          <section className="checkout-card guest-checkout-card" aria-labelledby="guest-checkout-title">
+            <div className="checkout-card-head">
+              <div className="checkout-card-title">
+                <span className="checkout-step-icon"><Lock size={18} /></span>
+                <div>
+                  <h2 id="guest-checkout-title">Continue with your email</h2>
+                  <p>We’ll send a 6-digit code to confirm it’s you.</p>
+                </div>
+              </div>
+            </div>
+            <GuestCheckoutForm
+              onSignedIn={({ cart }) => {
+                // Price changes or stock problems from the merge are resolved on the cart page first.
+                if (cartNeedsReview(cart)) router.push('/cart');
+              }}
+            />
+            <p className="guest-checkout-alt">
+              Have a password?{' '}
+              <Link href={loginUrlWithRedirect('/checkout')}>Sign in instead</Link>
+            </p>
+          </section>
+        </div>
+      </main>
+    </>
+  );
+}
+
 export default function CheckoutPage() {
+  const { loading, isAuthenticated } = useAuth();
+  if (loading) return <div className="page-loading">Loading...</div>;
+  // Signed-in shoppers get the existing checkout (and its role checks); guests verify their email first.
+  if (!isAuthenticated) return <GuestCheckoutStep />;
   return <ProtectedRoute><CheckoutPageInner /></ProtectedRoute>;
 }

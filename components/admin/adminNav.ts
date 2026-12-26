@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import {
   BarChart3,
+  CalendarClock,
   Bell,
   Boxes,
   ClipboardList,
@@ -23,10 +24,15 @@ import {
   Store,
   Tags,
   TicketPercent,
+  PackagePlus,
+  Zap,
+  MessageCircleQuestion,
   Truck,
   UserRound,
   Users,
   Warehouse,
+  Undo2,
+  Award,
 } from 'lucide-react';
 
 export type AdminNavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
@@ -52,8 +58,10 @@ export const adminSections: AdminNavSection[] = [
     items: [
       { href: '/admin/orders', label: 'Orders', icon: ShoppingCart },
       { href: '/admin/payments', label: 'Payments', icon: CreditCard },
+      { href: '/admin/returns', label: 'Returns', icon: Undo2 },
       { href: '/admin/issues', label: 'Problem reports', icon: LifeBuoy, exact: true },
       { href: '/admin/reviews', label: 'Reviews', icon: Star },
+      { href: '/admin/questions', label: 'Product questions', icon: MessageCircleQuestion },
     ],
   },
   {
@@ -63,6 +71,7 @@ export const adminSections: AdminNavSection[] = [
     items: [
       { href: '/admin/products', label: 'Products', icon: Package },
       { href: '/admin/inventory', label: 'Inventory', icon: Boxes },
+      { href: '/admin/preorders', label: 'Pre-orders', icon: CalendarClock },
       { href: '/admin/procurement', label: 'Suppliers & POs', icon: Truck, exact: true },
     ],
   },
@@ -75,6 +84,8 @@ export const adminSections: AdminNavSection[] = [
       { href: '/admin/shipping/rates', label: 'Shipping rates', icon: Tags },
       { href: '/admin/duties', label: 'Duties & tax', icon: Receipt },
       { href: '/admin/coupons', label: 'Coupons', icon: TicketPercent },
+      { href: '/admin/combos', label: 'Buy-together deals', icon: PackagePlus },
+      { href: '/admin/sales', label: 'Flash sales', icon: Zap },
     ],
   },
   {
@@ -83,6 +94,7 @@ export const adminSections: AdminNavSection[] = [
     collapsible: true,
     items: [
       { href: '/admin/customers', label: 'Customers', icon: UserRound },
+      { href: '/admin/rewards', label: 'Rewards & loyalty', icon: Award },
       { href: '/admin/users', label: 'Users & audit', icon: ShieldCheck },
     ],
   },
@@ -104,6 +116,11 @@ export const adminSections: AdminNavSection[] = [
       { href: '/admin/settings', label: 'Settings', icon: Settings },
     ],
   },
+];
+
+/* Rewards balances and history — ADMIN, SUPER_ADMIN and SUPPORT (SUPPORT views only). */
+export const rewardsItems: AdminNavItem[] = [
+  { href: '/admin/rewards', label: 'Rewards & loyalty', icon: Award },
 ];
 
 export const issueItems: AdminNavItem[] = [

@@ -1,4 +1,5 @@
 import { apiFetch } from '../../lib/api';
+import type { DeliveryQuote, DeliveryQuoteParams } from '../../types/delivery-quote.types';
 import type { HomeFeed, PageResponse, ProductDetail, ProductSummary, PublicPreorder } from '../../types/product.types';
 
 export type PublicProductSort = 'relevance' | 'popular' | 'newest' | 'price_asc' | 'price_desc' | 'featured';
@@ -183,6 +184,30 @@ export const publicProductService = {
     apiFetch<ProductSummary[]>(`/api/v1/public/catalog/products/${encodeURIComponent(slug)}/related`, {
       cache: 'no-store',
     }),
+
+  /**
+   * Up to 8 products most often bought with this one in paid orders, most frequent
+   * first (refreshed hourly). An empty array means no data yet, not an error.
+   */
+  boughtTogether: (slug: string, signal?: AbortSignal) =>
+    apiFetch<ProductSummary[]>(`/api/v1/public/catalog/products/${encodeURIComponent(slug)}/bought-together`, {
+      cache: 'no-store',
+      signal,
+    }).then((res) => (Array.isArray(res) ? res : [])),
+
+  /**
+   * GET /public/delivery-quote — delivery options for one variant to a US state (cheapest first).
+   * Dates count business days from today, US Eastern. Empty options: the state is not served.
+   */
+  deliveryQuote: (params: DeliveryQuoteParams, signal?: AbortSignal) => {
+    const qs = new URLSearchParams({
+      variantId: params.variantId,
+      quantity: String(params.quantity ?? 1),
+      state: params.state.trim().toUpperCase(),
+    });
+    if (params.zip && params.zip.trim()) qs.set('zip', params.zip.trim());
+    return apiFetch<DeliveryQuote>(`/api/v1/public/delivery-quote?${qs.toString()}`, { cache: 'no-store', signal });
+  },
 
   home: (force = false) => {
     if (!force && homeCache && Date.now() - homeCache.timestamp < HOME_CACHE_TTL_MS) {
