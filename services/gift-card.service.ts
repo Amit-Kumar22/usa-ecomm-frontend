@@ -1,4 +1,5 @@
 import { apiFetch } from '../lib/api';
+import { rewardsService } from './rewards.service';
 import type {
   GiftCardCaptureRequest,
   GiftCardCheck,
@@ -97,7 +98,7 @@ export const giftCardService = {
     );
   },
 
-  /** GET /me/rewards — points and store credit balance. */
-  myRewards: (token?: string | null, signal?: AbortSignal) =>
-    apiFetch<MyRewards>('/api/v1/me/rewards', { cache: 'no-store', signal }, token ?? undefined),
+  /** GET /me/rewards — points and store credit balance (the one rewards service). */
+  myRewards: (token?: string | null, signal?: AbortSignal): Promise<MyRewards> =>
+    rewardsService.getMyRewards(token, signal),
 };

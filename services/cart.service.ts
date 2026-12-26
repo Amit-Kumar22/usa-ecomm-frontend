@@ -33,6 +33,18 @@ export const cartService = {
       token ?? undefined,
     ),
 
+  /**
+   * POST /cart/combos/{comboId}?sets=n — adds every item of the combo times sets in one call
+   * (stock and limits checked for each item first). Returns the cart; a guest without a token
+   * gets a new cart and its cartToken.
+   */
+  addComboToCart: (comboId: string, sets: number, token?: string | null, cartToken?: string | null) =>
+    apiFetch<Cart>(
+      `/api/v1/cart/combos/${encodeURIComponent(comboId)}?sets=${encodeURIComponent(String(sets))}`,
+      { method: 'POST', headers: headers(cartToken) },
+      token ?? undefined,
+    ),
+
   acceptPrices: (token?: string | null, cartToken?: string | null) =>
     apiFetch<Cart>(
       '/api/v1/cart/accept-prices',

@@ -80,11 +80,5 @@ export interface GiftCardPurchasePage {
   totalPages: number;
 }
 
-/** GET /api/v1/me/rewards — Rewards (OpenAPI); the fields this site reads. */
-export interface MyRewards {
-  pointsBalance?: number | null;
-  pointsEnabled?: boolean | null;
-  pointsValue?: Money | null;
-  storeCreditBalance?: Money | null;
-  storeCreditEnabled?: boolean | null;
-}
+/** GET /api/v1/me/rewards — declared once in rewards.types. */
+export type { MyRewards } from './rewards.types';

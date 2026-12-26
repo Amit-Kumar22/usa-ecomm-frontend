@@ -20,6 +20,8 @@ interface CartContextValue {
   /** The last error for a line, by variantId (e.g. INSUFFICIENT_STOCK on a quantity change). */
   itemErrors: Record<string, string>;
   addItem: (variantId: string, quantity?: number) => Promise<void>;
+  /** Adds a whole combo (every item times sets) in one request; rejects with the API error. */
+  addCombo: (comboId: string, sets?: number) => Promise<void>;
   updateItem: (variantId: string, quantity: number) => Promise<void>;
   removeItem: (variantId: string) => Promise<void>;
   clear: () => Promise<void>;
@@ -34,6 +36,9 @@ const CartContext = createContext<CartContextValue | undefined>(undefined);
 const MIN_QTY = 1;
 const MAX_QTY = 99;
 const RATE_LIMIT_RETRY_MS = 5000;
+/** POST /cart/combos/{comboId}: sets 1-10. */
+const MIN_SETS = 1;
+const MAX_SETS = 10;
 
 function errorStatus(err: unknown): number | undefined {
   const status = err && typeof err === 'object' ? (err as { status?: unknown }).status : undefined;
@@ -229,6 +234,21 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   }, [isStaff, run, applyCart, notify, guestToken, clearItemError]);
 
+  const addCombo = useCallback(async (comboId: string, sets: number = 1) => {
+    if (isStaff) throw new Error('Admin accounts cannot shop. Sign in with a customer account.');
+    const session = sessionRef.current;
+    const count = Math.min(MAX_SETS, Math.max(MIN_SETS, Math.floor(Number.isFinite(sets) ? sets : 1)));
+    await run(async () => {
+      setError('');
+      // One request adds every item; a guest without a token gets a new cart and applyCart stores it.
+      const data = await cartService.addComboToCart(comboId, count, accessTokenRef.current, guestToken());
+      applyCart(data, session);
+      notify(count === 1 ? 'Combo added to cart.' : `${count} combo sets added to cart.`);
+    });
+    // Re-read through the usual cart call so the count and lines match the server exactly.
+    void fetchCart();
+  }, [isStaff, run, applyCart, notify, guestToken, fetchCart]);
+
   const updateItem = useCallback(async (variantId: string, quantity: number) => {
     if (!Number.isFinite(quantity) || quantity < MIN_QTY) return;
     const session = sessionRef.current;
@@ -332,6 +352,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         error,
         itemErrors,
         addItem,
+        addCombo,
         updateItem,
         removeItem,
         clear,

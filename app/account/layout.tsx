@@ -7,6 +7,7 @@ import { ChevronDown, Menu } from 'lucide-react';
 import ProtectedRoute from '../../components/auth/ProtectedRoute';
 import StoreHeader from '../../components/layout/StoreHeader';
 import { useAuth } from '../../context/AuthContext';
+import { useRewardsAvailability } from '../../hooks/use-rewards-availability';
 
 const links = [
   { href: '/account/orders', label: 'My orders' },
@@ -19,6 +20,7 @@ const links = [
   { href: '/account/reviews', label: 'My reviews' },
   { href: '/account/questions', label: 'My questions' },
   { href: '/account/gift-cards', label: 'Gift cards' },
+  { href: '/account/rewards', label: 'My Rewards' },
   { href: '/account/notifications', label: 'Notifications' },
   { href: '/account/notification-preferences', label: 'Notification preferences' },
 ];
@@ -26,6 +28,8 @@ const links = [
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { logout } = useAuth();
+  // My Rewards is listed only while points or store credit is switched on.
+  const rewardsShown = useRewardsAvailability();
   const navRef = React.useRef<HTMLElement>(null);
   // On narrow screens the menu is one scrolling row: bring the current page's tab into view.
   React.useEffect(() => {
@@ -63,7 +67,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   }, [menuOpen]);
   const navLinks = (onSelect?: () => void) => (
     <>
-      {links.map((l) => (
+      {links.filter((l) => l.href !== '/account/rewards' || rewardsShown === true || pathname.startsWith('/account/rewards')).map((l) => (
         <Link
           key={l.href}
           href={l.href}

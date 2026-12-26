@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowRight, Sparkles, Truck, UtensilsCrossed } from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
 import ProductGrid from './ProductGrid';
+import { HomeComboOffers } from '../combos/ComboOffers';
 import { publicProductService } from '../../services/public/public-product.service';
 import { bannerLink, categoryHref, collectionHref, moneyNumber } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -303,6 +304,8 @@ export default function HomeClient() {
           />
         </div>
       </section>
+
+      <HomeComboOffers />
 
       <section className="home-benefits" id="shipping-steps">
         <span id="story" className="home-story-anchor" aria-hidden />
