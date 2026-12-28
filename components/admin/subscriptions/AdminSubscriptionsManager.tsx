@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Play, Plus, RefreshCw } from 'lucide-react';
+import { AlertCircle, Eye, Play, Plus, RefreshCw } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { isSupportRole } from '../../../lib/authHelpers';
 import { adminSubscriptionService } from '../../../services/admin/admin-subscription.service';
 import { adminSubscriptionError, planWithActive } from '../../../lib/admin-subscriptions';
 import type {
@@ -21,7 +22,7 @@ import SubscribersTable from './SubscribersTable';
 import SubscriptionDetailsModal from './SubscriptionDetailsModal';
 import SubscriptionConfirm from './SubscriptionConfirm';
 import SubscriptionRunDialog from './SubscriptionRunDialog';
-import { useVariantInfo } from './useVariantInfo';
+import { useVariantInfo, type VariantLookup } from './useVariantInfo';
 import { useCustomers } from './useCustomers';
 
 interface ToastState { type: 'success' | 'error'; message: string }
@@ -35,8 +36,11 @@ const FILTERS: { value: ListQuery['status']; label: string }[] = [
 ];
 
 export default function AdminSubscriptionsManager() {
-  const { accessToken, isAdmin, logout } = useAuth();
-  const token = isAdmin ? accessToken : null;
+  const { accessToken, isAdmin, user, logout } = useAuth();
+  // Changes are ADMIN/SUPER_ADMIN; SUPPORT views.
+  const canManage = isAdmin;
+  const canView = isAdmin || isSupportRole(user?.role);
+  const token = canView ? accessToken : null;
 
   const [toast, setToast] = useState<ToastState | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -102,7 +106,14 @@ export default function AdminSubscriptionsManager() {
   }, [token, authFailed]);
   useEffect(() => { void loadPlans(); return () => plansRequest.current?.abort(); }, [loadPlans]);
   const variantIds = useMemo(() => (plans ?? []).flatMap((plan) => (plan.items ?? []).map((item) => item.variantId)), [plans]);
-  const variants = useVariantInfo(variantIds, token);
+  const stockVariants = useVariantInfo(variantIds, canManage ? token : null);
+  // SUPPORT cannot read the stock list; the names the plans carry are used instead.
+  const planVariants = useMemo<VariantLookup>(() => {
+    const named = new Map((plans ?? []).flatMap((plan) => plan.items ?? []).filter((item) => item.productName)
+      .map((item) => [item.variantId, { productName: item.productName ?? '', variantName: item.variantName ?? '', sku: '' }]));
+    return { loading: false, get: (id) => named.get(id) ?? null };
+  }, [plans]);
+  const variants = canManage ? stockVariants : planVariants;
 
   /* ----- subscribers ----- */
   const [query, setQuery] = useState<ListQuery>({ status: '', page: 0, size: 20 });
@@ -195,11 +206,11 @@ export default function AdminSubscriptionsManager() {
 
   const setStatus = (status: ListQuery['status']) => setQuery((prev) => (prev.status === status ? prev : { ...prev, status, page: 0 }));
 
-  if (!isAdmin) {
+  if (!canView) {
     return (
       <>
         <h1 className="page-title">Subscription Boxes</h1>
-        <div className="auth-error combo-page-error" role="alert"><span><AlertCircle size={14} /> You do not have permission to manage subscription boxes.</span></div>
+        <div className="auth-error combo-page-error" role="alert"><span><AlertCircle size={14} /> You do not have permission to view subscription boxes.</span></div>
       </>
     );
   }
@@ -226,11 +237,15 @@ export default function AdminSubscriptionsManager() {
           <h1 className="page-title">Subscription Boxes</h1>
           <p className="page-sub" style={{ marginBottom: 0 }}>Set the rules, manage plans and follow subscribers.</p>
         </div>
-        <div className="combo-page-actions">
-          <button type="button" className="btn ghost" onClick={() => setRunning(true)}><Play size={14} /> Run Subscription Now</button>
-          <button type="button" className="btn primary" onClick={() => setForm({ plan: null })}><Plus size={15} /> Create Subscription Plan</button>
-        </div>
+        {canManage && (
+          <div className="combo-page-actions">
+            <button type="button" className="btn ghost" onClick={() => setRunning(true)}><Play size={14} /> Run Subscription Now</button>
+            <button type="button" className="btn primary" onClick={() => setForm({ plan: null })}><Plus size={15} /> Create Subscription Plan</button>
+          </div>
+        )}
       </div>
+
+      {!canManage && <div className="apo-readonly" role="note"><Eye size={13} /> View only: only ADMIN and SUPER_ADMIN can change plans or settings.</div>}
 
       {toast && <div className={`toast ${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>{toast.message}</div>}
 
@@ -243,7 +258,7 @@ export default function AdminSubscriptionsManager() {
         ))}
       </div>
 
-      <SubscriptionSettingsCard token={token} settings={settings} loading={settingsLoading} loadError={settingsError} onReload={loadSettings} onSaved={setSettings} onToast={showToast} onAuthError={authFailed} />
+      <SubscriptionSettingsCard canEdit={canManage} token={token} settings={settings} loading={settingsLoading} loadError={settingsError} onReload={loadSettings} onSaved={setSettings} onToast={showToast} onAuthError={authFailed} />
 
       <section className="panel adm-sub-panel">
         <div className="panel-head">
@@ -251,7 +266,7 @@ export default function AdminSubscriptionsManager() {
           <div className="panel-actions"><button type="button" className="btn ghost small" onClick={() => void loadPlans()} disabled={plansLoading}><RefreshCw size={13} className={plansLoading ? 'spin' : undefined} /> Refresh</button></div>
         </div>
         {plansError && failure(plansError, () => void loadPlans())}
-        {(plans || !plansError) && <PlansTable plans={plans} loading={plansLoading} variants={variants} busyId={busyPlanId} onView={setViewPlan} onEdit={(plan) => setForm({ plan })} onToggle={(plan) => (plan.active ? setDeactivating(plan) : void setPlanActive(plan, true))} />}
+        {(plans || !plansError) && <PlansTable canManage={canManage} plans={plans} loading={plansLoading} variants={variants} busyId={busyPlanId} onView={setViewPlan} onEdit={(plan) => setForm({ plan })} onToggle={(plan) => (plan.active ? setDeactivating(plan) : void setPlanActive(plan, true))} />}
       </section>
 
       <section className="panel adm-sub-panel">
@@ -279,7 +294,7 @@ export default function AdminSubscriptionsManager() {
         )}
       </section>
 
-      {viewPlan && <PlanDetailsModal plan={viewPlan} token={token} variants={variants} onClose={() => setViewPlan(null)} onEdit={() => { setForm({ plan: viewPlan }); setViewPlan(null); }} />}
+      {viewPlan && <PlanDetailsModal plan={viewPlan} token={token} variants={variants} onClose={() => setViewPlan(null)} onEdit={canManage ? () => { setForm({ plan: viewPlan }); setViewPlan(null); } : undefined} />}
       {form && <PlanFormModal plan={form.plan} token={token} variants={variants} onClose={() => setForm(null)} onSaved={(message) => { setForm(null); showToast('success', message); void loadPlans(); }} onStale={() => void loadPlans()} onAuthError={authFailed} />}
       {viewSubscription && <SubscriptionDetailsModal subscription={viewSubscription} customer={customer(viewSubscription.customerId)} onClose={() => setViewSubscription(null)} />}
       {deactivating && (

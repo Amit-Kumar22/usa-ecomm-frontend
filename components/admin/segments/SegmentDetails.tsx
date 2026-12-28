@@ -10,13 +10,15 @@ import { useSegment } from './useSegment';
 
 interface Props extends SegmentActionProps {
   segmentId: string;
+  /** ADMIN / SUPER_ADMIN: may change and export. */
+  canManage: boolean;
   onClose: () => void;
   onEdit: (segment: Segment) => void;
   onCustomers: (segment: Segment) => void;
   onCoupons: (segment: Segment) => void;
 }
 
-export default function SegmentDetails({ segmentId, token, onToast, onAuthError, onClose, onEdit, onCustomers, onCoupons }: Props) {
+export default function SegmentDetails({ segmentId, canManage, token, onToast, onAuthError, onClose, onEdit, onCustomers, onCoupons }: Props) {
   const { segment, error, retry } = useSegment(segmentId, token, onAuthError);
   const rules = segment ? describeRules(segment) : [];
   const coupons = segment?.couponCodes ?? [];
@@ -59,10 +61,10 @@ export default function SegmentDetails({ segmentId, token, onToast, onAuthError,
         </div>
         {segment && (
           <div className="combo-modal-foot adm-sg-foot">
-            <SegmentExport segment={segment} token={token} onToast={onToast} onAuthError={onAuthError} />
+            {canManage && <SegmentExport segment={segment} token={token} onToast={onToast} onAuthError={onAuthError} />}
             <button type="button" className="btn ghost" onClick={() => onCustomers(segment)}><Users size={14} /> Customers</button>
-            <button type="button" className="btn ghost" onClick={() => onCoupons(segment)}><TicketPercent size={14} /> Coupons</button>
-            <button type="button" className="btn primary" onClick={() => onEdit(segment)}><Edit3 size={14} /> Edit</button>
+            {canManage && <button type="button" className="btn ghost" onClick={() => onCoupons(segment)}><TicketPercent size={14} /> Coupons</button>}
+            {canManage && <button type="button" className="btn primary" onClick={() => onEdit(segment)}><Edit3 size={14} /> Edit</button>}
           </div>
         )}
       </div>

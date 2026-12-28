@@ -341,5 +341,5 @@ function GoodsReceiptsInner() {
 }
 
 export default function WarehouseGoodsReceiptsPage() {
-  return <AdminLayout requireWarehouse><GoodsReceiptsInner /></AdminLayout>;
+  return <AdminLayout><GoodsReceiptsInner /></AdminLayout>;
 }

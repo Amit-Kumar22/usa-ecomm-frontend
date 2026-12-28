@@ -5,6 +5,7 @@ import {
   unwrapPagePayload,
 } from '../../lib/procurement';
 import type {
+  BankDetails,
   Supplier,
   SupplierListQuery,
   SupplierPage,
@@ -35,6 +36,12 @@ export const adminSupplierService = {
       token ?? undefined,
     );
     return unwrapEntityPayload<Supplier>(raw);
+  },
+
+  /** The full, unmasked details. SUPER_ADMIN only, and the server logs every call. */
+  async getBankDetails(supplierId: string, token?: string | null): Promise<BankDetails> {
+    const raw = await apiFetch<unknown>(`${BASE}/${encodeURIComponent(supplierId)}/bank-details`, { cache: 'no-store' }, token ?? undefined);
+    return unwrapEntityPayload<BankDetails>(raw);
   },
 
   async create(data: SupplierRequest, token?: string | null): Promise<Supplier> {

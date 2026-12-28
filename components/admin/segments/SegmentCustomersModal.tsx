@@ -8,7 +8,7 @@ import type { Segment, SegmentCustomerPage } from '../../../types/admin-segment.
 import SegmentCustomersTable from './SegmentCustomersTable';
 import SegmentExport, { type SegmentActionProps } from './SegmentExport';
 
-export default function SegmentCustomersModal({ segment, token, onToast, onAuthError, onClose }: SegmentActionProps & { segment: Segment; onClose: () => void }) {
+export default function SegmentCustomersModal({ segment, canExport, token, onToast, onAuthError, onClose }: SegmentActionProps & { segment: Segment; canExport: boolean; onClose: () => void }) {
   const [query, setQuery] = useState({ page: 0, size: 20 });
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<SegmentCustomerPage | null>(null);
@@ -69,7 +69,7 @@ export default function SegmentCustomersModal({ segment, token, onToast, onAuthE
           )}
         </div>
         <div className="combo-modal-foot adm-sg-foot">
-          <SegmentExport segment={segment} token={token} onToast={onToast} onAuthError={onAuthError} />
+          {canExport && <SegmentExport segment={segment} token={token} onToast={onToast} onAuthError={onAuthError} />}
           <button type="button" className="btn ghost" onClick={onClose}>Close</button>
         </div>
       </div>

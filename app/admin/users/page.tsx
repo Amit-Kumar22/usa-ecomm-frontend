@@ -14,6 +14,7 @@ import UsersTable from '../../../components/admin/users/UsersTable';
 import UserDetailsDrawer from '../../../components/admin/users/UserDetailsDrawer';
 import InviteUserModal from '../../../components/admin/users/InviteUserModal';
 import BlockUserModal from '../../../components/admin/users/BlockUserModal';
+import UnblockUserModal from '../../../components/admin/users/UnblockUserModal';
 import ManageRolesModal from '../../../components/admin/users/ManageRolesModal';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminUsers, useAdminUserSummary } from '../../../hooks/use-admin-users';
@@ -34,6 +35,7 @@ function UsersInner() {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [rolesTarget, setRolesTarget] = useState<AdminUser | null>(null);
+  const [unblockTarget, setUnblockTarget] = useState<AdminUser | null>(null);
   const [blockTarget, setBlockTarget] = useState<AdminUser | null>(null);
   const [detailRefreshKey, setDetailRefreshKey] = useState(0);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -67,6 +69,12 @@ function UsersInner() {
   const handleBlockResult = useCallback((message: string, ok: boolean) => {
     handleResult(message, ok);
     if (ok) setBlockTarget(null);
+  }, [handleResult]);
+
+  const closeUnblock = useCallback(() => setUnblockTarget(null), []);
+  const handleUnblockResult = useCallback((message: string, ok: boolean) => {
+    handleResult(message, ok);
+    if (ok) setUnblockTarget(null);
   }, [handleResult]);
 
   const handleRolesResult = useCallback((message: string, ok: boolean) => {
@@ -167,6 +175,7 @@ function UsersInner() {
           onView={(selected) => setSelectedUserId(selected.publicId)}
           onManageRoles={(selected) => setRolesTarget(selected)}
           onBlock={(selected) => setBlockTarget(selected)}
+          onUnblock={setUnblockTarget}
         />
       </div>
 
@@ -182,6 +191,10 @@ function UsersInner() {
         }}
         onBlock={(selected) => {
           setBlockTarget(selected);
+          setSelectedUserId(null);
+        }}
+        onUnblock={(selected) => {
+          setUnblockTarget(selected);
           setSelectedUserId(null);
         }}
       />
@@ -207,6 +220,8 @@ function UsersInner() {
         onResult={handleBlockResult}
       />
 
+      <UnblockUserModal user={unblockTarget} token={accessToken} onClose={closeUnblock} onResult={handleUnblockResult} />
+
       {toast && (
         <div className={`toast ${toast.type}`} role="status">
           {toast.type === 'success'
@@ -221,7 +236,7 @@ function UsersInner() {
 
 export default function AdminUsersPage() {
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <UsersInner />
     </AdminLayout>
   );

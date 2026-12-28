@@ -33,7 +33,7 @@ function listError(cause: unknown): string {
 }
 
 export default function AdminReviewsManager() {
-  const { accessToken, isAdmin, logout } = useAuth();
+  const { accessToken, logout } = useAuth();
   const [page, setPage] = useState(0);
   const [size, setSize] = useState(DEFAULT_SIZE);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -170,12 +170,6 @@ export default function AdminReviewsManager() {
           <button type="button" className="btn ghost small" onClick={refresh}>
             <RefreshCw size={13} /> Retry
           </button>
-        </div>
-      )}
-
-      {!isAdmin && !error && (
-        <div className="auth-error admin-reviews-error" role="alert">
-          <AlertCircle size={15} /> Product review moderation requires an administrator account.
         </div>
       )}
 

@@ -509,7 +509,7 @@ function AdjustmentApprovalsInner() {
 
 export default function AdminAdjustmentApprovalsPage() {
   return (
-    <AdminLayout requireWarehouse>
+    <AdminLayout>
       <AdjustmentApprovalsInner />
     </AdminLayout>
   );

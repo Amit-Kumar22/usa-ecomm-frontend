@@ -67,8 +67,10 @@ function PagesTab() {
 }
 
 function SettingsInner() {
-  const { user, logout, logoutAll } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabId>('store');
+  const { user, isAdmin, logout, logoutAll } = useAuth();
+  // SUPPORT may only use address verification.
+  const tabs = isAdmin ? TABS : TABS.filter((tab) => tab.id === 'address');
+  const [activeTab, setActiveTab] = useState<TabId>(isAdmin ? 'store' : 'address');
   const companyDirtyRef = useRef(false);
   const trackCompanyDirty = useCallback((dirty: boolean) => { companyDirtyRef.current = dirty; }, []);
 
@@ -87,11 +89,11 @@ function SettingsInner() {
   return (
     <div className="settings-page">
       <div className="settings-page-head">
-        <h1>Settings &amp; Pages</h1>
+        <h1>{isAdmin ? <>Settings &amp; Pages</> : 'Address Verification'}</h1>
       </div>
 
       <div className="settings-tabs" role="tablist" aria-label="Settings sections">
-        {TABS.map((tab) => (
+        {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
@@ -112,15 +114,15 @@ function SettingsInner() {
       {activeTab === 'address' && <AddressVerificationSettings />}
       {activeTab === 'pages' && <PagesTab />}
 
-      <section className="settings-panel settings-account-panel" aria-label="Admin account">
+      <section className="settings-panel settings-account-panel" aria-label="Your account">
         <div className="settings-account-head">
-          <h3>Admin account</h3>
+          <h3>{isAdmin ? 'Admin account' : 'Your account'}</h3>
           <span className="badge green">{user?.role}</span>
         </div>
         <div className="data-list">
           <div className="data-row">
             <div>
-              <b>{user?.fullName || 'Administrator'}</b>
+              <b>{user?.fullName || (isAdmin ? 'Administrator' : 'Staff member')}</b>
               <small>{user?.email}</small>
             </div>
           </div>

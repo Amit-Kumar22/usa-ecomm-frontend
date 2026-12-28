@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, Download, Edit3, Plus, RefreshCw, Search, TicketPercent, Trash2, Users, X } from 'lucide-react';
+import { AlertCircle, Download, Edit3, Eye, Plus, RefreshCw, Search, TicketPercent, Trash2, Users, X } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
 import AdminRowActions from '../AdminRowActions';
 import { adminSegmentService } from '../../../services/admin/admin-segment.service';
@@ -22,8 +22,9 @@ type Dialog =
 const COLS = 8;
 
 export default function AdminSegmentsManager() {
-  // AdminLayout lets only ADMIN and SUPER_ADMIN reach this.
-  const { accessToken, logout } = useAuth();
+  const { accessToken, isAdmin, logout } = useAuth();
+  // Changes and exports are ADMIN/SUPER_ADMIN; SUPPORT views.
+  const canManage = isAdmin;
   const [segments, setSegments] = useState<Segment[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -96,11 +97,13 @@ export default function AdminSegmentsManager() {
           <p className="page-sub" style={{ marginBottom: 0 }}>Group customers by what they order and spend. Counts are live, and one customer can be in several segments.</p>
         </div>
         <div className="combo-page-actions">
-          <button type="button" className="btn primary" onClick={() => setDialog({ type: 'create' })}><Plus size={16} /> Create Segment</button>
+          {canManage && <button type="button" className="btn primary" onClick={() => setDialog({ type: 'create' })}><Plus size={16} /> Create Segment</button>}
         </div>
       </div>
 
       {toast && <div className={`toast ${toast.type}`} role={toast.type === 'error' ? 'alert' : 'status'}>{toast.message}</div>}
+
+      {!canManage && <div className="apo-readonly" role="note"><Eye size={13} /> View only: only ADMIN and SUPER_ADMIN can change or export segments.</div>}
 
       <div className="adm-sg-stats">
         {stats.map((s) => (
@@ -138,7 +141,7 @@ export default function AdminSegmentsManager() {
                 {!segments ? (
                   Array.from({ length: 5 }, (_, i) => <tr key={`s${i}`} aria-hidden="true">{Array.from({ length: COLS }, (__, j) => <td key={j}><span className="skeleton adm-sg-skel" /></td>)}</tr>)
                 ) : rows.length === 0 ? (
-                  <tr><td colSpan={COLS} className="muted combo-table-state">{segments.length ? 'No segments match this search.' : 'No segments yet. Create one to group your customers.'}</td></tr>
+                  <tr><td colSpan={COLS} className="muted combo-table-state">{segments.length ? 'No segments match this search.' : canManage ? 'No segments yet. Create one to group your customers.' : 'No segments yet.'}</td></tr>
                 ) : rows.map((s) => {
                   const rules = describeRules(s).map((r) => `${r.label}: ${r.value}`).join(' · ') || 'Every customer';
                   return (
@@ -159,11 +162,11 @@ export default function AdminSegmentsManager() {
                           view={{ onClick: () => setDialog({ type: 'details', segment: s }), ariaLabel: `View ${s.name}` }}
                           menuLabel={`More actions for ${s.name}`}
                           items={[
-                            { label: 'Edit', icon: <Edit3 size={14} />, onClick: () => setDialog({ type: 'edit', segment: s }) },
+                            { label: 'Edit', icon: <Edit3 size={14} />, onClick: () => setDialog({ type: 'edit', segment: s }), hidden: !canManage },
                             { label: 'View customers', icon: <Users size={14} />, onClick: () => setDialog({ type: 'customers', segment: s }) },
-                            { label: 'Manage coupons', icon: <TicketPercent size={14} />, onClick: () => setDialog({ type: 'coupons', segment: s }) },
-                            { label: 'Export CSV', icon: <Download size={14} />, onClick: () => setDialog({ type: 'export', segment: s }) },
-                            { label: 'Delete', icon: <Trash2 size={14} />, danger: true, onClick: () => setDialog({ type: 'delete', segment: s }) },
+                            { label: 'Manage coupons', icon: <TicketPercent size={14} />, onClick: () => setDialog({ type: 'coupons', segment: s }), hidden: !canManage },
+                            { label: 'Export CSV', icon: <Download size={14} />, onClick: () => setDialog({ type: 'export', segment: s }), hidden: !canManage },
+                            { label: 'Delete', icon: <Trash2 size={14} />, danger: true, onClick: () => setDialog({ type: 'delete', segment: s }), hidden: !canManage },
                           ]}
                         />
                       </td>
@@ -195,6 +198,7 @@ export default function AdminSegmentsManager() {
       {dialog?.type === 'details' && (
         <SegmentDetails
           segmentId={dialog.segment.segmentId}
+          canManage={canManage}
           {...actionProps}
           onClose={closeDialog}
           onEdit={(segment) => setDialog({ type: 'edit', segment })}
@@ -202,7 +206,7 @@ export default function AdminSegmentsManager() {
           onCoupons={(segment) => setDialog({ type: 'coupons', segment })}
         />
       )}
-      {dialog?.type === 'customers' && <SegmentCustomersModal segment={dialog.segment} {...actionProps} onClose={closeDialog} />}
+      {dialog?.type === 'customers' && <SegmentCustomersModal segment={dialog.segment} canExport={canManage} {...actionProps} onClose={closeDialog} />}
       {dialog?.type === 'coupons' && (
         <SegmentCouponsModal
           segmentId={dialog.segment.segmentId}

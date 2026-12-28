@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
+import { useAuth } from '../../../context/AuthContext';
 import { adminSupplierService } from '../../../services/admin/admin-supplier.service';
 import {
   EMPTY_SUPPLIER_FORM,
@@ -65,6 +66,7 @@ export default function SupplierForm({
   onClose,
   onSaved,
 }: SupplierFormProps) {
+  const { isSuperAdmin } = useAuth();
   const editing = mode === 'edit';
 
   const [form, setForm] = useState<SupplierFormValues>({ ...EMPTY_SUPPLIER_FORM });
@@ -97,7 +99,9 @@ export default function SupplierForm({
       .then((supplier) => {
         if (!active) return;
         setExisting(supplier);
-        setForm(supplierToFormValues(supplier));
+        const values = supplierToFormValues(supplier);
+        // Only SUPER_ADMIN sees saved bank details; anyone else types the replacement in full.
+        setForm(isSuperAdmin ? values : { ...values, accountHolderName: '', bankName: '', branch: '', ifsc: '' });
       })
       .catch((cause: unknown) => {
         if (active) setSubmitError(apiErrorMessage(cause, 'Failed to load supplier details.'));
@@ -109,7 +113,7 @@ export default function SupplierForm({
     return () => {
       active = false;
     };
-  }, [open, editing, supplierId, token]);
+  }, [open, editing, supplierId, token, isSuperAdmin]);
 
   if (!open) return null;
 
@@ -349,12 +353,14 @@ export default function SupplierForm({
                   background: 'var(--cream)',
                 }}
               >
-                <div className="payment-kv">
+                {!isSuperAdmin ? (
+                  <p className="orders-muted-note" style={{ margin: 0 }}>Bank details are on file. Only a Super Admin can view them.</p>
+                ) : <div className="payment-kv">
                   <div className="kv"><label>Account holder</label><div>{existing?.bankDetails?.accountHolderName || '—'}</div></div>
                   <div className="kv"><label>Account number</label><div className="mono">{existing?.bankDetails?.accountNumber || '—'}</div></div>
                   <div className="kv"><label>Bank name</label><div>{existing?.bankDetails?.bankName || '—'}</div></div>
                   <div className="kv"><label>IFSC</label><div className="mono">{existing?.bankDetails?.ifsc || '—'}</div></div>
-                </div>
+                </div>}
                 <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 12, fontSize: 13, fontWeight: 600 }}>
                   <input
                     type="checkbox"

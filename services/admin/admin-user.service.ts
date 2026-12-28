@@ -100,6 +100,11 @@ export const adminUserService = {
     return unwrapUser(raw);
   },
 
+  async unblock(userId: string, token?: string | null): Promise<AdminUser> {
+    const raw = await apiFetch<any>(`${BASE}/${encodeURIComponent(userId)}/unblock`, { method: 'POST' }, token ?? undefined);
+    return unwrapUser(raw);
+  },
+
   async updateRoles(
     userId: string,
     data: UpdateUserRolesRequest,

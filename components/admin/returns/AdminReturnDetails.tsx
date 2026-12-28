@@ -15,6 +15,8 @@ export type AdminReturnModalKind = 'approve' | 'reject' | 'receive' | 'label' | 
 interface AdminReturnDetailsProps {
   record: AdminReturn | null;
   order: AdminOrder | null | undefined;
+  /** ADMIN / SUPER_ADMIN: may refund and adjust stock. */
+  canManage: boolean;
   loading: boolean;
   error: string;
   notice: string;
@@ -28,7 +30,7 @@ interface AdminReturnDetailsProps {
 
 const money = (m?: Parameters<typeof formatCharge>[0]) => (m ? formatCharge(m) || '—' : '—');
 
-export default function AdminReturnDetails({ record, order, loading, error, notice, downloading, labelError, onRetry, onClose, onAction, onDownload }: AdminReturnDetailsProps) {
+export default function AdminReturnDetails({ record, order, canManage, loading, error, notice, downloading, labelError, onRetry, onClose, onAction, onDownload }: AdminReturnDetailsProps) {
   useBodyScrollLock(true);
   const status = record ? returnStatusInfo(record.status) : null;
   const statusKey = String(record?.status || '').toUpperCase();
@@ -130,7 +132,7 @@ export default function AdminReturnDetails({ record, order, loading, error, noti
               </dl>
               {labelError && <div className="auth-error combo-form-alert" role="alert">{labelError}</div>}
               {actions?.receive && (
-                <p className="combo-hint">Receiving does not change stock. If the items can be sold again, use <Link href="/admin/inventory/adjustments">Stock adjustments</Link>.</p>
+                <p className="combo-hint">Receiving does not change stock. {canManage && <>If the items can be sold again, use <Link href="/admin/inventory/adjustments">Stock adjustments</Link>.</>}</p>
               )}
             </>
           ) : null}
@@ -149,7 +151,8 @@ export default function AdminReturnDetails({ record, order, loading, error, noti
               {actions.reject && <button type="button" className="btn ghost adm-ret-danger-text" onClick={() => onAction('reject')}><XCircle size={14} /> Reject</button>}
               {actions.approve && <button type="button" className="btn primary" onClick={() => onAction('approve')}><ClipboardCheck size={14} /> Approve</button>}
               {actions.receive && <button type="button" className="btn primary" onClick={() => onAction('receive')}><PackageCheck size={14} /> Mark received</button>}
-              {actions.refund && <button type="button" className="btn primary" onClick={() => onAction('refund')}><Wallet size={14} /> Process refund</button>}
+              {actions.refund && !canManage && <span className="muted">An administrator processes the refund.</span>}
+              {actions.refund && canManage && <button type="button" className="btn primary" onClick={() => onAction('refund')}><Wallet size={14} /> Process refund</button>}
             </>
           )}
         </div>

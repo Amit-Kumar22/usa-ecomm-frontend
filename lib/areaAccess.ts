@@ -1,4 +1,5 @@
 import { isAdminRole, isStaffRole, isWarehouseRole } from './authHelpers';
+import { canOpenAdminPath } from './adminAccess';
 import { SESSION_KEYS } from './tokenStorage';
 
 /**
@@ -34,7 +35,7 @@ export function staffLandingPath(role: unknown): string | null {
 export function postLoginPath(role: unknown, redirectTo?: string | null): string {
   const landing = staffLandingPath(role);
   const redirectIsAdmin = isAdminPath(redirectTo?.split(/[?#]/)[0]);
-  if (landing) return redirectTo && redirectIsAdmin ? redirectTo : landing;
+  if (landing) return redirectTo && redirectIsAdmin && canOpenAdminPath(role, redirectTo) ? redirectTo : landing;
   return redirectTo && !redirectIsAdmin ? redirectTo : '/';
 }
 

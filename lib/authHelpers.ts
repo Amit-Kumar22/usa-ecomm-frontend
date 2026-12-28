@@ -86,7 +86,11 @@ export function isWarehouseRole(role: unknown): boolean {
   return r === 'WAREHOUSE_STAFF' || r === 'WAREHOUSE' || r.includes('WAREHOUSE');
 }
 
+export function isSupportRole(role: unknown): boolean {
+  return normalizeRole(role).includes('SUPPORT');
+}
+
 export function isStaffRole(role: unknown): boolean {
   const r = normalizeRole(role);
-  return isAdminRole(r) || r.includes('SUPPORT') || isWarehouseRole(r);
+  return isAdminRole(r) || isSupportRole(r) || isWarehouseRole(r);
 }

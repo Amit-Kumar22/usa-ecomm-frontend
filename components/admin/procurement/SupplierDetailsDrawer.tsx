@@ -4,7 +4,6 @@ import React, { useEffect } from 'react';
 import {
   AlertTriangle,
   Building2,
-  CreditCard,
   Landmark,
   MapPin,
   RefreshCw,
@@ -19,6 +18,7 @@ import {
   supplierRatingLabel,
 } from '../../../lib/procurement';
 import { formatDateTime } from '../../../lib/payments';
+import SupplierBankDetails from './SupplierBankDetails';
 import type { Supplier } from '../../../types/procurement.types';
 
 interface SupplierDetailsDrawerProps {
@@ -65,10 +65,6 @@ export default function SupplierDetailsDrawer({
   if (!supplierId) return null;
 
   const active = supplier?.active !== false;
-  const bank = supplier?.bankDetails;
-  const hasBank = Boolean(
-    bank && (bank.accountNumber || bank.accountHolderName || bank.bankName || bank.ifsc),
-  );
 
   return (
     <div className="payment-drawer-backdrop" onClick={onClose}>
@@ -172,23 +168,7 @@ export default function SupplierDetailsDrawer({
 
               <section className="payment-section">
                 <h4><Landmark size={15} /> Bank Details</h4>
-                {hasBank ? (
-                  <>
-                    <div className="payment-kv">
-                      <Field label="Account holder">{bank?.accountHolderName || ''}</Field>
-                      <Field label="Account number" mono>{bank?.accountNumber || ''}</Field>
-                      <Field label="Bank name">{bank?.bankName || ''}</Field>
-                      <Field label="Branch">{bank?.branch || ''}</Field>
-                      <Field label="IFSC" mono>{bank?.ifsc || ''}</Field>
-                    </div>
-                    <p className="orders-muted-note" style={{ marginBottom: 0 }}>
-                      <CreditCard size={13} style={{ verticalAlign: '-2px', marginRight: 4 }} />
-                      Account numbers are masked by the backend for security. Sensitive values are never revealed here.
-                    </p>
-                  </>
-                ) : (
-                  <p className="orders-muted-note">No bank details on file.</p>
-                )}
+                <SupplierBankDetails supplier={supplier} />
               </section>
 
               {supplier.notes ? (

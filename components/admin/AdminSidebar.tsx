@@ -2,20 +2,15 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import {
-  CalendarClock, ChevronDown, ClipboardList, LifeBuoy, ShoppingCart, Users, Warehouse, X,
-} from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
-import { isWarehouseRole, normalizeRole } from '../../lib/authHelpers';
+import { isWarehouseOnly } from '../../lib/adminAccess';
+import { staffLandingPath } from '../../lib/areaAccess';
+import { normalizeRole } from '../../lib/authHelpers';
 import {
-  adminSections,
+  adminNavFor,
   isNavItemActive,
-  issueItems,
-  rewardsItems,
-  notificationItems,
-  overviewItems,
-  warehouseItems,
   type AdminNavItem,
   type AdminNavSection,
 } from './adminNav';
@@ -45,10 +40,7 @@ export default function AdminSidebar({
   const pathname = usePathname() || '';
   const navRef = useRef<HTMLElement>(null);
   const [openSections, setOpenSections] = useState<Set<string>>(() => new Set());
-  const { isAdmin, isStaff, user } = useAuth();
-  const limited = isStaff && !isAdmin;
-  const canWarehouse = isAdmin || isWarehouseRole(user?.role);
-  const warehouseOnly = !isAdmin && normalizeRole(user?.role) === 'WAREHOUSE_STAFF';
+  const { user } = useAuth();
 
   useEffect(() => {
     const nav = navRef.current;
@@ -65,30 +57,7 @@ export default function AdminSidebar({
     return () => nav.removeEventListener('scroll', saveScrollPosition);
   }, []);
 
-  const sections = useMemo<AdminNavSection[]>(() => (
-    limited
-      ? [
-      ...(canWarehouse ? [{ label: 'Warehouse', icon: Warehouse, items: warehouseItems }] : []),
-      ...(!warehouseOnly ? [
-        {
-          label: 'Sales',
-          icon: ShoppingCart,
-          collapsible: true,
-          items: [
-            { href: '/admin/orders', label: 'Orders', icon: ClipboardList },
-            { href: '/admin/preorders', label: 'Pre-orders', icon: CalendarClock },
-          ],
-        },
-        { label: 'Customer support', icon: LifeBuoy, items: [...issueItems, ...rewardsItems, ...notificationItems] },
-        {
-          label: 'Users',
-          icon: Users,
-          items: [{ href: '/admin/users', label: 'Users & audit', icon: Users }],
-        },
-      ] : []),
-      ]
-      : adminSections
-  ), [limited, canWarehouse, warehouseOnly]);
+  const { overview, sections } = useMemo(() => adminNavFor(user?.role), [user?.role]);
 
   const sectionHasActive = (section: AdminNavSection) => (
     section.items.some((item) => isNavItemActive(item, pathname))
@@ -140,14 +109,14 @@ export default function AdminSidebar({
     >
       <div className={`admin-sidebar-head ${styles.sidebarHead}`}>
         <Link
-          href={limited ? (warehouseOnly ? '/admin/warehouse' : '/admin/orders') : '/admin/dashboard'}
+          href={staffLandingPath(user?.role) ?? '/'}
           className={`admin-brand ${styles.brand}`}
           onClick={() => onClose?.()}
         >
           <span className={`brand-mark small ${styles.brandMark}`} aria-hidden="true">BB</span>
           <span className={styles.brandText}>
             <b>Bihari Bazaar</b>
-            <small>Admin panel</small>
+            <small>{isWarehouseOnly(user?.role) ? 'Warehouse app' : 'Admin panel'}</small>
           </span>
         </Link>
         <button
@@ -174,9 +143,9 @@ export default function AdminSidebar({
           }
         }}
       >
-        {!limited && (
+        {overview.length > 0 && (
           <div className={styles.section}>
-            {overviewItems.map(renderSidebarLink)}
+            {overview.map(renderSidebarLink)}
           </div>
         )}
         {sections.map((section) => {

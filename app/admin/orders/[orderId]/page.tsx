@@ -15,7 +15,7 @@ export default function AdminOrderDetailsPage() {
   const orderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
 
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <OrderDetails
         asPage
         orderId={orderId || null}

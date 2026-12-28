@@ -21,7 +21,7 @@ type Counts = { total: number | null; PENDING: number | null; ANSWERED: number |
 const EMPTY_COUNTS: Counts = { total: null, PENDING: null, ANSWERED: null, REJECTED: null };
 
 export default function AdminQuestionsManager() {
-  const { accessToken, logout } = useAuth();
+  const { accessToken, isAdmin, logout } = useAuth();
   const [status, setStatus] = useState<StatusFilter>('');
   const [product, setProduct] = useState<SelectedProduct | null>(null);
   const [search, setSearch] = useState('');
@@ -192,10 +192,13 @@ export default function AdminQuestionsManager() {
               {QUESTION_STATUS_FILTERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </label>
-          <div className="aq-filter">
-            <span>Product</span>
-            <QuestionProductFilter token={accessToken} value={product} onChange={(p) => { setProduct(p); setPage(0); }} />
-          </div>
+          {/* It searches the admin catalog, which SUPPORT cannot read. */}
+          {isAdmin && (
+            <div className="aq-filter">
+              <span>Product</span>
+              <QuestionProductFilter token={accessToken} value={product} onChange={(p) => { setProduct(p); setPage(0); }} />
+            </div>
+          )}
           <label className="aq-filter aq-filter-search">
             <span>Search this page</span>
             <div className="aq-search">

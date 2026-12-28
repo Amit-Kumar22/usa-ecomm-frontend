@@ -8,6 +8,7 @@ import type { AdminSubscriptionPlan } from '../../../types/admin-subscription.ty
 import type { VariantLookup } from './useVariantInfo';
 
 interface Props {
+  canManage: boolean;
   plans: AdminSubscriptionPlan[] | null;
   loading: boolean;
   variants: VariantLookup;
@@ -19,7 +20,7 @@ interface Props {
 
 const COLS = 8;
 
-export default function PlansTable({ plans, loading, variants, busyId, onView, onEdit, onToggle }: Props) {
+export default function PlansTable({ canManage, plans, loading, variants, busyId, onView, onEdit, onToggle }: Props) {
   /** "Thekua × 2, Sattu × 1 +1 more"; empty until the names are known. */
   const itemNames = (plan: AdminSubscriptionPlan) => {
     const items = plan.items ?? [];
@@ -37,7 +38,7 @@ export default function PlansTable({ plans, loading, variants, busyId, onView, o
           {!plans ? (
             Array.from({ length: 3 }, (_, i) => <tr key={i} aria-hidden="true">{Array.from({ length: COLS }, (__, j) => <td key={j}><span className="skeleton adm-ret-skel" /></td>)}</tr>)
           ) : plans.length === 0 ? (
-            <tr><td colSpan={COLS} className="muted combo-table-state"><PackageOpen size={22} aria-hidden="true" /><div>No subscription plans yet. Create the first one.</div></td></tr>
+            <tr><td colSpan={COLS} className="muted combo-table-state"><PackageOpen size={22} aria-hidden="true" /><div>No subscription plans yet.{canManage && ' Create the first one.'}</div></td></tr>
           ) : plans.map((plan) => {
             const count = plan.items?.length ?? 0;
             const discount = planDiscount(plan.discountPercent);
@@ -56,10 +57,10 @@ export default function PlansTable({ plans, loading, variants, busyId, onView, o
                     view={{ onClick: () => onView(plan), ariaLabel: `View ${plan.name}` }}
                     menuLabel={`More actions for ${plan.name}`}
                     items={[
-                      { label: 'Edit', icon: <Edit3 size={14} />, onClick: () => onEdit(plan), disabled: busy },
+                      { label: 'Edit', icon: <Edit3 size={14} />, onClick: () => onEdit(plan), disabled: busy, hidden: !canManage },
                       plan.active
-                        ? { label: 'Deactivate', icon: <CirclePause size={14} />, danger: true, onClick: () => onToggle(plan), disabled: busy }
-                        : { label: 'Activate', icon: <CirclePlay size={14} />, onClick: () => onToggle(plan), disabled: busy },
+                        ? { label: 'Deactivate', icon: <CirclePause size={14} />, danger: true, onClick: () => onToggle(plan), disabled: busy, hidden: !canManage }
+                        : { label: 'Activate', icon: <CirclePlay size={14} />, onClick: () => onToggle(plan), disabled: busy, hidden: !canManage },
                     ]}
                   />
                 </td>

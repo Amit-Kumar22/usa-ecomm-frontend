@@ -35,8 +35,8 @@ export const USER_ROLE_OPTIONS: { value: AdminUserRole; label: string }[] = [
 
 export const INVITE_ROLE_OPTIONS: { value: InviteUserRole; label: string; description: string }[] = [
   { value: 'ADMIN', label: 'Admin', description: 'Full operational access to the admin panel.' },
-  { value: 'WAREHOUSE_STAFF', label: 'Warehouse Staff', description: 'Inventory and fulfilment workspace access.' },
-  { value: 'SUPPORT', label: 'Support', description: 'Read-only customer and order support access.' },
+  { value: 'WAREHOUSE_STAFF', label: 'Warehouse Staff', description: 'Warehouse app only: pick, pack and ship.' },
+  { value: 'SUPPORT', label: 'Support', description: 'Customer care: orders and users (view), problem reports, returns, reviews and questions.' },
 ];
 
 export const MANAGEABLE_ROLE_OPTIONS: { value: ManageableUserRole; label: string; description: string }[] = [
@@ -147,6 +147,7 @@ export interface UserPermissions {
   canInvite: boolean;
   canManageRoles: boolean;
   canBlockUser: (user: Pick<AdminUser, 'roles' | 'status'>) => boolean;
+  canUnblockUser: (user: Pick<AdminUser, 'roles' | 'status'>) => boolean;
 }
 
 export function getUserPermissions(role: unknown): UserPermissions {
@@ -167,5 +168,6 @@ export function getUserPermissions(role: unknown): UserPermissions {
       if (isStaffUser(user)) return isSuperAdmin;
       return isAdmin || isSuperAdmin;
     },
+    canUnblockUser: (user) => user.status === 'BLOCKED' && (isSuperAdmin || (isAdmin && !isStaffUser(user))),
   };
 }

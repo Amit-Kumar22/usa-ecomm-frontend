@@ -4,7 +4,7 @@ import AdminPreordersManager from '../../../components/admin/preorders/AdminPreo
 // Staff can open it (SUPPORT views read-only); editing and allocation are ADMIN / SUPER_ADMIN only.
 export default function AdminPreordersPage() {
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <AdminPreordersManager />
     </AdminLayout>
   );

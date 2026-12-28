@@ -6,7 +6,7 @@ import AdminGiftCardsManager from '../../../components/admin/gift-cards/AdminGif
 
 export default function AdminGiftCardsPage() {
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <AdminGiftCardsManager />
     </AdminLayout>
   );

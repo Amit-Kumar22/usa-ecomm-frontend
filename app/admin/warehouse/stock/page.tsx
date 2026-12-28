@@ -236,5 +236,5 @@ function WarehouseStockInner() {
 }
 
 export default function WarehouseStockPage() {
-  return <AdminLayout requireWarehouse><WarehouseStockInner /></AdminLayout>;
+  return <AdminLayout><WarehouseStockInner /></AdminLayout>;
 }

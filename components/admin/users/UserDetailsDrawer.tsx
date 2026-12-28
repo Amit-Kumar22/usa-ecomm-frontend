@@ -3,7 +3,7 @@
 import React, { useEffect } from 'react';
 import {
   Activity,
-  Ban,
+  Ban, LockOpen,
   RefreshCw,
   ShieldCheck,
   UserRound,
@@ -31,6 +31,7 @@ interface UserDetailsDrawerProps {
   onClose: () => void;
   onManageRoles: (user: AdminUser) => void;
   onBlock: (user: AdminUser) => void;
+  onUnblock: (user: AdminUser) => void;
 }
 
 function Field({ label, children, mono }: { label: string; children?: React.ReactNode; mono?: boolean }) {
@@ -57,6 +58,7 @@ export default function UserDetailsDrawer({
   onClose,
   onManageRoles,
   onBlock,
+  onUnblock,
 }: UserDetailsDrawerProps) {
   const { user, error, reload } = useAdminUserDetail(userId, refreshKey);
 
@@ -77,6 +79,7 @@ export default function UserDetailsDrawer({
     && user?.status !== 'DELETED'
     && !isSuperAdmin;
   const canBlock = user ? permissions.canBlockUser(user) : false;
+  const canUnblock = user ? permissions.canUnblockUser(user) : false;
 
   return (
     <div className="payment-drawer-backdrop" onClick={onClose}>
@@ -214,6 +217,11 @@ export default function UserDetailsDrawer({
             {canBlock && (
               <button type="button" className="btn primary users-danger-btn" onClick={() => onBlock(user)}>
                 <Ban size={15} /> Block User
+              </button>
+            )}
+            {canUnblock && (
+              <button type="button" className="btn primary" onClick={() => onUnblock(user)}>
+                <LockOpen size={15} /> Unblock User
               </button>
             )}
           </footer>

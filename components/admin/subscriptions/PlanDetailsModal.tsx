@@ -12,7 +12,8 @@ interface Props {
   token: string | null;
   variants: VariantLookup;
   onClose: () => void;
-  onEdit: () => void;
+  /** Left out for staff who only view. */
+  onEdit?: () => void;
 }
 
 export default function PlanDetailsModal({ plan, token, variants, onClose, onEdit }: Props) {
@@ -55,7 +56,7 @@ export default function PlanDetailsModal({ plan, token, variants, onClose, onEdi
         </div>
         <div className="combo-modal-foot">
           <button type="button" className="btn ghost" onClick={onClose}>Close</button>
-          <button type="button" className="btn primary" onClick={onEdit}><Edit3 size={14} /> Edit</button>
+          {onEdit && <button type="button" className="btn primary" onClick={onEdit}><Edit3 size={14} /> Edit</button>}
         </div>
       </div>
     </div>

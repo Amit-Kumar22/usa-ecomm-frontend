@@ -4,7 +4,7 @@ import NotificationsManager from '../../../components/admin/notifications/Notifi
 /** ADMIN, SUPER_ADMIN and SUPPORT (the API enforces the role; other staff see "Access denied"). */
 export default function AdminNotificationsPage() {
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <NotificationsManager />
     </AdminLayout>
   );

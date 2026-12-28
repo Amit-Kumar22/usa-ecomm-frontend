@@ -17,7 +17,6 @@ export default function ResetPasswordForm({ token }: { token: string }) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    if (!token) { setError('Reset token is missing or invalid'); return; }
     const pwErr = validatePassword(newPassword);
     if (pwErr) { setError(pwErr); return; }
     if (newPassword !== confirm) { setError('Passwords do not match'); return; }
@@ -35,8 +34,17 @@ export default function ResetPasswordForm({ token }: { token: string }) {
   if (done) {
     return (
       <div className="auth-form">
-        <div className="auth-success">Your password has been reset.</div>
+        <div className="auth-success">Your password has been reset. You can now sign in with your new password.</div>
         <a className="btn primary" href="/login">Sign in</a>
+      </div>
+    );
+  }
+
+  if (!token) {
+    return (
+      <div className="auth-form">
+        <div className="auth-error" role="alert">This reset link is incomplete. Open the full link from your email, or request a new one.</div>
+        <a className="btn primary" href="/forgot-password">Request a new link</a>
       </div>
     );
   }
@@ -52,8 +60,9 @@ export default function ResetPasswordForm({ token }: { token: string }) {
       <label>Confirm password
         <input type={show ? 'text' : 'password'} value={confirm} onChange={e => setConfirm(e.target.value)} autoComplete="new-password" required />
       </label>
-      {error && <div className="auth-error">{error}</div>}
+      {error && <div className="auth-error" role="alert">{error}</div>}
       <button className="btn primary" type="submit" disabled={loading}>{loading ? 'Resetting...' : 'Reset password'}</button>
+      <a className="auth-link" href="/forgot-password">Link expired? Request a new one</a>
     </form>
   );
 }

@@ -226,7 +226,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   /** Starts the session and opens the area that belongs to the account's role. */
   const enterByRole = useCallback(async (session: AuthSession, redirectTo?: string | null) => {
     const role = session.user.role;
-    if (!role || (normalizeRole(role) !== 'CUSTOMER' && !isAdminRole(role))) {
+    if (!role || (normalizeRole(role) !== 'CUSTOMER' && !isStaffRole(role))) {
       throw new Error('Unauthorized role. Please contact support.');
     }
     await startSession(session);

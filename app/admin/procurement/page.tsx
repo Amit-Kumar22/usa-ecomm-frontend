@@ -23,7 +23,7 @@ function maskBankDetails(supplier: Supplier) {
 }
 
 function ProcurementInner() {
-  const { accessToken } = useAuth();
+  const { accessToken, isSuperAdmin } = useAuth();
   const searchParams = useSearchParams();
   const suppliers = useAdminSuppliers(100);
   const purchaseOrders = useAdminPurchaseOrders(100);
@@ -140,10 +140,10 @@ function ProcurementInner() {
               </div>
               {supplier.gstin && <div>GSTIN: {supplier.gstin}</div>}
               {supplier.fssaiLicenseNo && <div>FSSAI: {supplier.fssaiLicenseNo}</div>}
-              {supplier.bankDetails?.accountNumber && (
+              {isSuperAdmin && supplier.bankDetails?.accountNumber && (
                 <div>Bank: {supplier.bankDetails.accountNumber}</div>
               )}
-              {!supplier.gstin && !supplier.fssaiLicenseNo && (
+              {isSuperAdmin && !supplier.gstin && !supplier.fssaiLicenseNo && (
                 <div className="supplier-card-muted">{maskBankDetails(supplier)}</div>
               )}
               <div className="supplier-card-actions">

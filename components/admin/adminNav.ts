@@ -19,7 +19,6 @@ import {
   Settings,
   ShieldCheck,
   ShoppingCart,
-  SlidersHorizontal,
   Star,
   Store,
   Tags,
@@ -37,6 +36,8 @@ import {
   UsersRound,
   PackageOpen,
 } from 'lucide-react';
+import { canOpenAdminPath, isWarehouseOnly } from '../../lib/adminAccess';
+import { isAdminRole } from '../../lib/authHelpers';
 
 export type AdminNavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
 export type AdminNavSection = {
@@ -124,21 +125,6 @@ export const adminSections: AdminNavSection[] = [
   },
 ];
 
-/* Rewards and gift cards — ADMIN, SUPER_ADMIN and SUPPORT (SUPPORT views only). */
-export const rewardsItems: AdminNavItem[] = [
-  { href: '/admin/rewards', label: 'Rewards & loyalty', icon: Award },
-  { href: '/admin/gift-cards', label: 'Gift cards', icon: Gift },
-];
-
-export const issueItems: AdminNavItem[] = [
-  { href: '/admin/issues', label: 'Problem reports', icon: LifeBuoy, exact: true },
-];
-
-/* Outgoing message monitor — ADMIN, SUPER_ADMIN and SUPPORT. */
-export const notificationItems: AdminNavItem[] = [
-  { href: '/admin/notifications', label: 'Notifications', icon: Bell },
-];
-
 export const warehouseItems: AdminNavItem[] = [
   { href: '/admin/warehouse', label: 'Warehouse app', icon: Warehouse, exact: true },
   { href: '/admin/warehouse/orders', label: 'Fulfillment queue', icon: ClipboardList },
@@ -146,9 +132,20 @@ export const warehouseItems: AdminNavItem[] = [
   { href: '/admin/warehouse/purchase-orders', label: 'Purchase orders', icon: FileText },
   { href: '/admin/warehouse/goods-receipts', label: 'Goods receipts', icon: PackageCheck },
   { href: '/admin/warehouse/stock', label: 'Stock lookup', icon: PackageSearch },
-  { href: '/admin/inventory/batches', label: 'Batch management', icon: Boxes },
-  { href: '/admin/inventory/adjustments', label: 'Stock adjustments', icon: SlidersHorizontal },
 ];
+
+/** The sidebar for a role: only the pages it may open. */
+export function adminNavFor(role: unknown): { overview: AdminNavItem[]; sections: AdminNavSection[] } {
+  if (isWarehouseOnly(role)) return { overview: [], sections: [{ label: 'Warehouse', icon: Warehouse, items: warehouseItems }] };
+  const allowed = (items: AdminNavItem[]) => items
+    .filter((item) => canOpenAdminPath(role, item.href))
+    // SUPPORT gets one tab of Settings, so its link says which.
+    .map((item) => (item.href === '/admin/settings' && !isAdminRole(role) ? { ...item, label: 'Address verification' } : item));
+  return {
+    overview: allowed(overviewItems),
+    sections: adminSections.map((section) => ({ ...section, items: allowed(section.items) })).filter((section) => section.items.length > 0),
+  };
+}
 
 export function isNavItemActive(item: Pick<AdminNavItem, 'href' | 'exact'>, pathname: string): boolean {
   return item.exact
@@ -160,7 +157,6 @@ export function isNavItemActive(item: Pick<AdminNavItem, 'href' | 'exact'>, path
 
 const ALL_ITEMS: AdminNavItem[] = [
   ...overviewItems,
-  ...notificationItems,
   ...adminSections.flatMap((section) => section.items),
   ...warehouseItems,
 ];

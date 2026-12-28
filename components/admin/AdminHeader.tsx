@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { ChevronDown, ChevronRight, LogOut, Menu, UserCircle } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { isWarehouseOnly } from '../../lib/adminAccess';
 import { getAdminBreadcrumb } from './adminNav';
 import AdminBackButton, { useAdminBackInlineActive } from './AdminBackButton';
 
@@ -49,7 +50,7 @@ export default function AdminHeader({ onMenuClick }: { onMenuClick?: () => void 
       {!pageHasOwnBack && <AdminBackButton className="admin-header-back" />}
       <div className="admin-header-title">
         <nav className="admin-breadcrumb" aria-label="Breadcrumb">
-          <span className="admin-breadcrumb-root">Admin</span>
+          <span className="admin-breadcrumb-root">{isWarehouseOnly(user?.role) ? 'Warehouse' : 'Admin'}</span>
           {crumbs.map((crumb, index) => (
             <React.Fragment key={`${crumb}-${index}`}>
               <ChevronRight size={13} className="admin-breadcrumb-sep" aria-hidden="true" />
@@ -87,7 +88,7 @@ export default function AdminHeader({ onMenuClick }: { onMenuClick?: () => void 
                 <UserCircle size={18} />
                 <div>
                   <strong>{displayName}</strong>
-                  <small>{email || 'Administrator account'}</small>
+                  <small>{email || 'Staff account'}</small>
                 </div>
               </div>
               <button

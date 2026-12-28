@@ -182,7 +182,7 @@ function OrdersInner() {
 
 export default function AdminOrdersPage() {
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <OrdersInner />
     </AdminLayout>
   );

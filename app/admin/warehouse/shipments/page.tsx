@@ -149,7 +149,7 @@ function WarehouseShipmentsInner() {
 
 export default function WarehouseShipmentsPage() {
   return (
-    <AdminLayout requireWarehouse>
+    <AdminLayout>
       <WarehouseShipmentsInner />
     </AdminLayout>
   );

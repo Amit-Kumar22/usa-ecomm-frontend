@@ -18,7 +18,9 @@ type Tab = 'returns' | 'settings';
 interface ToastState { type: 'success' | 'error'; message: string }
 
 export default function AdminReturnsManager() {
-  const { accessToken, logout } = useAuth();
+  const { accessToken, isAdmin, logout } = useAuth();
+  // Refunds and return settings are ADMIN/SUPER_ADMIN; SUPPORT does the other steps.
+  const canManage = isAdmin;
   const [tab, setTab] = useState<Tab>('returns');
 
   const [rows, setRows] = useState<AdminReturn[]>([]);
@@ -192,7 +194,7 @@ export default function AdminReturnsManager() {
       <div className="combo-page-head">
         <div>
           <h1 className="page-title">Returns</h1>
-          <p className="page-sub" style={{ marginBottom: 0 }}>Review return requests, send labels, receive items and refund. The customer is emailed at each step.</p>
+          <p className="page-sub" style={{ marginBottom: 0 }}>Review return requests, send labels, receive items{canManage ? ' and refund' : ''}. The customer is emailed at each step.</p>
         </div>
         {tab === 'returns' && (
           <div className="combo-page-actions">
@@ -209,12 +211,14 @@ export default function AdminReturnsManager() {
         <button type="button" role="tab" aria-selected={tab === 'returns'} className={tab === 'returns' ? 'is-active' : ''} onClick={() => setTab('returns')}>
           Returns{tab === 'returns' && !loading ? ` (${totalElements})` : ''}
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'is-active' : ''} onClick={() => setTab('settings')}>
-          Return settings
-        </button>
+        {canManage && (
+          <button type="button" role="tab" aria-selected={tab === 'settings'} className={tab === 'settings' ? 'is-active' : ''} onClick={() => setTab('settings')}>
+            Return settings
+          </button>
+        )}
       </div>
 
-      {tab === 'settings' ? (
+      {tab === 'settings' && canManage ? (
         <div role="tabpanel"><ReturnSettingsPanel token={accessToken} onToast={showToast} /></div>
       ) : (
         <div role="tabpanel">
@@ -236,6 +240,7 @@ export default function AdminReturnsManager() {
             <AdminReturnsTable
               rows={rows}
               orders={orders}
+              canManage={canManage}
               loading={loading}
               page={Math.min(page, Math.max(0, totalPages - 1))}
               size={size}
@@ -254,6 +259,7 @@ export default function AdminReturnsManager() {
       {detailsId && (
         <AdminReturnDetails
           record={detail}
+          canManage={canManage}
           order={detail?.orderId ? orders[detail.orderId] : null}
           loading={detailLoading}
           error={detailError}
@@ -273,7 +279,7 @@ export default function AdminReturnsManager() {
       {modal?.kind === 'label' && (
         <UploadReturnLabelModal record={modal.record} token={accessToken} onClose={() => setModal(null)} onDone={afterAction} onStale={onStale} />
       )}
-      {modal?.kind === 'refund' && (
+      {modal?.kind === 'refund' && canManage && (
         <RefundReturnModal record={modal.record} token={accessToken} customerName={customerOf(modal.record)} onClose={() => setModal(null)} onDone={afterAction} onStale={onStale} />
       )}
     </>

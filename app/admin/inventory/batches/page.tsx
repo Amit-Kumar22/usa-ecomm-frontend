@@ -477,7 +477,7 @@ function BatchesInner() {
 
 export default function AdminBatchesPage() {
   return (
-    <AdminLayout requireWarehouse>
+    <AdminLayout>
       <BatchesInner />
     </AdminLayout>
   );

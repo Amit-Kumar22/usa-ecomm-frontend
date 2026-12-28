@@ -3,7 +3,7 @@ import IssuesManager from '../../../../components/admin/issues/IssuesManager';
 
 export default function AdminExchangeApprovedIssuesPage() {
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <IssuesManager initialStatus="EXCHANGE_APPROVED" />
     </AdminLayout>
   );

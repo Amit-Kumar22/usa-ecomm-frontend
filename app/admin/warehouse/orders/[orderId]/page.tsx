@@ -176,7 +176,7 @@ export default function WarehouseOrderPage() {
   const orderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
 
   return (
-    <AdminLayout requireWarehouse>
+    <AdminLayout>
       <WarehouseOrderInner orderId={orderId} />
     </AdminLayout>
   );

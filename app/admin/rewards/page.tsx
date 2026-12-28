@@ -7,7 +7,7 @@ import AdminRewardsManager from '../../../components/admin/rewards/AdminRewardsM
 /** ADMIN/SUPER_ADMIN manage; SUPPORT views balances and history (enforced again by the API). */
 export default function AdminRewardsPage() {
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <AdminRewardsManager />
     </AdminLayout>
   );

@@ -13,6 +13,8 @@ import type { AdminReturnModalKind } from './AdminReturnDetails';
 interface AdminReturnsTableProps {
   rows: AdminReturn[];
   orders: Record<string, AdminOrder | null | undefined>;
+  /** ADMIN / SUPER_ADMIN: may refund. */
+  canManage: boolean;
   loading: boolean;
   page: number;
   size: number;
@@ -28,7 +30,7 @@ interface AdminReturnsTableProps {
 const COLUMNS = 10;
 
 export default function AdminReturnsTable({
-  rows, orders, loading, page, size, totalElements, totalPages, onPageChange, onSizeChange, onView, onAction, onDownload,
+  rows, orders, canManage, loading, page, size, totalElements, totalPages, onPageChange, onSizeChange, onView, onAction, onDownload,
 }: AdminReturnsTableProps) {
   return (
     <>
@@ -93,7 +95,7 @@ export default function AdminReturnsTable({
                         { label: r.hasLabel ? 'Replace label' : 'Upload label', icon: <FileUp size={14} />, onClick: () => onAction(r, 'label'), hidden: !a.uploadLabel },
                         { label: 'Download label', icon: <Download size={14} />, onClick: () => onDownload(r), hidden: !a.downloadLabel },
                         { label: 'Mark received', icon: <PackageCheck size={14} />, onClick: () => onAction(r, 'receive'), hidden: !a.receive },
-                        { label: 'Process refund', icon: <Wallet size={14} />, onClick: () => onAction(r, 'refund'), hidden: !a.refund },
+                        { label: 'Process refund', icon: <Wallet size={14} />, onClick: () => onAction(r, 'refund'), hidden: !a.refund || !canManage },
                       ]}
                     />
                   </td>

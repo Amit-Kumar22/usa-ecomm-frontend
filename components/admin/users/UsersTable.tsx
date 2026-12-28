@@ -2,7 +2,7 @@
 
 import React from 'react';
 import {
-  Ban,
+  Ban, LockOpen,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
@@ -48,6 +48,7 @@ interface UsersTableProps {
   onView: (user: AdminUser) => void;
   onManageRoles: (user: AdminUser) => void;
   onBlock: (user: AdminUser) => void;
+  onUnblock: (user: AdminUser) => void;
 }
 
 function SortHeader({
@@ -97,6 +98,7 @@ export default function UsersTable({
   onView,
   onManageRoles,
   onBlock,
+  onUnblock,
 }: UsersTableProps) {
   return (
     <>
@@ -188,6 +190,7 @@ export default function UsersTable({
                   && user.status !== 'DELETED'
                   && !roles.includes('SUPER_ADMIN');
                 const canBlock = permissions.canBlockUser(user);
+                const canUnblock = permissions.canUnblockUser(user);
 
                 return (
                   <tr key={user.publicId}>
@@ -248,6 +251,7 @@ export default function UsersTable({
                         items={[
                           { label: 'Manage roles', icon: <ShieldCheck size={14} />, onClick: () => onManageRoles(user), hidden: !canManageRoles },
                           { label: 'Block user', icon: <Ban size={14} />, onClick: () => onBlock(user), danger: true, hidden: !canBlock },
+                          { label: 'Unblock user', icon: <LockOpen size={14} />, onClick: () => onUnblock(user), hidden: !canUnblock },
                         ]}
                       />
                     </td>

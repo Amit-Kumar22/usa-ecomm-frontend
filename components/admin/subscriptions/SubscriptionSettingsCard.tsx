@@ -15,6 +15,7 @@ import type { AdminSubscriptionSettings } from '../../../types/admin-subscriptio
 import SubscriptionConfirm from './SubscriptionConfirm';
 
 interface Props {
+  canEdit: boolean;
   token: string | null;
   settings: AdminSubscriptionSettings | null;
   loading: boolean;
@@ -25,7 +26,7 @@ interface Props {
   onAuthError: (err: unknown) => boolean;
 }
 
-export default function SubscriptionSettingsCard({ token, settings, loading, loadError, onReload, onSaved, onToast, onAuthError }: Props) {
+export default function SubscriptionSettingsCard({ canEdit, token, settings, loading, loadError, onReload, onSaved, onToast, onAuthError }: Props) {
   const [form, setForm] = useState<SubscriptionSettingsForm | null>(null);
   const [errors, setErrors] = useState<SubscriptionSettingsErrors>({});
   const [saveError, setSaveError] = useState('');
@@ -66,7 +67,7 @@ export default function SubscriptionSettingsCard({ token, settings, loading, loa
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    if (!form || !settings || savingRef.current) return;
+    if (!canEdit || !form || !settings || savingRef.current) return;
     const { errors: found, payload } = buildSettingsRequest(form);
     setErrors(found);
     if (!payload) return;
@@ -81,7 +82,7 @@ export default function SubscriptionSettingsCard({ token, settings, loading, loa
     <label className="field">
       {label}
       <span className="combo-affix">
-        <input inputMode="numeric" value={form?.[key] ?? ''} onChange={(e) => set(key, e.target.value.replace(/\D/g, '').slice(0, 3))} disabled={saving} aria-invalid={Boolean(errors[key])} />
+        <input inputMode="numeric" value={form?.[key] ?? ''} onChange={(e) => set(key, e.target.value.replace(/\D/g, '').slice(0, 3))} disabled={saving || !canEdit} aria-invalid={Boolean(errors[key])} />
         <span>{unit}</span>
       </span>
       {errors[key] ? <span className="field-error" role="alert">{errors[key]}</span> : <small>1 to {max}</small>}
@@ -106,12 +107,12 @@ export default function SubscriptionSettingsCard({ token, settings, loading, loa
           {!settings.enabled && <p className="adm-gc-status is-problem adm-sub-off" role="note"><AlertCircle size={15} aria-hidden="true" /><span><b>Subscriptions are off.</b> Customers cannot subscribe and no boxes are prepared.</span></p>}
           <div className="adm-sub-settings">
             <label className="adm-sub-switch">
-              <input type="checkbox" role="switch" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} disabled={saving} />
+              <input type="checkbox" role="switch" checked={form.enabled} onChange={(e) => set('enabled', e.target.checked)} disabled={saving || !canEdit} />
               <span>Enable Subscriptions<small>New subscribers and new boxes</small></span>
             </label>
             {number('maxActivePerCustomer', 'Maximum Active Subscriptions Per Customer', 'plans', SUBSCRIPTION_LIMITS.maxActiveMax)}
             {number('payWithinDays', 'Pay Within Days', 'days', SUBSCRIPTION_LIMITS.payWithinMax)}
-            <button type="submit" className="btn primary" disabled={saving || loading || !dirty}>{saving ? <><Loader2 size={14} className="spin" /> Saving…</> : 'Save Settings'}</button>
+            {canEdit && <button type="submit" className="btn primary" disabled={saving || loading || !dirty}>{saving ? <><Loader2 size={14} className="spin" /> Saving…</> : 'Save Settings'}</button>}
           </div>
           <p className="combo-hint adm-sub-hint">Pay Within Days is how long a box’s coupon works after the box is prepared.</p>
           {saveError && <div className="auth-error adm-gc-inset" role="alert">{saveError}</div>}

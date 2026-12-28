@@ -1,21 +1,19 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import AdminSidebar from './AdminSidebar';
 import AdminHeader from './AdminHeader';
 import ProtectedRoute from '../auth/ProtectedRoute';
+import { useAuth } from '../../context/AuthContext';
+import { isWarehouseOnly } from '../../lib/adminAccess';
 import { AdminBackProvider, useAdminNavTrail } from './AdminBackButton';
 import AdminOverlayManager from './AdminOverlayManager';
 
-export default function AdminLayout({
-  children,
-  allowStaff = false,
-  requireWarehouse = false,
-}: {
-  children: React.ReactNode;
-  allowStaff?: boolean;
-  requireWarehouse?: boolean;
-}) {
+/** Who may open each page is set in lib/adminAccess.ts. */
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname() || '/admin';
+  const { user } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useAdminNavTrail();
 
@@ -65,11 +63,7 @@ export default function AdminLayout({
   }, []);
 
   return (
-    <ProtectedRoute
-      requireAdmin={!allowStaff && !requireWarehouse}
-      requireStaff={allowStaff && !requireWarehouse}
-      requireWarehouse={requireWarehouse}
-    >
+    <ProtectedRoute adminPath={pathname}>
       <AdminBackProvider>
       <AdminOverlayManager />
       <div className="admin-shell">
@@ -86,7 +80,7 @@ export default function AdminLayout({
           <AdminHeader onMenuClick={() => setSidebarOpen(true)} />
           <main className="admin-content" id="admin-main-content">{children}</main>
           <footer className="admin-footer">
-            <span>© {new Date().getFullYear()} Bihari Bazaar · Admin panel</span>
+            <span>© {new Date().getFullYear()} Bihari Bazaar · {isWarehouseOnly(user?.role) ? 'Warehouse app' : 'Admin panel'}</span>
           </footer>
         </div>
       </div>

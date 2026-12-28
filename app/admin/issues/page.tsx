@@ -3,7 +3,7 @@ import IssuesManager from '../../../components/admin/issues/IssuesManager';
 
 export default function AdminIssuesPage() {
   return (
-    <AdminLayout allowStaff>
+    <AdminLayout>
       <IssuesManager initialStatus={null} />
     </AdminLayout>
   );

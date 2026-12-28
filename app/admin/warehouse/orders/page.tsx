@@ -85,7 +85,7 @@ function WarehouseQueueInner() {
 
 export default function WarehouseQueuePage() {
   return (
-    <AdminLayout requireWarehouse>
+    <AdminLayout>
       <WarehouseQueueInner />
     </AdminLayout>
   );

@@ -16,6 +16,7 @@ import {
   Warehouse,
 } from 'lucide-react';
 import AdminLayout from '../../../components/admin/AdminLayout';
+import { useAuth } from '../../../context/AuthContext';
 import WarehouseStatsCards from '../../../components/admin/warehouse/WarehouseStatsCards';
 import { useWarehouseDashboard } from '../../../hooks/use-warehouse';
 
@@ -29,6 +30,8 @@ const steps = [
 ];
 
 function WarehouseDashboardInner() {
+  // These two pages belong to the admin panel, and their APIs refuse warehouse staff.
+  const { isAdmin } = useAuth();
   const [refreshKey, setRefreshKey] = useState(0);
   const { stats, loading, error, limited } = useWarehouseDashboard(refreshKey);
 
@@ -76,9 +79,9 @@ function WarehouseDashboardInner() {
       <div className="warehouse-workflow-links">
         <Link href="/admin/warehouse/purchase-orders"><strong>Purchase Orders</strong><span>Review incoming orders</span></Link>
         <Link href="/admin/warehouse/goods-receipts"><strong>Goods Receipts</strong><span>Receive into QC-pending batches</span></Link>
-        <Link href="/admin/inventory/batches"><strong>Batch Management</strong><span>Inspect QC and manage write-offs</span></Link>
+        {isAdmin && <Link href="/admin/inventory/batches"><strong>Batch Management</strong><span>Inspect QC and manage write-offs</span></Link>}
         <Link href="/admin/warehouse/stock"><strong>Stock Lookup</strong><span>Search by SKU or barcode</span></Link>
-        <Link href="/admin/inventory/adjustments"><strong>Stock Adjustments</strong><span>Submit and review adjustments</span></Link>
+        {isAdmin && <Link href="/admin/inventory/adjustments"><strong>Stock Adjustments</strong><span>Submit and review adjustments</span></Link>}
       </div>
 
       <div className="warehouse-dashboard-grid">
@@ -146,7 +149,7 @@ function WarehouseDashboardInner() {
 
 export default function WarehouseDashboardPage() {
   return (
-    <AdminLayout requireWarehouse>
+    <AdminLayout>
       <WarehouseDashboardInner />
     </AdminLayout>
   );

@@ -272,5 +272,5 @@ function PurchaseOrdersInner() {
 }
 
 export default function WarehousePurchaseOrdersPage() {
-  return <AdminLayout requireWarehouse><PurchaseOrdersInner /></AdminLayout>;
+  return <AdminLayout><PurchaseOrdersInner /></AdminLayout>;
 }
