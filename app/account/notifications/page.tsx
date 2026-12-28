@@ -13,6 +13,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
+import { useCart } from '../../../context/CartContext';
 import { useNotificationChanges, useNotifications } from '../../../context/NotificationContext';
 import { notificationService } from '../../../services/notification.service';
 import {
@@ -114,9 +115,12 @@ export default function NotificationsPage() {
     reload();
   });
 
+  const { refresh: refreshCart } = useCart();
   const openDestination = (notification: CustomerNotification) => {
     const destination = notificationDestination(notification);
     if (!destination) return;
+    // The backend added a subscription box: show the cart as it is now.
+    if (destination.kind === 'internal' && destination.href === '/cart') void refreshCart();
     if (destination.kind === 'internal') router.push(destination.href);
     else window.open(destination.href, '_blank', 'noopener,noreferrer');
   };

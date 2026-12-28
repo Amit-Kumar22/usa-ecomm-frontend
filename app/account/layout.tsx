@@ -19,10 +19,11 @@ const links = [
   { href: '/account/price-alerts', label: 'My price alerts' },
   { href: '/account/reviews', label: 'My reviews' },
   { href: '/account/questions', label: 'My questions' },
+  { href: '/account/subscriptions', label: 'My Subscriptions' },
   { href: '/account/gift-cards', label: 'Gift cards' },
-  { href: '/account/rewards', label: 'My Rewards' },
   { href: '/account/notifications', label: 'Notifications' },
   { href: '/account/notification-preferences', label: 'Notification preferences' },
+  { href: '/account/rewards', label: 'My Rewards' },
 ];
 
 export default function AccountLayout({ children }: { children: React.ReactNode }) {
@@ -67,7 +68,7 @@ export default function AccountLayout({ children }: { children: React.ReactNode 
   }, [menuOpen]);
   const navLinks = (onSelect?: () => void) => (
     <>
-      {links.filter((l) => l.href !== '/account/rewards' || rewardsShown === true || pathname.startsWith('/account/rewards')).map((l) => (
+      {links.filter((l) => l.href !== '/account/rewards' || rewardsShown === true || (rewardsShown === null && pathname.startsWith('/account/rewards'))).map((l) => (
         <Link
           key={l.href}
           href={l.href}

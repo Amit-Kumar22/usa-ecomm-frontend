@@ -13,7 +13,7 @@ import ReferralSection from '../../../components/rewards/ReferralSection';
 import RewardsHistory, { type HistoryFilter } from '../../../components/rewards/RewardsHistory';
 import type { MyRewards, RewardTransactionPage } from '../../../types/rewards.types';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
 
 interface Toast { type: 'success' | 'error'; message: string }
 
@@ -129,6 +129,8 @@ export default function MyRewardsPage() {
     // Re-read so the page shows exactly what the backend now holds.
     void loadRewards(true);
   }, [accessToken, applyRewards, loadRewards, showToast]);
+
+  if (rewards && !shown) return null;
 
   return (
     <section className="account-card rw-page" aria-labelledby="rw-page-title">

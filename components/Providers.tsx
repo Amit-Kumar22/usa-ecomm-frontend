@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from '../context/AuthContext';
 import { CartProvider } from '../context/CartContext';
 import { CurrencyProvider } from '../context/CurrencyContext';
 import { StoreInfoProvider } from '../context/StoreInfoContext';
+import { SaleProvider } from '../context/SaleContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { StockAlertProvider } from '../context/StockAlertContext';
@@ -31,6 +32,8 @@ function Storefront({
   const { isStaff } = useAuth();
   const isAuthPage = pathname === '/login' || pathname === '/register';
   const isPaymentRoute = pathname?.startsWith('/payment') ?? false;
+  // These pages show no products to mark as on sale.
+  const showsSales = !isStaff && !isAuthPage && !isPaymentRoute && !pathname?.startsWith('/checkout');
   const isPublicInfoPage = pathname?.startsWith('/pages/') ?? false;
   const showStoreFooter = !isStaff && !isAuthPage && !isPaymentRoute;
 
@@ -40,6 +43,7 @@ function Storefront({
       <CurrencyProvider>
       <NotificationProvider>
         <CartProvider>
+          <SaleProvider enabled={showsSales}>
           <WishlistProvider>
             <StockAlertProvider>
               <div className={`storefront-theme${isPaymentRoute ? ' payment-flow-theme' : ''}${isPublicInfoPage ? ' policy-pages-route' : ''}`}>
@@ -54,6 +58,7 @@ function Storefront({
               </div>
             </StockAlertProvider>
           </WishlistProvider>
+          </SaleProvider>
         </CartProvider>
       </NotificationProvider>
       </CurrencyProvider>

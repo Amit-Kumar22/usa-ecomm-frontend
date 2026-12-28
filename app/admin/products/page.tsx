@@ -11,6 +11,7 @@ import { adminCollectionService } from '../../../services/admin/admin-collection
 import { adminProductAiDraftService } from '../../../services/admin/admin-product-ai-draft.service';
 import type { AdminCategory } from '../../../types/category.types';
 import type { AdminProductSummary, ProductStatus } from '../../../types/product.types';
+import type { ProductDraftStatus } from '../../../types/product-ai-draft.types';
 import type { CsvImportReport } from '../../../types/product-csv.types';
 import {
   describeCsvError,
@@ -70,8 +71,8 @@ function ProductsInner() {
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [archiveTarget, setArchiveTarget] = useState<AdminProductSummary | null>(null);
 
-  // "Fill with AI" is shown only when the backend reports AI drafting as enabled.
-  const [aiDraftEnabled, setAiDraftEnabled] = useState(false);
+  // The AI buttons are shown only when the backend reports AI drafting as enabled.
+  const [aiDraftStatus, setAiDraftStatus] = useState<ProductDraftStatus | null>(null);
 
   // CSV import / export state
   const [exporting, setExporting] = useState(false);
@@ -104,11 +105,11 @@ function ProductsInner() {
     adminProductAiDraftService
       .status(accessToken, controller.signal)
       .then((res) => {
-        if (!controller.signal.aborted) setAiDraftEnabled(res?.enabled === true);
+        if (!controller.signal.aborted) setAiDraftStatus(res ?? null);
       })
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
-        setAiDraftEnabled(false);
+        setAiDraftStatus(null);
         // Not fatal: the product form still works without AI.
         console.warn('AI product drafts unavailable:', cause instanceof Error ? cause.message : cause);
       });
@@ -425,7 +426,7 @@ function ProductsInner() {
         categoriesLoading={categoriesLoading}
         categoriesError={categoriesError}
         token={accessToken}
-        aiDraftEnabled={aiDraftEnabled}
+        aiDraftStatus={aiDraftStatus}
         onClose={() => setModalOpen(false)}
         onSaved={handleProductSaved}
       />

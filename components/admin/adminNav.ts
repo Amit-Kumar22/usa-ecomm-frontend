@@ -33,6 +33,9 @@ import {
   Warehouse,
   Undo2,
   Award,
+  Gift,
+  UsersRound,
+  PackageOpen,
 } from 'lucide-react';
 
 export type AdminNavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean };
@@ -94,7 +97,10 @@ export const adminSections: AdminNavSection[] = [
     collapsible: true,
     items: [
       { href: '/admin/customers', label: 'Customers', icon: UserRound },
+      { href: '/admin/segments', label: 'Customer segments', icon: UsersRound },
       { href: '/admin/rewards', label: 'Rewards & loyalty', icon: Award },
+      { href: '/admin/gift-cards', label: 'Gift cards', icon: Gift },
+      { href: '/admin/subscriptions', label: 'Subscription boxes', icon: PackageOpen },
       { href: '/admin/users', label: 'Users & audit', icon: ShieldCheck },
     ],
   },
@@ -118,9 +124,10 @@ export const adminSections: AdminNavSection[] = [
   },
 ];
 
-/* Rewards balances and history — ADMIN, SUPER_ADMIN and SUPPORT (SUPPORT views only). */
+/* Rewards and gift cards — ADMIN, SUPER_ADMIN and SUPPORT (SUPPORT views only). */
 export const rewardsItems: AdminNavItem[] = [
   { href: '/admin/rewards', label: 'Rewards & loyalty', icon: Award },
+  { href: '/admin/gift-cards', label: 'Gift cards', icon: Gift },
 ];
 
 export const issueItems: AdminNavItem[] = [

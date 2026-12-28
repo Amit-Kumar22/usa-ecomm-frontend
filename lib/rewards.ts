@@ -127,7 +127,7 @@ export function validateReferralCode(code: string, ownCode?: string | null): str
 export function referralErrorMessage(err: unknown): string {
   switch (errorStatus(err)) {
     case 400: return 'Invalid referral code. Please check the code and try again.';
-    case 409: return 'You cannot apply a referral code because a referral has already been applied or an order has already been placed.';
+    case 409: return 'A referral code cannot be applied because a referral has already been used or an order has already been placed.';
     case 422: return errorMessage(err, 'Referrals are not available right now.');
     case 429: return 'Too many attempts. Please wait a moment and try again.';
     default: return errorMessage(err, 'We couldn’t apply that code. Please try again.');

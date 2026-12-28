@@ -6,10 +6,13 @@ import { ArrowRight, Sparkles, Truck, UtensilsCrossed } from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
 import ProductGrid from './ProductGrid';
 import { HomeComboOffers } from '../combos/ComboOffers';
+import HomeSales from '../sales/HomeSales';
+import HomeSubscriptions from '../subscriptions/HomeSubscriptions';
 import { publicProductService } from '../../services/public/public-product.service';
 import { bannerLink, categoryHref, collectionHref, moneyNumber } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useStoreInfo } from '../../context/StoreInfoContext';
+import { useSales } from '../../context/SaleContext';
 import type { Banner, HomeCollection, HomeFeed } from '../../types/product.types';
 import type { CategoryNode } from '../../types/category.types';
 
@@ -89,6 +92,8 @@ function PromoBannerCard({ banner, collections }: { banner: Banner; collections:
 export default function HomeClient() {
   const { format: formatMoney } = useCurrency();
   const store = useStoreInfo();
+  // A failure only hides the sales section.
+  const { sales, loading: salesLoading } = useSales();
   const freeShippingFrom = store?.freeShippingThreshold ? formatMoney(store.freeShippingThreshold) : '';
   const [home, setHome] = useState<HomeFeed | null>(null);
   const [loading, setLoading] = useState(true);
@@ -215,6 +220,8 @@ export default function HomeClient() {
         </div>
       </section>
 
+      <HomeSales sales={sales} loading={salesLoading} />
+
       <section className="section categories-section" id="categories">
         <div className="wrap">
           <div className="section-head section-head-center">
@@ -304,6 +311,8 @@ export default function HomeClient() {
           />
         </div>
       </section>
+
+      <HomeSubscriptions />
 
       <HomeComboOffers />
 

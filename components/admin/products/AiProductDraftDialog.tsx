@@ -22,12 +22,13 @@ import type { ApiError } from '../../../lib/api';
 import {
   buildDraftSuggestions,
   currentValueOf,
-  DEFAULT_PRODUCT_DRAFT_PROVIDER,
-  PRODUCT_DRAFT_PROVIDERS,
+  draftProviders,
   displayValue,
   isEmptySuggestionValue,
+  sameValue,
   suggestionsToFormValues,
   wouldOverwrite,
+  type AiDraftContext,
   type AiDraftCurrentForm,
   type AiDraftFormValues,
   type BuiltDraft,
@@ -37,8 +38,10 @@ import {
   type SuggestionValue,
 } from '../../../lib/product-ai-draft';
 import { ALLERGEN_OPTIONS, type ProductType } from '../../../types/product.types';
-import type { ProductDraftProvider } from '../../../types/product-ai-draft.types';
+import type { ProductDraftProvider, ProductDraftStatus } from '../../../types/product-ai-draft.types';
 import type { AdminCategory } from '../../../types/category.types';
+import AiComplianceBox from './AiComplianceBox';
+import AiSourceBadge from './AiSourceBadge';
 import styles from './AiProductDraft.module.css';
 
 // Media API: JPEG/PNG/WebP, 5 MB by default. AI drafts read at most 5 photos.
@@ -46,8 +49,8 @@ const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_PHOTOS = 5;
 const MAX_NOTES = 2000;
-// The API can take up to a minute; allow headroom for upload and network latency.
-const GENERATE_TIMEOUT_MS = 100_000;
+// Up to about 90 seconds when the backup model is used; allow headroom for network latency.
+const GENERATE_TIMEOUT_MS = 110_000;
 
 const NOTE_EXAMPLES: Record<ProductType, string> = {
   APPAREL: 'Banarasi silk lehenga, maroon with gold zari, sizes S M L XL, semi-stitched, dry clean only.',
@@ -84,7 +87,9 @@ interface AiProductDraftDialogProps {
   categories: AdminCategory[];
   initialProductType: ProductType | '';
   currentForm: AiDraftCurrentForm;
-  onApply: (values: AiDraftFormValues, appliedCount: number) => void;
+  /** Which AIs the server has. */
+  status: ProductDraftStatus | null;
+  onApply: (values: AiDraftFormValues, appliedCount: number, context: AiDraftContext) => void;
   onClose: () => void;
 }
 
@@ -120,12 +125,14 @@ export default function AiProductDraftDialog({
   categories,
   initialProductType,
   currentForm,
+  status: aiStatus,
   onApply,
   onClose,
 }: AiProductDraftDialogProps) {
   const [productType, setProductType] = useState<ProductType | ''>(initialProductType);
   const [notes, setNotes] = useState('');
-  const [provider, setProvider] = useState<ProductDraftProvider>(DEFAULT_PRODUCT_DRAFT_PROVIDER);
+  const providers = useMemo(() => draftProviders(aiStatus), [aiStatus]);
+  const [provider, setProvider] = useState<ProductDraftProvider>(providers.initial);
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [step, setStep] = useState<Step>('input');
   const [phase, setPhase] = useState<Phase>('upload');
@@ -395,7 +402,17 @@ export default function AiProductDraftDialog({
 
   const applyRows = (selected: ReviewRow[]) => {
     const values = suggestionsToFormValues(selected.map((row) => ({ ...row.suggestion, value: row.value })));
-    onApply(values, selected.length);
+    // A value the admin edited here is theirs, no longer a guess or a label reading.
+    const sources: AiDraftContext['sources'] = {};
+    for (const { suggestion, value } of selected) {
+      if (suggestion.source && sameValue(value, suggestion.value)) sources[suggestion.key] = { source: suggestion.source, value };
+    }
+    onApply(values, selected.length, {
+      compliance: draft?.compliance ?? [],
+      sources,
+      variants: draft?.variants ?? [],
+      weightsEstimated: draft?.weightsEstimated ?? false,
+    });
     // Next time the dialog opens, start from the inputs (uploaded photos are kept).
     setDraft(null);
     setRows([]);
@@ -600,7 +617,7 @@ export default function AiProductDraftDialog({
                   value={provider}
                   onChange={(event) => setProvider(event.target.value as ProductDraftProvider)}
                 >
-                  {PRODUCT_DRAFT_PROVIDERS.map((option) => (
+                  {providers.options.map((option) => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
                 </select>
@@ -628,7 +645,7 @@ export default function AiProductDraftDialog({
                       <strong>Generating product details</strong>
                       <span>
                         {phase === 'generate'
-                          ? `AI is analyzing your product photos and generating product details. This may take up to a minute. (${elapsed}s)`
+                          ? `AI is analyzing your product photos and generating product details. This usually takes 10–40 seconds, sometimes up to 90. (${elapsed}s)`
                           : 'Waiting for photos to finish uploading'}
                       </span>
                     </div>
@@ -780,6 +797,7 @@ function ReviewPanel({
 
   return (
     <div className={styles.review}>
+      <AiComplianceBox notes={draft.compliance} />
       <div className={`${styles.alert} ${styles.alertSuccess}`} role="status">
         <CheckCircle2 size={16} aria-hidden="true" />
         <span>
@@ -825,7 +843,7 @@ function ReviewPanel({
                     aria-label={`Use suggested ${row.suggestion.label}`}
                   />
                 </label>
-                <div className={styles.rowMain}>
+                <div className={`${styles.rowMain} ${row.suggestion.source === 'ESTIMATE' && sameValue(row.value, row.suggestion.value) ? styles.estimate : ''}`}>
                   <label htmlFor={inputId} className={styles.rowLabel}>{row.suggestion.label}</label>
                   <SuggestionInput
                     id={inputId}
@@ -834,6 +852,7 @@ function ReviewPanel({
                     disabled={!row.accepted}
                     onChange={(value) => onUpdateRow(index, { value })}
                   />
+                  {row.suggestion.source && sameValue(row.value, row.suggestion.value) && <AiSourceBadge source={row.suggestion.source} />}
                   {overwrite && (
                     <span className={styles.rowConflict}>
                       <Info size={12} aria-hidden="true" />
@@ -851,14 +870,14 @@ function ReviewPanel({
         <section className={styles.group}>
           <h4>Suggested variants</h4>
           <p className={styles.muted}>
-            Variants are added in the Variants tab after the product is saved, where you enter price, weight and stock
-            yourself. Use these as a guide:
+            After the product is saved, the variant form is filled with these and their estimated weights and box sizes.
+            You add the SKU, price and stock:
           </p>
           <div className={styles.variantList}>
             {draft.variants.map((variant, index) => (
               <span key={`${variant.name}-${variant.size}-${variant.colour}-${index}`} className={styles.variantChip}>
                 {variant.colourHex && <i style={{ background: variant.colourHex }} aria-hidden="true" />}
-                {[variant.name, variant.size, variant.colour].filter(Boolean).join(' · ')}
+                {[variant.name, variant.size, variant.colour, variant.shippingWeightG ? `${variant.shippingWeightG} g packed` : ''].filter(Boolean).join(' · ')}
               </span>
             ))}
           </div>
@@ -866,7 +885,7 @@ function ReviewPanel({
       )}
 
       <p className={styles.muted}>
-        AI never fills selling price, cost, stock, weight or expiry. Enter those yourself, and attach product images in
+        AI never fills selling price, cost, stock or expiry. Enter those yourself, and attach product images in
         the Images tab after saving.
       </p>
     </div>

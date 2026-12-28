@@ -1,8 +1,8 @@
 /* "Fill with AI" product draft dialog. Uses the admin theme variables. */
 
-/* Doubled class: sits above the product modal (.modal-backdrop z-index 90). */
-.backdrop.backdrop {
-  z-index: 110;
+/* Above the product modal (z-index 1100 in the admin shell), so Escape closes this popup and not the form. */
+.backdrop.backdrop.backdrop {
+  z-index: 1110;
   padding: 20px;
 }
 
@@ -703,7 +703,7 @@ textarea.input {
 
 /* ---------- Responsive ---------- */
 @media (max-width: 640px) {
-  .backdrop.backdrop {
+  .backdrop.backdrop.backdrop {
     align-items: end;
     padding: 0;
   }
@@ -753,4 +753,254 @@ textarea.input {
   .providerSelect {
     max-width: none;
   }
+}
+
+/* ---------- USA checks ---------- */
+.checks {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.checksHead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  color: var(--green-dark);
+  font-size: 13px;
+}
+
+.checksHead button {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  place-items: center;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.checksHead button:hover {
+  background: var(--cream);
+}
+
+.checks ul {
+  display: grid;
+  gap: 5px;
+  max-height: 190px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.checks li {
+  padding: 6px 10px;
+  border-left: 3px solid;
+  border-radius: 6px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.checks .checkHigh {
+  border-color: #c62a1b;
+  background: #fdecea;
+  color: #9b1c12;
+}
+
+.checks .checkMedium {
+  border-color: #e0a100;
+  background: #fff7dc;
+  color: #6b4a0f;
+}
+
+.checks .checkLow {
+  border-color: #a9a49c;
+  background: #f3f2ef;
+  color: #56524b;
+}
+
+/* ---------- Where a filled value came from, and the rewrite button ---------- */
+.estimate :is(input:not([type="checkbox"]), select, textarea),
+.estimate :global(.hs-class-option.is-selected) {
+  border-color: #e0a100 !important;
+  box-shadow: 0 0 0 2px rgba(224, 161, 0, 0.2) !important;
+}
+
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 8px;
+  margin-top: 1px;
+}
+
+.sourceBadge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.sourceEstimate {
+  background: #fff1c2;
+  color: #6b4a0f;
+}
+
+.sourceLabel {
+  background: #e2f3e7;
+  color: #1e5b2f;
+}
+
+.sourceBadge button {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  margin-right: -4px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(107, 74, 15, 0.14);
+  color: inherit;
+  cursor: pointer;
+}
+
+.sourceBadge button:hover {
+  background: rgba(107, 74, 15, 0.28);
+}
+
+.rewrite {
+  margin-left: auto;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--green-dark);
+  font: 600 11.5px/1.5 var(--font-sans);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rewrite:hover:not(:disabled) {
+  border-color: var(--green);
+  background: #fbf1ee;
+}
+
+.rewrite:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.weightNote {
+  margin: 0 0 10px;
+  padding: 6px 10px;
+  border-left: 3px solid #e0a100;
+  border-radius: 6px;
+  background: #fff7dc;
+  color: #6b4a0f;
+  font-size: 12.5px;
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  font-size: 12.5px;
+}
+
+.suggestions button {
+  padding: 3px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fdfbf6;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.suggestions button[aria-pressed="true"] {
+  border-color: var(--green);
+  background: #fbf1ee;
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
+/* ---------- Rewrite dialog ---------- */
+.rewriteDialog {
+  width: min(560px, 100%);
+}
+
+.rewriteDialog form {
+  display: grid;
+  gap: 6px;
+}
+
+.rewriteAlert {
+  margin: 12px 0 0;
+}
+
+.options {
+  display: grid;
+  gap: 8px;
+}
+
+.options:not(:empty) {
+  margin-top: 14px;
+}
+
+.option {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+
+.option:hover {
+  border-color: var(--green);
+}
+
+.option p {
+  max-height: 190px;
+  margin: 0;
+  overflow-y: auto;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.option > div:last-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.option small {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.option .tooLong {
+  color: #9b1c12;
+}
+
+.option :global(.btn) {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }

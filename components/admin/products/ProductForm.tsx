@@ -36,7 +36,20 @@ import AdminErrorAlert from './AdminErrorAlert';
 import { categoryPath, getCategoryProductType } from '../../../lib/product-categories';
 import AiProductDraftDialog from './AiProductDraftDialog';
 import aiStyles from './AiProductDraft.module.css';
-import type { AiDraftFormValues } from '../../../lib/product-ai-draft';
+import AiComplianceBox from './AiComplianceBox';
+import AiRewriteDialog from './AiRewriteDialog';
+import AiSourceBadge from './AiSourceBadge';
+import {
+  REWRITE_FIELDS,
+  buildRewriteRequest,
+  draftProviders,
+  markedSource,
+  type AiDraftContext,
+  type AiDraftFormValues,
+  type RewriteFieldKey,
+  type SuggestionKey,
+} from '../../../lib/product-ai-draft';
+import type { ProductDraftStatus } from '../../../types/product-ai-draft.types';
 
 export type ProductModalTab =
   | 'basic'
@@ -58,8 +71,8 @@ interface ProductFormProps {
   categoriesLoading?: boolean;
   categoriesError?: string;
   token: string | null;
-  /** From GET /admin/catalog/products/ai-draft; shows "Fill with AI" when creating a product. */
-  aiDraftEnabled?: boolean;
+  /** From GET /admin/catalog/products/ai-draft; when enabled, shows "Fill with AI" (new products) and the rewrite buttons. */
+  aiDraftStatus?: ProductDraftStatus | null;
   onClose: () => void;
   /** `message` is passed only when a new item was created. */
   onSaved: (message?: string) => void;
@@ -331,7 +344,7 @@ export default function ProductForm({
   categoriesLoading = false,
   categoriesError = '',
   token,
-  aiDraftEnabled = false,
+  aiDraftStatus = null,
   onClose,
   onSaved,
 }: ProductFormProps) {
@@ -349,6 +362,11 @@ export default function ProductForm({
   const [loadFailed, setLoadFailed] = useState(false);
   const [pendingStatus, setPendingStatus] = useState<ProductStatus | null>(null);
   const [aiDraftOpen, setAiDraftOpen] = useState(false);
+  const aiDraftEnabled = aiDraftStatus?.enabled === true;
+  const [aiContext, setAiContext] = useState<AiDraftContext | null>(null);
+  /** Per created product, so its variant estimates are still there when it is opened again from this page. */
+  const aiContexts = useRef(new Map<string, AiDraftContext>());
+  const [rewriting, setRewriting] = useState<RewriteFieldKey | null>(null);
   const busyRef = useRef(false);
   /** Plain-text error (client-side validation). API errors go through setErrorInfo(toAdminError(...)). */
   const setError = (message: string) => setErrorInfo(message ? { message, details: [] } : null);
@@ -387,6 +405,8 @@ export default function ProductForm({
     setPendingStatus(null);
     setLoadFailed(false);
     setAiDraftOpen(false);
+    setRewriting(null);
+    setAiContext(initialMode !== 'create' && productId ? aiContexts.current.get(productId) ?? null : null);
     setSlugTouched(initialMode !== 'create');
 
     if (initialMode === 'create') {
@@ -408,6 +428,52 @@ export default function ProductForm({
   if (!open) return null;
 
   const isReadOnly = mode === 'view';
+
+  const updateAiContext = (next: AiDraftContext) => {
+    setAiContext(next);
+    if (product?.publicId) aiContexts.current.set(product.publicId, next);
+  };
+
+  /** Yellow border while the field still holds the AI's guess. */
+  const aiMark = (key: SuggestionKey) => (!isReadOnly && markedSource(aiContext, form, key) === 'ESTIMATE' ? aiStyles.estimate : '');
+  const aiField = (key: SuggestionKey) => `field ${aiMark(key)}`.trim();
+
+  /** Under a field: where the AI got the value, and "write it again" where the API can. */
+  const aiTools = (key: SuggestionKey) => {
+    if (isReadOnly) return null;
+    const source = markedSource(aiContext, form, key);
+    const canRewrite = aiDraftEnabled && key in REWRITE_FIELDS;
+    if (!source && !canRewrite) return null;
+    return (
+      <span className={aiStyles.tools}>
+        <AiSourceBadge
+          source={source}
+          onConfirm={() => {
+            if (!aiContext) return;
+            const { [key]: _confirmed, ...sources } = aiContext.sources;
+            updateAiContext({ ...aiContext, sources });
+          }}
+        />
+        {canRewrite && (
+          <button type="button" className={aiStyles.rewrite} onClick={() => setRewriting(key as RewriteFieldKey)} disabled={saving} aria-label={`AI se dobara likho: ${REWRITE_FIELDS[key as RewriteFieldKey].label}`}>
+            ✨ AI se dobara likho
+          </button>
+        )}
+      </span>
+    );
+  };
+
+  const setName = (value: string) => setForm((prev) => ({
+    ...prev,
+    name: value,
+    slug: !slugTouched && mode === 'create' ? slugify(value) : prev.slug,
+  }));
+
+  const applyRewrite = (key: RewriteFieldKey, value: string) => {
+    if (key === 'name') setName(value);
+    else setForm((prev) => ({ ...prev, [key]: value }));
+    setRewriting(null);
+  };
 
   const toggleAllergen = (a: Allergen) => {
     if (isReadOnly) return;
@@ -463,8 +529,10 @@ export default function ProductForm({
   };
 
   /** Merges reviewed AI suggestions into the form. Nothing is saved until the admin clicks Save. */
-  const applyAiDraft = (values: AiDraftFormValues, appliedCount: number) => {
+  const applyAiDraft = (values: AiDraftFormValues, appliedCount: number, context: AiDraftContext) => {
     if (isReadOnly) return;
+    // An earlier draft's marks stay on fields this one did not fill.
+    setAiContext((previous) => ({ ...context, sources: { ...previous?.sources, ...context.sources } }));
     setForm((previous) => {
       const { productType, nutrition, ...fields } = values;
       let next = productType ? withProductType(previous, productType) : previous;
@@ -478,7 +546,7 @@ export default function ProductForm({
     setError('');
     setSuccess(
       `AI suggestions applied to ${appliedCount} field${appliedCount === 1 ? '' : 's'}. Review every tab, then click Save changes. `
-      + 'Price, cost, stock, weight and expiry are added by you in Variants after saving.',
+      + 'Price, cost, stock and expiry are added by you in Variants after saving.',
     );
   };
 
@@ -636,8 +704,19 @@ export default function ProductForm({
         saved = await adminProductService.update(product.publicId, payload, token);
         setSuccess('Product updated successfully.');
       } else {
-        await adminProductService.create(payload, token);
+        const created = await adminProductService.create(payload, token);
         onSaved(`"${payload.name}" created as a draft. Use Edit to add variants and images.`);
+        if (aiContext && aiContext.variants.length > 0 && created?.publicId) {
+          // The AI also suggested variants with weights: go straight to adding them.
+          aiContexts.current.set(created.publicId, aiContext);
+          setProduct(created);
+          setForm(toFormState(created));
+          setMode('edit');
+          setSlugTouched(true);
+          setTab('variants');
+          setSuccess('Product created as a draft. Now add its variants: the AI’s names, weights and box sizes are filled in for you.');
+          return;
+        }
         onClose();
         return;
       }
@@ -912,6 +991,10 @@ export default function ProductForm({
                 </div>
               )}
 
+              {!isReadOnly && !loadFailed && aiContext && (
+                <AiComplianceBox notes={aiContext.compliance} onDismiss={() => updateAiContext({ ...aiContext, compliance: [] })} />
+              )}
+
               {!loadFailed && product && product.status !== 'ACTIVE' && (
                 <div
                   style={{
@@ -962,21 +1045,17 @@ export default function ProductForm({
                       <section className="product-edit-card">
                         <h4>Basic details</h4>
                         <div className="modal-grid product-basic-grid">
-                          <label className="field">
+                          <label className={aiField('name')}>
                             Name *
                             <input
                               value={form.name}
                               disabled={isReadOnly}
                               onChange={(e) => {
-                                const val = e.target.value;
-                                setForm((prev) => ({
-                                  ...prev,
-                                  name: val,
-                                  slug: !slugTouched && mode === 'create' ? slugify(val) : prev.slug,
-                                }));
+                                setName(e.target.value);
                               }}
                               required
                             />
+                            {aiTools('name')}
                           </label>
                           <label className="field">
                             URL slug
@@ -989,15 +1068,16 @@ export default function ProductForm({
                               }}
                             />
                           </label>
-                          <label className="field">
+                          <label className={aiField('brand')}>
                             Brand
                             <input
                               value={form.brand}
                               disabled={isReadOnly}
                               onChange={(e) => setForm({ ...form, brand: e.target.value })}
                             />
+                            {aiTools('brand')}
                           </label>
-                          <label className="field">
+                          <label className={aiField('categoryId')}>
                             Category *
                             <select
                               value={form.categoryId}
@@ -1027,8 +1107,9 @@ export default function ProductForm({
                                   : 'No categories are available for this product type.'}
                               </small>
                             )}
+                            {aiTools('categoryId')}
                           </label>
-                          <label className="field" style={{ gridColumn: '1 / -1' }}>
+                          <label className={aiField('tagsText')} style={{ gridColumn: '1 / -1' }}>
                             Tags (comma-separated)
                             <input
                               value={form.tagsText}
@@ -1036,8 +1117,9 @@ export default function ProductForm({
                               onChange={(e) => setForm({ ...form, tagsText: e.target.value })}
                               placeholder="organic, handmade, gift"
                             />
+                            {aiTools('tagsText')}
                           </label>
-                          <label className="field" style={{ gridColumn: '1 / -1' }}>
+                          <label className={aiField('shortDescription')} style={{ gridColumn: '1 / -1' }}>
                             Short description
                             <input
                               value={form.shortDescription}
@@ -1045,8 +1127,9 @@ export default function ProductForm({
                               onChange={(e) => setForm({ ...form, shortDescription: e.target.value })}
                               maxLength={500}
                             />
+                            {aiTools('shortDescription')}
                           </label>
-                          <label className="field" style={{ gridColumn: '1 / -1' }}>
+                          <label className={aiField('description')} style={{ gridColumn: '1 / -1' }}>
                             Description
                             <textarea
                               rows={3}
@@ -1054,6 +1137,7 @@ export default function ProductForm({
                               disabled={isReadOnly}
                               onChange={(e) => setForm({ ...form, description: e.target.value })}
                             />
+                            {aiTools('description')}
                           </label>
                         </div>
                       </section>
@@ -1135,7 +1219,7 @@ export default function ProductForm({
                       <section className="product-edit-card product-stock-card">
                         <h4>Publishing essentials</h4>
                         {isFood && (
-                          <label className="field">
+                          <label className={aiField('shelfLifeDays')}>
                             Shelf life (days)
                             <input
                               type="number"
@@ -1144,6 +1228,7 @@ export default function ProductForm({
                               disabled={isReadOnly}
                               onChange={(e) => setForm({ ...form, shelfLifeDays: e.target.value })}
                             />
+                            {aiTools('shelfLifeDays')}
                           </label>
                         )}
                         <HsCodeField
@@ -1153,9 +1238,11 @@ export default function ProductForm({
                           token={token}
                           productType={form.productType}
                           onChange={(hsCode) => setForm((current) => ({ ...current, hsCode }))}
+                          className={aiMark('hsCode')}
+                          note={aiTools('hsCode')}
                         />
                         {isFood && (
-                          <label className="field">
+                          <label className={aiField('veg')}>
                             Dietary type
                             <select
                               value={form.veg ? 'true' : 'false'}
@@ -1165,6 +1252,7 @@ export default function ProductForm({
                               <option value="true">Vegetarian</option>
                               <option value="false">Non-vegetarian</option>
                             </select>
+                            {aiTools('veg')}
                           </label>
                         )}
                       </section>
@@ -1184,7 +1272,7 @@ export default function ProductForm({
                       />
                     </label>
 
-                    <label className="field">
+                    <label className={aiField('originPlace')}>
                       Origin Place
                       <input
                         value={form.originPlace}
@@ -1192,6 +1280,7 @@ export default function ProductForm({
                         onChange={(e) => setForm({ ...form, originPlace: e.target.value })}
                         placeholder="Gaya, Bihar"
                       />
+                      {aiTools('originPlace')}
                     </label>
 
                     <label className="field" style={{ gridColumn: '1 / -1' }}>
@@ -1206,7 +1295,7 @@ export default function ProductForm({
                     </label>
 
                     {isFood && (
-                      <label className="field">
+                      <label className={aiField('shelfLifeDays')}>
                         Shelf Life (Days)
                         <input
                           type="number"
@@ -1217,6 +1306,7 @@ export default function ProductForm({
                           onChange={(e) => setForm({ ...form, shelfLifeDays: e.target.value })}
                           placeholder="60"
                         />
+                        {aiTools('shelfLifeDays')}
                       </label>
                     )}
 
@@ -1227,10 +1317,12 @@ export default function ProductForm({
                       token={token}
                       productType={form.productType}
                       onChange={(hsCode) => setForm((current) => ({ ...current, hsCode }))}
+                      className={aiMark('hsCode')}
+                      note={aiTools('hsCode')}
                     />
 
                     {isFood && (
-                      <label className="field">
+                      <label className={aiField('veg')}>
                         Dietary Type
                         <select
                           value={form.veg ? 'true' : 'false'}
@@ -1240,11 +1332,12 @@ export default function ProductForm({
                           <option value="true">Vegetarian (Veg)</option>
                           <option value="false">Non-Vegetarian (Non-Veg)</option>
                         </select>
+                        {aiTools('veg')}
                       </label>
                     )}
 
                     <label
-                      className="field"
+                      className={aiField('fragile')}
                       style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'end', paddingBottom: 10 }}
                     >
                       <input
@@ -1254,13 +1347,14 @@ export default function ProductForm({
                         onChange={(e) => setForm({ ...form, fragile: e.target.checked })}
                       />
                       Fragile (requires extra protective packaging)
+                      {aiTools('fragile')}
                     </label>
                   </div>
                 )}
 
                 {tab === 'ingredients' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                    <label className="field">
+                    <label className={aiField('ingredients')}>
                       Ingredients (Required to publish)
                       <textarea
                         rows={4}
@@ -1269,6 +1363,7 @@ export default function ProductForm({
                         onChange={(e) => setForm({ ...form, ingredients: e.target.value })}
                         placeholder="Whole wheat flour, jaggery, ghee (milk), coconut, fennel, cardamom"
                       />
+                      {aiTools('ingredients')}
                     </label>
 
                     <div>
@@ -1305,6 +1400,7 @@ export default function ProductForm({
                           );
                         })}
                       </div>
+                      {aiTools('allergens')}
                     </div>
                   </div>
                 )}
@@ -1315,7 +1411,7 @@ export default function ProductForm({
                       Per serving, as on the US FDA Nutrition Facts panel. Masses are in milligrams (e.g. 1.5 g = 1500 mg). All fields are required before publishing.
                     </p>
                     <div className="modal-grid">
-                      <label className="field">
+                      <label className={aiField('nutrition.servingSize')}>
                         Serving Size (servingSize)
                         <input
                           value={form.nutrition.servingSize}
@@ -1328,8 +1424,9 @@ export default function ProductForm({
                           }
                           placeholder="2 pieces (30 g)"
                         />
+                        {aiTools('nutrition.servingSize')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.servingsPerContainer')}>
                         Servings Per Container (servingsPerContainer)
                         <input
                           value={form.nutrition.servingsPerContainer}
@@ -1342,8 +1439,9 @@ export default function ProductForm({
                           }
                           placeholder="About 8"
                         />
+                        {aiTools('nutrition.servingsPerContainer')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.caloriesKcal')}>
                         Calories (caloriesKcal, kcal)
                         <input
                           type="number"
@@ -1358,8 +1456,9 @@ export default function ProductForm({
                           }
                           placeholder="140"
                         />
+                        {aiTools('nutrition.caloriesKcal')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.totalFatMg')}>
                         Total Fat (totalFatMg, mg)
                         <input
                           type="number"
@@ -1374,8 +1473,9 @@ export default function ProductForm({
                           }
                           placeholder="6000"
                         />
+                        {aiTools('nutrition.totalFatMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.saturatedFatMg')}>
                         Saturated Fat (saturatedFatMg, mg)
                         <input
                           type="number"
@@ -1390,8 +1490,9 @@ export default function ProductForm({
                           }
                           placeholder="3500"
                         />
+                        {aiTools('nutrition.saturatedFatMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.transFatMg')}>
                         Trans Fat (transFatMg, mg)
                         <input
                           type="number"
@@ -1406,8 +1507,9 @@ export default function ProductForm({
                           }
                           placeholder="0"
                         />
+                        {aiTools('nutrition.transFatMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.cholesterolMg')}>
                         Cholesterol (cholesterolMg, mg)
                         <input
                           type="number"
@@ -1422,8 +1524,9 @@ export default function ProductForm({
                           }
                           placeholder="10"
                         />
+                        {aiTools('nutrition.cholesterolMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.sodiumMg')}>
                         Sodium (sodiumMg, mg)
                         <input
                           type="number"
@@ -1438,8 +1541,9 @@ export default function ProductForm({
                           }
                           placeholder="45"
                         />
+                        {aiTools('nutrition.sodiumMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.totalCarbohydrateMg')}>
                         Total Carbohydrates (totalCarbohydrateMg, mg)
                         <input
                           type="number"
@@ -1454,8 +1558,9 @@ export default function ProductForm({
                           }
                           placeholder="20000"
                         />
+                        {aiTools('nutrition.totalCarbohydrateMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.dietaryFiberMg')}>
                         Dietary Fiber (dietaryFiberMg, mg)
                         <input
                           type="number"
@@ -1470,8 +1575,9 @@ export default function ProductForm({
                           }
                           placeholder="1000"
                         />
+                        {aiTools('nutrition.dietaryFiberMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.totalSugarsMg')}>
                         Total Sugars (totalSugarsMg, mg)
                         <input
                           type="number"
@@ -1486,8 +1592,9 @@ export default function ProductForm({
                           }
                           placeholder="9000"
                         />
+                        {aiTools('nutrition.totalSugarsMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.addedSugarsMg')}>
                         Added Sugars (addedSugarsMg, mg)
                         <input
                           type="number"
@@ -1502,8 +1609,9 @@ export default function ProductForm({
                           }
                           placeholder="8000"
                         />
+                        {aiTools('nutrition.addedSugarsMg')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('nutrition.proteinMg')}>
                         Protein (proteinMg, mg)
                         <input
                           type="number"
@@ -1518,13 +1626,14 @@ export default function ProductForm({
                           }
                           placeholder="2000"
                         />
+                        {aiTools('nutrition.proteinMg')}
                       </label>
                     </div>
                   </div>
                 )}
 
                 {tab === 'storage' && (
-                  <label className="field">
+                  <label className={aiField('storageInstructions')}>
                     Storage Instructions
                     <textarea
                       rows={4}
@@ -1533,13 +1642,14 @@ export default function ProductForm({
                       onChange={(e) => setForm({ ...form, storageInstructions: e.target.value })}
                       placeholder="Store in a cool, dry place. Keep airtight after opening."
                     />
+                    {aiTools('storageInstructions')}
                   </label>
                 )}
 
                 {tab === 'apparel' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                     <div className="modal-grid">
-                      <label className="field">
+                      <label className={aiField('fabric')}>
                         Fabric
                         <input
                           value={form.fabric}
@@ -1548,8 +1658,9 @@ export default function ProductForm({
                           onChange={(e) => setForm({ ...form, fabric: e.target.value })}
                           placeholder="e.g. Cotton, Silk, Khadi"
                         />
+                        {aiTools('fabric')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('fabricComposition')}>
                         Fabric Composition *
                         <input
                           value={form.fabricComposition}
@@ -1558,8 +1669,9 @@ export default function ProductForm({
                           maxLength={200}
                           placeholder="e.g. 100% Cotton"
                         />
+                        {aiTools('fabricComposition')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('gender')}>
                         Gender
                         <select
                           value={form.gender}
@@ -1571,8 +1683,9 @@ export default function ProductForm({
                             <option key={o.value} value={o.value}>{o.label}</option>
                           ))}
                         </select>
+                        {aiTools('gender')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('stitchType')}>
                         Stitch Type
                         <select
                           value={form.stitchType}
@@ -1584,8 +1697,9 @@ export default function ProductForm({
                             <option key={o.value} value={o.value}>{o.label}</option>
                           ))}
                         </select>
+                        {aiTools('stitchType')}
                       </label>
-                      <label className="field">
+                      <label className={aiField('workType')}>
                         Work Type
                         <input
                           value={form.workType}
@@ -1593,8 +1707,9 @@ export default function ProductForm({
                           onChange={(e) => setForm({ ...form, workType: e.target.value })}
                           placeholder="e.g. Embroidery, Print, Plain"
                         />
+                        {aiTools('workType')}
                       </label>
-                      <label className="field" style={{ gridColumn: '1 / -1' }}>
+                      <label className={aiField('setContents')} style={{ gridColumn: '1 / -1' }}>
                         Set Contents
                         <input
                           value={form.setContents}
@@ -1602,8 +1717,9 @@ export default function ProductForm({
                           onChange={(e) => setForm({ ...form, setContents: e.target.value })}
                           placeholder="e.g. 1 Kurta + 1 Pant"
                         />
+                        {aiTools('setContents')}
                       </label>
-                      <label className="field" style={{ gridColumn: '1 / -1' }}>
+                      <label className={aiField('careInstructions')} style={{ gridColumn: '1 / -1' }}>
                         Care Instructions *
                         <textarea
                           rows={3}
@@ -1613,6 +1729,7 @@ export default function ProductForm({
                           placeholder="e.g. Machine wash cold, do not bleach"
                         />
                         <small className="muted">Required before publishing this clothing product.</small>
+                        {aiTools('careInstructions')}
                       </label>
                     </div>
 
@@ -1793,7 +1910,7 @@ export default function ProductForm({
 
                 {tab === 'seo' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <label className="field">
+                    <label className={aiField('seoTitle')}>
                       SEO Title
                       <input
                         value={form.seoTitle}
@@ -1802,8 +1919,9 @@ export default function ProductForm({
                         placeholder="Gaya Thekua - Authentic Bihari Sweet | Bihar Basket"
                         maxLength={160}
                       />
+                      {aiTools('seoTitle')}
                     </label>
-                    <label className="field">
+                    <label className={aiField('seoDescription')}>
                       SEO Description
                       <textarea
                         rows={3}
@@ -1813,6 +1931,7 @@ export default function ProductForm({
                         placeholder="Buy authentic Gaya Thekua made with whole wheat and jaggery..."
                         maxLength={320}
                       />
+                      {aiTools('seoDescription')}
                     </label>
                   </div>
                 )}
@@ -1831,6 +1950,8 @@ export default function ProductForm({
                       onSaved();
                     }}
                     onNotify={setSuccess}
+                    suggestions={aiContext?.variants}
+                    weightsEstimated={aiContext?.weightsEstimated}
                   />
                 ) : (
                   <div className="empty-state">
@@ -1969,8 +2090,18 @@ export default function ProductForm({
           categories={categories}
           initialProductType={form.productType}
           currentForm={form}
+          status={aiDraftStatus}
           onApply={applyAiDraft}
           onClose={() => setAiDraftOpen(false)}
+        />
+      )}
+      {rewriting && aiDraftEnabled && !isReadOnly && (
+        <AiRewriteDialog
+          fieldKey={rewriting}
+          request={buildRewriteRequest(rewriting, form, categories.find((c) => c.publicId === form.categoryId)?.name ?? '', draftProviders(aiDraftStatus).initial)}
+          token={token}
+          onUse={(value) => applyRewrite(rewriting, value)}
+          onClose={() => setRewriting(null)}
         />
       )}
     </div>

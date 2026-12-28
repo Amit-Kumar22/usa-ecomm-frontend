@@ -62,14 +62,17 @@ export default function AdminRewardsManager() {
   }, [logout, showToast]);
 
   /* ----- deep link: /admin/rewards?user=<userId> (from Customers) ----- */
+  // Applied once: a renewed token must not bring this customer back after another was chosen.
+  const linkApplied = useRef(false);
   useEffect(() => {
-    if (!accessToken) return;
+    if (!accessToken || linkApplied.current) return;
+    linkApplied.current = true;
     const id = new URLSearchParams(window.location.search).get('user');
     if (!id) return;
     chooseTab('customer');
     adminUserService.getById(id, accessToken)
-      .then((u) => setCustomer({ userId: u.publicId || id, name: u.fullName || u.email || 'Customer', email: u.email || '' }))
-      .catch(() => setCustomer({ userId: id, name: 'Customer', email: '' }));
+      .then((u) => setCustomer((prev) => prev ?? { userId: u.publicId || id, name: u.fullName || u.email || 'Customer', email: u.email || '' }))
+      .catch(() => setCustomer((prev) => prev ?? { userId: id, name: 'Customer', email: '' }));
   }, [accessToken]);
 
   /* ----- balances (guarded so an old customer's answer never shows under a new one) ----- */
@@ -217,7 +220,7 @@ export default function AdminRewardsManager() {
               <div className="panel-head">
                 <h3>History · {customer.name} ({totalElements})</h3>
                 <div className="panel-actions combo-filters">
-                  <select value={kind} onChange={(e) => { setKind(e.target.value as RewardKind | ''); setPage(0); }} aria-label="Filter by type">
+                  <select value={kind} onChange={(e) => { setKind(e.target.value as RewardKind | ''); setPage(0); setHistory([]); }} aria-label="Filter by type">
                     <option value="">All transactions</option>
                     <option value="POINTS">Points</option>
                     <option value="STORE_CREDIT">Store credit</option>
@@ -230,7 +233,7 @@ export default function AdminRewardsManager() {
                   <button type="button" className="btn ghost small" onClick={() => void loadHistory()}>Retry</button>
                 </div>
               )}
-              <RewardsHistoryTable
+              {!(historyError && history.length === 0) && <RewardsHistoryTable
                 rows={history}
                 loading={historyLoading}
                 page={page}
@@ -239,7 +242,7 @@ export default function AdminRewardsManager() {
                 totalPages={totalPages}
                 onPageChange={setPage}
                 onSizeChange={(n) => { setSize(n); setPage(0); }}
-              />
+              />}
             </div>
           )}
         </div>

@@ -5,9 +5,11 @@ import type { SaleProduct } from '../types/sale.types';
 /**
  * A sale lists only {productId, name, slug} per product, and the catalog has no id filter, so a card
  * is found by searching the product's name and matching its slug, falling back to the product page.
- * Results are kept for the page's lifetime so paging back does not ask again.
+ * Results are kept briefly so "Show more" does not ask again. `version` names the state of the sale:
+ * prices change when it starts, ends or is edited, so each state has its own entries.
  */
-const cache = new Map<string, Promise<ProductSummary | null>>();
+const CACHE_TTL_MS = 60_000;
+const cache = new Map<string, { at: number; card: Promise<ProductSummary | null> }>();
 
 export function detailToSummary(d: ProductDetail): ProductSummary {
   const variants = Array.isArray(d.variants) ? d.variants : [];
@@ -53,25 +55,26 @@ async function resolve(item: SaleProduct): Promise<ProductSummary | null> {
   }
 }
 
-export function resolveSaleProduct(item: SaleProduct): Promise<ProductSummary | null> {
-  const key = item.slug || item.productId;
+function resolveSaleProduct(item: SaleProduct, version: string): Promise<ProductSummary | null> {
+  const key = `${version}|${item.slug || item.productId}`;
   const hit = cache.get(key);
-  if (hit) return hit;
-  const pending = resolve(item);
-  cache.set(key, pending);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return hit.card;
+  const card = resolve(item);
+  cache.set(key, { at: Date.now(), card });
   // A failure is not remembered, so a later visit can try again.
-  pending.then((r) => { if (!r) cache.delete(key); }, () => cache.delete(key));
-  return pending;
+  const forget = () => { if (cache.get(key)?.card === card) cache.delete(key); };
+  card.then((r) => { if (!r) forget(); }, forget);
+  return card;
 }
 
 /** Resolves a batch a few at a time, keeping the sale's order. */
-export async function resolveSaleProducts(items: SaleProduct[], concurrency = 4): Promise<Array<ProductSummary | null>> {
+export async function resolveSaleProducts(items: SaleProduct[], version: string, concurrency = 4): Promise<Array<ProductSummary | null>> {
   const out: Array<ProductSummary | null> = new Array(items.length).fill(null);
   let next = 0;
   const worker = async () => {
     while (next < items.length) {
       const i = next++;
-      out[i] = await resolveSaleProduct(items[i]).catch(() => null);
+      out[i] = await resolveSaleProduct(items[i], version).catch(() => null);
     }
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));

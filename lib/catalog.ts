@@ -25,6 +25,15 @@ export function discountPercent(price?: Money | null, compare?: Money | null): n
   return Math.round(((c - p) / c) * 100);
 }
 
+/** What the customer saves against the compare-at price; null when there is no saving. */
+export function moneySaved(price?: Money | null, compare?: Money | null): Money | null {
+  const p = moneyNumber(price);
+  const c = moneyNumber(compare);
+  if (!compare || p === null || c === null || c <= p) return null;
+  const minor = Math.round((c - p) * 100);
+  return { ...compare, amountMinor: minor, amount: (minor / 100).toFixed(2) };
+}
+
 export function stockLabel(status?: StockStatus | string | null): string {
   switch (status) {
     case 'IN_STOCK':

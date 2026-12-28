@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertCircle, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Star, ThumbsUp } from 'lucide-react';
+import { AlertCircle, BadgeCheck, ChevronLeft, ChevronRight, Info, LoaderCircle, MessageSquareText, PenLine, RefreshCw, ThumbsUp } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { errorMessage, errorStatus } from '../../lib/issues';
 import { reviewService } from '../../services/review.service';
@@ -258,126 +258,132 @@ export default function ProductReviewsSection({ product }: { product: ProductDet
   const totalPages = reviews?.totalPages ?? 0;
 
   return (
-    <section className="wrap product-reviews-section" id="reviews" aria-labelledby="product-reviews-title">
-      <div className="product-reviews-heading">
-        <div>
-          <p className="eyebrow">CUSTOMER FEEDBACK</p>
-          <h2 id="product-reviews-title">Reviews &amp; Ratings</h2>
-        </div>
+    <section className="wrap prv" id="reviews" aria-labelledby="product-reviews-title">
+      <aside className="prv-side">
+        <p className="prv-eyebrow">Customer feedback</p>
+        <h2 id="product-reviews-title">Reviews &amp; Ratings</h2>
         {rating && rating.average != null && rating.count > 0 && (
-          <div className="product-review-summary">
-            <span className="product-review-average"><Star size={16} fill="currentColor" /> {rating.average.toFixed(1)}</span>
-            <span>{rating.count} review{rating.count === 1 ? '' : 's'}</span>
+          <div className="prv-score">
+            <b>{rating.average.toFixed(1)}</b>
+            <div>
+              <ReviewStars rating={Math.round(rating.average)} label={`${rating.average.toFixed(1)} out of 5 stars`} />
+              <span>Based on {rating.count} review{rating.count === 1 ? '' : 's'}</span>
+            </div>
+          </div>
+        )}
+        {!authLoading && !accessToken ? (
+          <button className="btn primary prv-write" type="button" onClick={signInForReview}><PenLine size={14} aria-hidden="true" /> Sign in to review</button>
+        ) : eligibilityLoading ? (
+          <p className="prv-note"><LoaderCircle size={14} aria-hidden="true" className="orders-spinning" /> <span>Checking review eligibility…</span></p>
+        ) : eligibility?.eligible ? (
+          <Link className="btn primary prv-write" href={reviewLink}><PenLine size={14} aria-hidden="true" /> Write a Review</Link>
+        ) : eligibility ? (
+          <p className="prv-note" role="status">
+            <Info size={14} aria-hidden="true" />
+            <span>
+              {eligibilityReason(eligibility.reason)}
+              {eligibility.reviewId && <> <Link href="/account/reviews">Manage your review</Link></>}
+            </span>
+          </p>
+        ) : eligibilityError ? (
+          <p className="prv-note is-error" role="alert"><AlertCircle size={14} aria-hidden="true" /> <span>{eligibilityError}</span></p>
+        ) : null}
+      </aside>
+
+      <div className="prv-main">
+        {(reviews?.totalElements ?? 0) > 1 && (
+          <div className="prv-toolbar">
+            <span>{reviews?.totalElements} reviews</span>
+            <label htmlFor="review-sort">Sort by</label>
+            <select
+              id="review-sort"
+              value={sort}
+              onChange={(event) => {
+                setSort(event.target.value as PublicReviewSort);
+                setPage(0);
+              }}
+              disabled={reviewsLoading}
+            >
+              {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            </select>
+          </div>
+        )}
+
+        {reviewsError ? (
+          <div className="prv-state is-error" role="alert">
+            <p>{reviewsError}</p>
+            <button type="button" className="btn outline small" onClick={() => setReloadKey((value) => value + 1)}>
+              <RefreshCw size={14} /> Retry
+            </button>
+          </div>
+        ) : reviewsLoading && !reviews ? (
+          <div className="prv-state" aria-live="polite"><p>Loading approved reviews…</p></div>
+        ) : reviews?.content.length ? (
+          <>
+            <div className="prv-list">
+              {reviews.content.map((review) => (
+                <article className="prv-card" key={review.reviewId}>
+                  <div className="prv-author">
+                    <span className="prv-avatar" aria-hidden="true">{review.authorName?.trim().charAt(0).toUpperCase() || '?'}</span>
+                    <div>
+                      <b>{review.authorName}</b>
+                      {review.verifiedPurchase && <span className="prv-verified"><BadgeCheck size={13} aria-hidden="true" /> Verified purchase</span>}
+                    </div>
+                    <time dateTime={review.submittedAt}>{reviewDate(review.submittedAt)}</time>
+                  </div>
+                  <ReviewStars rating={review.rating} />
+                  {review.title && <h3>{review.title}</h3>}
+                  {review.body && <p className="prv-body">{review.body}</p>}
+                  <ReviewPhotoGallery photos={review.photos ?? []} />
+                  <div className="prv-foot">
+                    {(eligibility?.reviewId && eligibility.reviewId === review.reviewId) || ownReviewIds.has(review.reviewId) ? (
+                      <span className="prv-own">
+                        <ThumbsUp size={13} aria-hidden="true" /> Helpful ({review.helpfulCount ?? 0}) · Your review
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={`prv-helpful${helpfulIds.has(review.reviewId) ? ' is-pressed' : ''}`}
+                        aria-pressed={helpfulIds.has(review.reviewId)}
+                        onClick={() => toggleHelpful(review)}
+                        disabled={Boolean(helpfulBusy[review.reviewId]) || helpfulLimit.active}
+                        aria-busy={Boolean(helpfulBusy[review.reviewId])}
+                        title={!accessToken ? 'Sign in to mark reviews as helpful' : helpfulIds.has(review.reviewId) ? 'Remove your helpful vote' : 'Mark this review as helpful'}
+                      >
+                        {helpfulBusy[review.reviewId]
+                          ? <LoaderCircle size={13} aria-hidden="true" className="orders-spinning" />
+                          : <ThumbsUp size={13} aria-hidden="true" fill={helpfulIds.has(review.reviewId) ? 'currentColor' : 'none'} />}
+                        Helpful ({review.helpfulCount ?? 0})
+                        {helpfulIds.has(review.reviewId) && <span className="sr-only"> (you marked this helpful)</span>}
+                      </button>
+                    )}
+                    {helpfulMessage?.reviewId === review.reviewId && (
+                      <span className="prv-vote-error" role="alert">{helpfulMessage.text}</span>
+                    )}
+                    {limitedReviewId === review.reviewId && <RateLimitNotice limit={helpfulLimit} />}
+                  </div>
+                </article>
+              ))}
+            </div>
+            {totalPages > 1 && (
+              <div className="prv-pages">
+                <button type="button" className="btn outline small" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={page <= 0 || reviewsLoading}>
+                  <ChevronLeft size={14} /> Previous
+                </button>
+                <span>Page {page + 1} of {totalPages}</span>
+                <button type="button" className="btn outline small" onClick={() => setPage((value) => Math.min(totalPages - 1, value + 1))} disabled={page + 1 >= totalPages || reviewsLoading}>
+                  Next <ChevronRight size={14} />
+                </button>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="prv-state">
+            <MessageSquareText size={24} strokeWidth={1.5} aria-hidden="true" />
+            <p>{reviewsLoading ? 'Refreshing approved reviews…' : 'No approved reviews yet.'}</p>
           </div>
         )}
       </div>
-
-      <div className="product-review-action">
-        {!authLoading && !accessToken ? (
-          <button className="btn primary" type="button" onClick={signInForReview}>Sign in to review</button>
-        ) : eligibilityLoading ? (
-          <span className="review-inline-state">Checking review eligibility…</span>
-        ) : eligibility?.eligible ? (
-          <Link className="btn primary" href={reviewLink}>Write a Review</Link>
-        ) : eligibility ? (
-          <p className="review-eligibility-note" role="status">
-            {eligibilityReason(eligibility.reason)}
-            {eligibility.reviewId && <Link href="/account/reviews">Manage your review</Link>}
-          </p>
-        ) : eligibilityError ? (
-          <p className="review-eligibility-note is-error" role="alert">
-            <AlertCircle size={14} /> {eligibilityError}
-          </p>
-        ) : null}
-      </div>
-
-      {(reviews?.totalElements ?? 0) > 1 && (
-        <div className="product-review-toolbar">
-          <label htmlFor="review-sort">Sort by</label>
-          <select
-            id="review-sort"
-            value={sort}
-            onChange={(event) => {
-              setSort(event.target.value as PublicReviewSort);
-              setPage(0);
-            }}
-            disabled={reviewsLoading}
-          >
-            {SORT_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </select>
-        </div>
-      )}
-
-      {reviewsError ? (
-        <div className="product-review-message is-error" role="alert">
-          <span>{reviewsError}</span>
-          <button type="button" className="btn outline small" onClick={() => setReloadKey((value) => value + 1)}>
-            <RefreshCw size={14} /> Retry
-          </button>
-        </div>
-      ) : reviewsLoading && !reviews ? (
-        <div className="product-review-message" aria-live="polite">Loading approved reviews…</div>
-      ) : reviews?.content.length ? (
-        <>
-          <div className="product-review-list">
-            {reviews.content.map((review) => (
-              <article className="product-review-card" key={review.reviewId}>
-                <header>
-                  <div>
-                    <ReviewStars rating={review.rating} />
-                    <h3>{review.title}</h3>
-                    <p>{review.authorName} · {reviewDate(review.submittedAt)}{review.verifiedPurchase ? ' · Verified purchase' : ''}</p>
-                  </div>
-                </header>
-                <p className="product-review-body">{review.body}</p>
-                <ReviewPhotoGallery photos={review.photos ?? []} />
-                <footer className="product-review-footer">
-                  {(eligibility?.reviewId && eligibility.reviewId === review.reviewId) || ownReviewIds.has(review.reviewId) ? (
-                    <span className="review-helpful-own">
-                      <ThumbsUp size={13} aria-hidden="true" /> Helpful ({review.helpfulCount ?? 0}) · Your review
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className={`review-helpful-button${helpfulIds.has(review.reviewId) ? ' is-pressed' : ''}`}
-                      aria-pressed={helpfulIds.has(review.reviewId)}
-                      onClick={() => toggleHelpful(review)}
-                      disabled={Boolean(helpfulBusy[review.reviewId]) || helpfulLimit.active}
-                      aria-busy={Boolean(helpfulBusy[review.reviewId])}
-                      title={!accessToken ? 'Sign in to mark reviews as helpful' : helpfulIds.has(review.reviewId) ? 'Remove your helpful vote' : 'Mark this review as helpful'}
-                    >
-                      {helpfulBusy[review.reviewId]
-                        ? <LoaderCircle size={13} aria-hidden="true" className="orders-spinning" />
-                        : <ThumbsUp size={13} aria-hidden="true" fill={helpfulIds.has(review.reviewId) ? 'currentColor' : 'none'} />}
-                      Helpful ({review.helpfulCount ?? 0})
-                      {helpfulIds.has(review.reviewId) && <span className="sr-only"> (you marked this helpful)</span>}
-                    </button>
-                  )}
-                  {helpfulMessage?.reviewId === review.reviewId && (
-                    <span className="review-helpful-error" role="alert">{helpfulMessage.text}</span>
-                  )}
-                  {limitedReviewId === review.reviewId && <RateLimitNotice limit={helpfulLimit} />}
-                </footer>
-              </article>
-            ))}
-          </div>
-          {totalPages > 1 && (
-            <div className="review-pagination">
-              <button type="button" className="btn outline small" onClick={() => setPage((value) => Math.max(0, value - 1))} disabled={page <= 0 || reviewsLoading}>
-                <ChevronLeft size={14} /> Previous
-              </button>
-              <span>Page {page + 1} of {totalPages}</span>
-              <button type="button" className="btn outline small" onClick={() => setPage((value) => Math.min(totalPages - 1, value + 1))} disabled={page + 1 >= totalPages || reviewsLoading}>
-                Next <ChevronRight size={14} />
-              </button>
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="product-reviews-empty">
-          <p>{reviewsLoading ? 'Refreshing approved reviews…' : 'No approved reviews yet.'}</p>
-        </div>
-      )}
     </section>
   );
 }

@@ -18,6 +18,10 @@ interface HsCodeFieldProps {
   productType: 'FOOD' | 'APPAREL' | '';
   disabled?: boolean;
   token: string | null;
+  /** Added to the field's own class. */
+  className?: string;
+  /** Shown under the field. */
+  note?: React.ReactNode;
 }
 
 /**
@@ -25,7 +29,7 @@ interface HsCodeFieldProps {
  * Packaged / Stored Food; the product inherits that classification's common HS code
  * (configured centrally under Duties & Tax) and saves it in its existing `hsCode` field.
  */
-export default function HsCodeField({ label, value, onChange, productType, disabled, token }: HsCodeFieldProps) {
+export default function HsCodeField({ label, value, onChange, productType, disabled, token, className = '', note }: HsCodeFieldProps) {
   const [rates, setRates] = useState<DutyRate[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -70,7 +74,7 @@ export default function HsCodeField({ label, value, onChange, productType, disab
 
   if (loadError) {
     return (
-      <label className="field hs-code-field">
+      <label className={`field hs-code-field ${className}`}>
         {label}
         <input
           value={value}
@@ -81,6 +85,7 @@ export default function HsCodeField({ label, value, onChange, productType, disab
           title="6–10 digits; dots allowed (e.g. 1905.90)"
         />
         <small className="field-hint hs-code-hint is-error">{loadError}</small>
+        {note}
       </label>
     );
   }
@@ -88,7 +93,7 @@ export default function HsCodeField({ label, value, onChange, productType, disab
   const legacyRate = trimmed && !current ? matchDutyRate(trimmed, rates) : null;
 
   return (
-    <div className="field hs-code-field" role="group" aria-label={label}>
+    <div className={`field hs-code-field ${className}`} role="group" aria-label={label}>
       <span>{label}</span>
 
       {loading ? (
@@ -151,6 +156,7 @@ export default function HsCodeField({ label, value, onChange, productType, disab
           <small className="field-hint">Choose how this product is consumed; it inherits that classification&apos;s HS code.</small>
         )
       )}
+      {note}
     </div>
   );
 }

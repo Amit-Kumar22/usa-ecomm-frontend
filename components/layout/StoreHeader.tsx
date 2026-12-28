@@ -12,6 +12,8 @@ import CurrencySelector from './CurrencySelector';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useStoreInfo } from '../../context/StoreInfoContext';
 import { isAdminPath } from '../../lib/areaAccess';
+import { useSubscriptionPlans } from '../../hooks/use-subscription-plans';
+import { SUBSCRIPTIONS_PATH } from '../../lib/subscriptions';
 
 interface StoreHeaderProps {
   showSubNav?: boolean;
@@ -33,6 +35,7 @@ function StoreHeaderContent({
   onSearchSubmit,
 }: StoreHeaderProps) {
   const { count: cartCount } = useCart();
+  const { available: hasSubscriptions } = useSubscriptionPlans();
   const { format } = useCurrency();
   const store = useStoreInfo();
   const freeShippingFrom = store?.freeShippingThreshold ? format(store.freeShippingThreshold) : '';
@@ -102,6 +105,7 @@ function StoreHeaderContent({
 
         <div className="actions">
           <Link className="nav-shop-all" href="/shop">Shop All</Link>
+          {hasSubscriptions && <Link className="nav-shop-all nav-subscriptions" href={SUBSCRIPTIONS_PATH}>Subscription Boxes</Link>}
           <CurrencySelector />
           <button type="button" className="action-icon" aria-label="Wishlist" onClick={() => requireAuth(() => router.push('/account/wishlist'))}>
             <Heart size={18} />

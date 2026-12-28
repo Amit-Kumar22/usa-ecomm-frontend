@@ -121,7 +121,7 @@ export default function ReferralSection({ rewards, onApply, onToast, onUnauthori
                 aria-invalid={Boolean(inputError)}
                 aria-describedby={inputError ? 'rw-referral-error' : undefined}
               />
-              <button type="submit" className="btn primary rw-apply-btn" disabled={applying}>
+              <button type="submit" className="btn dark rw-apply-btn" disabled={applying}>
                 {applying ? <><LoaderCircle size={14} className="orders-spinning" aria-hidden="true" /> Applying…</> : 'Apply code'}
               </button>
             </div>

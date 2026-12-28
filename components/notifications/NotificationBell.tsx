@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { AlertCircle, ArrowRight, Bell, BellOff, CheckCheck, Loader2, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useCart } from '../../context/CartContext';
 import { useNotificationChanges, useNotifications } from '../../context/NotificationContext';
 import { notificationService } from '../../services/notification.service';
 import {
@@ -206,11 +207,14 @@ function NotificationDropdown({ triggerRef, onClose }: DropdownProps) {
     };
   }, [onClose, triggerRef]);
 
+  const { refresh: refreshCart } = useCart();
   const openDestination = (notification: CustomerNotification): boolean => {
     const destination = notificationDestination(notification);
     if (!destination) return false;
     if (destination.kind === 'internal') {
       onClose();
+      // The backend added a subscription box: show the cart as it is now.
+      if (destination.href === '/cart') void refreshCart();
       router.push(destination.href);
     } else {
       window.open(destination.href, '_blank', 'noopener,noreferrer');

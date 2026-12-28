@@ -53,6 +53,7 @@ export default function RewardsSettingsPanel({ token, canEdit, onToast }: Props)
   const set = <K extends keyof RewardsSettingsForm>(key: K, value: RewardsSettingsForm[K]) => {
     setForm((prev) => (prev ? { ...prev, [key]: value } : prev));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
+    setSaveError('');
   };
 
   const save = async (payload: RewardsSettingsRequest) => {
@@ -61,7 +62,9 @@ export default function RewardsSettingsPanel({ token, canEdit, onToast }: Props)
     setSaving(true);
     setSaveError('');
     try {
-      await adminRewardsService.updateAdminRewardsSettings(payload, token);
+      const saved = await adminRewardsService.updateAdminRewardsSettings(payload, token);
+      // Shown until the GET below answers, so a failed reload never leaves the old rules on screen.
+      if (saved && typeof saved.pointsEnabled === 'boolean') setSettings(saved);
       setConfirm(null);
       setForm(null);
       onToast('success', 'Rewards settings saved. They apply to new checkouts.');
@@ -87,7 +90,16 @@ export default function RewardsSettingsPanel({ token, canEdit, onToast }: Props)
   };
 
   if (loading && !settings) {
-    return <div className="panel adm-rw-panel"><div className="muted combo-modal-state"><Loader2 size={16} className="spin" /> Loading rewards settings…</div></div>;
+    return (
+      <div className="panel adm-rw-panel" aria-busy="true" aria-label="Loading rewards settings">
+        <div className="panel-head"><h3>Rewards settings</h3></div>
+        <div className="adm-rw-groups">
+          {[0, 1, 2, 3].map((i) => (
+            <section key={i}><dl>{[0, 1, 2].map((j) => <span key={j} className="skeleton adm-ret-skel" />)}</dl></section>
+          ))}
+        </div>
+      </div>
+    );
   }
   if (loadError && !settings) {
     return (
@@ -113,6 +125,7 @@ export default function RewardsSettingsPanel({ token, canEdit, onToast }: Props)
             {canEdit && <button type="button" className="btn primary small" onClick={() => { setForm(settingsToForm(settings)); setErrors({}); setSaveError(''); }}><Edit3 size={13} /> Edit settings</button>}
           </div>
         </div>
+        {loadError && <div className="auth-error combo-page-error" role="alert"><span><AlertCircle size={14} /> {loadError} The values below may be out of date.</span></div>}
         <div className="adm-rw-groups">
           <section>
             <h4>Loyalty points {onOff(settings.pointsEnabled)}</h4>

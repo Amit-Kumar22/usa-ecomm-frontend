@@ -90,7 +90,7 @@ export default function PayPalCancelPage() {
             <h1 className="page-title">Gift Card Payment Not Completed</h1>
             <p>The PayPal payment was cancelled, so you were not charged and no gift card was issued.</p>
             <div className="checkout-success-actions">
-              <Link className="btn primary" href="/account">My account</Link>
+              <Link className="btn primary" href="/account/gift-cards">My gift cards</Link>
               <Link className="btn ghost" href="/products">Continue Shopping</Link>
             </div>
           </div>

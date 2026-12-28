@@ -41,15 +41,15 @@ export default function RewardsHistoryTable({ rows, loading, page, size, totalEl
               const credit = String(t.kind).toUpperCase() === 'STORE_CREDIT';
               return (
                 <tr key={t.transactionId} className={loading ? 'adm-ret-row-loading' : undefined}>
-                  <td className="combo-table-small combo-nowrap">{formatReturnDate(t.createdAt, true) || '—'}</td>
-                  <td><span className={`badge ${credit ? 'blue' : 'saffron'}`}>{kindLabel(t.kind)}</span></td>
-                  <td className={`text-right combo-nowrap adm-rw-amt is-${amt.sign}`}>{amt.text}</td>
-                  <td className="text-right combo-nowrap">{balanceAfterText(t)}</td>
-                  <td className="text-right combo-nowrap">{credit && t.credit ? formatCharge(t.credit) : '—'}</td>
-                  <td>{reasonText(t.reason)}</td>
-                  <td className="combo-nowrap">{t.orderNumber || '—'}</td>
-                  <td className="adm-rw-note">{t.note || '—'}</td>
-                  <td className="adm-ret-mono" title={t.transactionId}>{t.transactionId.slice(0, 8)}</td>
+                  <td data-label="Date" className="combo-table-small combo-nowrap">{formatReturnDate(t.createdAt, true) || '—'}</td>
+                  <td data-label="Type"><span className={`badge ${credit ? 'blue' : 'saffron'}`}>{kindLabel(t.kind)}</span></td>
+                  <td data-label="Amount" className={`text-right combo-nowrap adm-rw-amt is-${amt.sign}`}>{amt.text}</td>
+                  <td data-label="Balance after" className="text-right combo-nowrap">{balanceAfterText(t)}</td>
+                  <td data-label="Credit value" className="text-right combo-nowrap">{credit && t.credit ? formatCharge(t.credit) : '—'}</td>
+                  <td data-label="Reason">{reasonText(t.reason)}</td>
+                  <td data-label="Order" className="combo-nowrap">{t.orderNumber || '—'}</td>
+                  <td data-label="Note" className="adm-rw-note">{t.note || '—'}</td>
+                  <td data-label="Transaction" className="adm-ret-mono" title={t.transactionId}><span className="adm-rw-id-short">{t.transactionId.slice(0, 8)}</span><span className="adm-rw-id-full">{t.transactionId}</span></td>
                 </tr>
               );
             })}

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star, UtensilsCrossed, Shirt, ShoppingBag as BagIcon } from 'lucide-react';
@@ -15,6 +15,9 @@ import StoreHeader from '../layout/StoreHeader';
 import NotifyMeButton, { NOTIFY_QUERY_PARAM } from '../stock-alerts/NotifyMeButton';
 import PriceDropAlert, { type PendingPriceAlert } from '../price-alerts/PriceDropAlert';
 import { PRICE_ALERT_QUERY } from '../../lib/price-alerts';
+import ProductSaleBanner from '../sales/ProductSaleBanner';
+import { useProductSale, useSales } from '../../context/SaleContext';
+import { saleBadgeText } from '../../lib/sales';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useStockAlerts } from '../../context/StockAlertContext';
@@ -22,6 +25,7 @@ import {
   categoryHref,
   clampQuantity,
   discountPercent,
+  moneySaved,
   stockLabel,
   stockTone,
 } from '../../lib/catalog';
@@ -275,6 +279,17 @@ export default function ProductDetailClient({
   const displayPrice = selectedVariant?.price ?? null;
   const displayCompare = selectedVariant?.compareAtPrice ?? null;
   const discount = discountPercent(displayPrice, displayCompare);
+  const { loading: salesLoading } = useSales();
+  const sale = useProductSale(product.publicId);
+  const saved = sale ? moneySaved(displayPrice, displayCompare) : null;
+  // A sale that starts, ends or changes while the page is open changes the price: load it again.
+  const saleState = sale ? `${sale.saleId}:${sale.percentOff}` : '';
+  const seenSaleState = useRef<string | null>(null);
+  useEffect(() => {
+    if (salesLoading) return;
+    if (seenSaleState.current !== null && seenSaleState.current !== saleState) router.refresh();
+    seenSaleState.current = saleState;
+  }, [salesLoading, saleState, router]);
   const variantId = selectedVariant?.publicId ?? null;
   const cartItem = variantId ? items.find((item) => item.variantId === variantId) : undefined;
   const inCart = Boolean(cartItem);
@@ -410,7 +425,9 @@ export default function ProductDetailClient({
                 <UtensilsCrossed size={48} strokeWidth={1.2} />
               </div>
             )}
-            {discount > 0 && <span className="sale detail-sale">-{discount}%</span>}
+            {sale
+              ? <span className="sale detail-sale is-live">{saleBadgeText(sale)}</span>
+              : discount > 0 && <span className="sale detail-sale">-{discount}%</span>}
             {product.veg === true && isFood && <span className="detail-badge veg-badge">VEG</span>}
             {product.veg === false && isFood && <span className="detail-badge nonveg-badge">NON-VEG</span>}
           </div>
@@ -476,10 +493,12 @@ export default function ProductDetailClient({
             )}
           </div>
 
-          <div className="detail-price">
+          {sale && <ProductSaleBanner sale={sale} />}
+
+          <div className={`detail-price${sale ? ' is-on-sale' : ''}`}>
             <b>{displayPrice ? formatMoney(displayPrice) : '—'}</b>
             {displayCompare && <del>{formatMoney(displayCompare)}</del>}
-            {discount > 0 && <span>Save {discount}%</span>}
+            {saved ? <span>You save {formatMoney(saved)}</span> : discount > 0 && <span>Save {discount}%</span>}
           </div>
 
           {variants.length > 0 && (

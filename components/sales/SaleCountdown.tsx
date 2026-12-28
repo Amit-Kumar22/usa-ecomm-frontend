@@ -1,25 +1,20 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Clock } from 'lucide-react';
+import { CalendarDays, Clock } from 'lucide-react';
 import type { Sale } from '../../types/sale.types';
-import { countdownParts, salePhase, toTime } from '../../lib/sales';
+import { countdownParts, formatSaleDateTime, salePhase, saleTargetTime } from '../../lib/sales';
 
-interface SaleCountdownProps {
-  sale: Pick<Sale, 'status' | 'startsAt' | 'endsAt'>;
-  /** "compact" is one line for cards; "full" shows day/hour/minute/second boxes. */
-  variant?: 'compact' | 'full';
-  /** Called once when the sale moves to another phase (starts or ends), e.g. to refetch. */
-  onPhaseChange?: (phase: 'upcoming' | 'running' | 'ended') => void;
-}
+type SaleTimes = Pick<Sale, 'status' | 'startsAt' | 'endsAt'>;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /**
- * Counts down to startsAt (scheduled) or endsAt (running), ticking every second. The time is read
- * only after mount, so server and first client render match (a placeholder until then).
+ * Counts down to startsAt (scheduled) or endsAt (running), ticking every second. At zero it waits for
+ * the API to change the status (hooks/use-sales.ts refetches). The time is read only after mount, so
+ * server and first client render match (a placeholder until then).
  */
-export default function SaleCountdown({ sale, variant = 'compact', onPhaseChange }: SaleCountdownProps) {
+export default function SaleCountdown({ sale }: { sale: SaleTimes }) {
   const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
@@ -28,59 +23,44 @@ export default function SaleCountdown({ sale, variant = 'compact', onPhaseChange
     return () => window.clearInterval(id);
   }, []);
 
-  const phase = now == null ? null : salePhase(sale, now);
+  const phase = salePhase(sale);
+  const className = `sale-countdown is-${phase}`;
 
-  const [lastPhase, setLastPhase] = useState<typeof phase>(null);
-  useEffect(() => {
-    if (phase == null) return;
-    if (lastPhase != null && phase !== lastPhase) onPhaseChange?.(phase);
-    if (phase !== lastPhase) setLastPhase(phase);
-  }, [phase, lastPhase, onPhaseChange]);
+  if (phase === 'ended') return <div className={className} role="status"><span className="sale-countdown-label"><Clock size={13} /> Sale ended</span></div>;
 
-  if (now == null || phase == null) {
-    return (
-      <div className={`sale-countdown is-${variant} is-pending`} aria-hidden="true">
-        <Clock size={variant === 'full' ? 16 : 13} /> <span>&nbsp;</span>
-      </div>
-    );
+  const label = phase === 'upcoming' ? 'Starts in' : 'Ends in';
+  const left = now === null ? null : saleTargetTime(sale) - now;
+  if (left !== null && !(left > 0)) {
+    return <div className={className} role="status"><span className="sale-countdown-label"><Clock size={13} /> {phase === 'upcoming' ? 'Starting now…' : 'Ending now…'}</span></div>;
   }
 
-  if (phase === 'ended') {
-    return (
-      <div className={`sale-countdown is-${variant} is-ended`} role="status">
-        <Clock size={variant === 'full' ? 16 : 13} /> <span>Sale ended</span>
-      </div>
-    );
-  }
-
-  const target = toTime(phase === 'upcoming' ? sale.startsAt : sale.endsAt);
-  const label = phase === 'upcoming' ? 'Sale starts in' : 'Sale ends in';
-  const left = Number.isFinite(target) ? target - now : 0;
-  const p = countdownParts(left);
-  const spoken = `${label} ${p.days ? `${p.days} days ` : ''}${p.hours} hours ${p.minutes} minutes`;
-
-  if (variant === 'full') {
-    return (
-      <div className={`sale-countdown is-full is-${phase}`}>
-        <span className="sale-countdown-label"><Clock size={16} /> {label}</span>
-        <span className="sr-only">{spoken}</span>
-        <span className="sale-countdown-boxes" aria-hidden="true">
-          {p.days > 0 && <span><b>{p.days}</b><small>days</small></span>}
-          <span><b>{pad(p.hours)}</b><small>hrs</small></span>
-          <span><b>{pad(p.minutes)}</b><small>min</small></span>
-          <span><b>{pad(p.seconds)}</b><small>sec</small></span>
-        </span>
-      </div>
-    );
-  }
-
+  const p = left === null ? null : countdownParts(left);
+  const boxes: Array<[string, string]> = [
+    ...(p && p.days === 0 ? [] : [['days', p ? pad(p.days) : '--'] as [string, string]]),
+    ['hrs', p ? pad(p.hours) : '--'],
+    ['min', p ? pad(p.minutes) : '--'],
+    ['sec', p ? pad(p.seconds) : '--'],
+  ];
   return (
-    <div className={`sale-countdown is-compact is-${phase}`}>
-      <Clock size={13} />
-      <span className="sr-only">{spoken}</span>
-      <span aria-hidden="true">
-        {label} <b>{p.days > 0 ? `${p.days}d ` : ''}{pad(p.hours)}:{pad(p.minutes)}:{pad(p.seconds)}</b>
+    <div className={className}>
+      <span className="sale-countdown-label"><Clock size={13} /> {label}</span>
+      {p && <span className="sr-only">{p.days ? `${p.days} days ` : ''}{p.hours} hours {p.minutes} minutes</span>}
+      <span className="sale-countdown-boxes" aria-hidden="true">
+        {/* A new key per value replays the short slide-in on just the number that changed. */}
+        {boxes.map(([unit, value]) => <span key={unit}><b key={value}>{value}</b><small>{unit}</small></span>)}
       </span>
     </div>
+  );
+}
+
+/** Start and end in the viewer's time zone (after mount, so the server's zone never shows). */
+export function SaleDates({ sale }: { sale: SaleTimes }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  return (
+    <span className="sale-dates">
+      <CalendarDays size={13} aria-hidden="true" />
+      {ready ? <span>{formatSaleDateTime(sale.startsAt)} – {formatSaleDateTime(sale.endsAt)}</span> : <span>&nbsp;</span>}
+    </span>
   );
 }

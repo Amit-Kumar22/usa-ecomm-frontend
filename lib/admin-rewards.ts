@@ -221,7 +221,7 @@ export function adminRewardsError(err: unknown, fallback: string, context: 'cust
   const detail = err instanceof Error ? err.message.trim() : '';
   if (status === 401) return 'Your session has expired. Please sign in again.';
   if (status === 403) return 'You do not have permission to perform this action.';
-  if (status === 404) return 'Customer not found.';
+  if (status === 404) return context === 'settings' ? fallback : 'Customer not found.';
   if (status === 409) return detail || 'This balance changed meanwhile. Refresh and try again.';
   if (status === 422) return context === 'adjust' ? (detail || 'That would take the balance below zero.') : (detail || fallback);
   if (status === 400) return detail || (context === 'adjust' ? 'Points must be a whole, non-zero number.' : 'Please check the values and try again.');

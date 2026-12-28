@@ -8,7 +8,7 @@ import { formatShipsAround, usePreorders } from '../../hooks/use-preorders';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle, ArrowLeft, Check, CheckCircle2, Clock, Gift, Lock, MapPin, Package,
-  Pencil, Phone, Plus, ShieldCheck, Tag, Trash2, Truck, Wallet, X, Zap,
+  Pencil, Phone, Plus, ShieldCheck, Tag, Trash2, Truck, X, Zap,
 } from 'lucide-react';
 import { checkoutErrorCode, checkoutErrorStatus, checkoutService } from '../../services/checkout.service';
 import { newIdempotencyKey } from '../../lib/payments';
@@ -19,6 +19,9 @@ import AddressTypeIcon from '../../components/address/AddressTypeIcon';
 import AddressVerificationBadge from '../../components/address/AddressVerificationBadge';
 import DeleteAddressDialog from '../../components/address/DeleteAddressDialog';
 import StoreHeader from '../../components/layout/StoreHeader';
+import CheckoutGiftCard from '../../components/gift-cards/CheckoutGiftCard';
+import CheckoutRewards from '../../components/rewards/CheckoutRewards';
+import { belowPayPalMinimum, PAYPAL_MIN_MESSAGE } from '../../lib/checkout-rewards';
 import { useCurrency } from '../../context/CurrencyContext';
 import ProtectedRoute from '../../components/auth/ProtectedRoute';
 import GuestCheckoutForm, { cartNeedsReview } from '../../components/auth/GuestCheckoutForm';
@@ -36,6 +39,9 @@ function moneyAmount(m?: { amount: string } | null) {
   const n = Number(m?.amount ?? 0);
   return Number.isFinite(n) ? n : 0;
 }
+
+/** The slider is priced once it rests for this long. */
+const POINTS_DEBOUNCE_MS = 450;
 
 /** 429 gets a plain-language message; everything else keeps the backend's own text. */
 function checkoutMessage(err: unknown, fallback: string): string {
@@ -120,8 +126,11 @@ function CheckoutPageInner() {
   // Loyalty points and store credit sent with every preview and with the order.
   const [rewardChoice, setRewardChoice] = useState<RewardChoice>(NO_REWARDS);
   const rewardChoiceRef = useRef<RewardChoice>(NO_REWARDS);
-  const [pointsInput, setPointsInput] = useState('');
-  const [pointsError, setPointsError] = useState('');
+  /** Slider position waiting to be priced; null when the choice above is current. */
+  const [draftPoints, setDraftPoints] = useState<number | null>(null);
+  const draftPointsRef = useRef<number | null>(null);
+  const draftTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [rewardError, setRewardError] = useState('');
   const [priceNotice, setPriceNotice] = useState('');
   /** Bumped by every preview request; a response is shown only if it is still the latest. */
   const previewSeq = useRef(0);
@@ -129,6 +138,9 @@ function CheckoutPageInner() {
   const previewRequestRef = useRef<CheckoutPreviewRequest | null>(null);
 
   const [preview, setPreview] = useState<CheckoutPreview | null>(null);
+  /** The preview on screen already leaves PayPal less than its minimum. */
+  const belowMinimumRef = useRef(false);
+  belowMinimumRef.current = belowPayPalMinimum(preview);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [loadingAddresses, setLoadingAddresses] = useState(true);
   const [error, setError] = useState('');
@@ -165,7 +177,6 @@ function CheckoutPageInner() {
     const stored = readStoredRewards();
     rewardChoiceRef.current = stored;
     setRewardChoice(stored);
-    if (stored.redeemPoints > 0) setPointsInput(String(stored.redeemPoints));
   }, []);
 
   useEffect(() => {
@@ -250,15 +261,34 @@ function CheckoutPageInner() {
     svc: 'STANDARD' | 'EXPRESS' | null,
     coupon: string,
     rewards: RewardChoice = rewardChoiceRef.current,
+    /** Set when only the rewards changed: a refused change goes back to the choice on screen. */
+    keepShown = false,
   ): Promise<CheckoutPreview | null> => {
     if (!addrId || !accessToken) return null;
     const seq = ++previewSeq.current;
     const request = buildPreviewRequest(addrId, svc, coupon, rewards);
+    const backToShown = (message: string): boolean => {
+      const shown = previewRequestRef.current;
+      if (
+        !keepShown || !shown
+        || shown.addressId !== request.addressId
+        || shown.serviceLevel !== request.serviceLevel
+        || (shown.couponCode ?? '').toUpperCase() !== (request.couponCode ?? '').toUpperCase()
+      ) return false;
+      const choice = { redeemPoints: shown.redeemPoints ?? 0, useStoreCredit: shown.useStoreCredit === true };
+      rewardChoiceRef.current = choice;
+      setRewardChoice(choice);
+      storeRewards(choice);
+      setRewardError(message);
+      return true;
+    };
     setLoadingPreview(true);
     setError('');
     try {
       const data = await checkoutService.preview(request, accessToken);
       if (seq !== previewSeq.current) return null;
+      if (belowPayPalMinimum(data) && !belowMinimumRef.current
+        && backToShown(`${PAYPAL_MIN_MESSAGE} Your previous selection has been kept.`)) return null;
       previewRequestRef.current = request;
       setPreview(data);
       if (data.couponCode) setAppliedCoupon(data.couponCode);
@@ -266,14 +296,17 @@ function CheckoutPageInner() {
     } catch (err: unknown) {
       if (seq !== previewSeq.current) return null;
       const message = checkoutMessage(err, 'Failed to load checkout preview');
+      // Refused or failed for a reason other than the cart, coupon or address: keep the summary shown.
+      const status = checkoutErrorStatus(err);
+      if ((status === undefined || status === 400 || status === 429 || status >= 500)
+        && backToShown(`${message} Your previous selection has been kept.`)) return null;
       // A points or store-credit choice the server refuses (400): drop it once and price again,
       // so the customer is not left without a summary or a way to change it.
       if (checkoutErrorStatus(err) === 400 && (rewards.redeemPoints > 0 || rewards.useStoreCredit)) {
         rewardChoiceRef.current = NO_REWARDS;
         setRewardChoice(NO_REWARDS);
         storeRewards(null);
-        setPointsInput('');
-        setPointsError(message);
+        setRewardError(`${message} Points and store credit were removed from this order.`);
         return runPreview(addrId, svc, coupon, NO_REWARDS);
       }
       previewRequestRef.current = null;
@@ -309,7 +342,7 @@ function CheckoutPageInner() {
       setCouponError('Select a delivery address before applying a coupon.');
       return;
     }
-    if (!accessToken || applyingCoupon || loadingPreview) return;
+    if (!accessToken || applyingCoupon || loadingPreview || draftPointsRef.current !== null) return;
 
     setApplyingCoupon(true);
     const seq = ++previewSeq.current;
@@ -354,50 +387,62 @@ function CheckoutPageInner() {
     }
   };
 
+  const clearDraftPoints = () => {
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftTimer.current = null;
+    draftPointsRef.current = null;
+    setDraftPoints(null);
+  };
+
   const applyRewardChoice = (next: RewardChoice) => {
+    clearDraftPoints();
+    setRewardError('');
+    setPriceNotice('');
+    const current = rewardChoiceRef.current;
+    if (next.redeemPoints === current.redeemPoints && next.useStoreCredit === current.useStoreCredit) return;
     rewardChoiceRef.current = next;
     setRewardChoice(next);
     storeRewards(next);
-    setPriceNotice('');
-    if (selectedAddressId) void runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current, next);
+    if (selectedAddressId) void runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current, next, true);
   };
+  // The debounce below may fire after a later render: always use that render's address and delivery.
+  const applyRewardChoiceRef = useRef(applyRewardChoice);
+  applyRewardChoiceRef.current = applyRewardChoice;
 
-  const applyPoints = () => {
-    const rewards = preview?.rewards;
-    const raw = pointsInput.trim();
-    setPointsError('');
-    if (!rewards?.pointsEnabled) return;
-    if (!/^\d+$/.test(raw) || Number(raw) <= 0) {
-      setPointsError('Enter a whole number of points.');
-      return;
-    }
-    const points = Number(raw);
-    const min = rewards.minRedeemPoints ?? 0;
-    const max = rewards.maxRedeemablePoints ?? 0;
-    if (max <= 0) {
-      setPointsError('Points cannot be used on this order.');
-      return;
-    }
-    if (points < min) {
-      setPointsError(`Redeem at least ${min.toLocaleString()} points.`);
-      return;
-    }
-    if (points > max) {
-      setPointsError(`You can use up to ${max.toLocaleString()} points on this order.`);
-      return;
-    }
-    applyRewardChoice({ ...rewardChoiceRef.current, redeemPoints: points });
+  const slidePoints = (points: number) => {
+    if (draftTimer.current) clearTimeout(draftTimer.current);
+    draftPointsRef.current = points;
+    setDraftPoints(points);
+    setRewardError('');
+    draftTimer.current = setTimeout(() => {
+      applyRewardChoiceRef.current({ ...rewardChoiceRef.current, redeemPoints: points });
+    }, POINTS_DEBOUNCE_MS);
   };
-
-  const removePoints = () => {
-    setPointsInput('');
-    setPointsError('');
-    applyRewardChoice({ ...rewardChoiceRef.current, redeemPoints: 0 });
-  };
+  useEffect(() => () => { if (draftTimer.current) clearTimeout(draftTimer.current); }, []);
 
   const toggleStoreCredit = (checked: boolean) => {
-    applyRewardChoice({ ...rewardChoiceRef.current, useStoreCredit: checked });
+    applyRewardChoice({ redeemPoints: draftPointsRef.current ?? rewardChoiceRef.current.redeemPoints, useStoreCredit: checked });
   };
+
+  const [giftCardBusy, setGiftCardBusy] = useState(false);
+  /**
+   * A gift card was added to store credit: price the order again for the new balance, then switch
+   * store credit on. The preview decides how much of it this order can use.
+   */
+  const afterGiftCard = async () => {
+    if (selectedAddressId) {
+      const usingCredit = rewardChoiceRef.current.useStoreCredit;
+      // With store credit already on the total itself changes, so the old summary cannot be kept.
+      const priced = await runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current, rewardChoiceRef.current, !usingCredit);
+      if (!priced || usingCredit) return;
+    }
+    toggleStoreCreditRef.current(true);
+  };
+  // Both run after a request, when a newer render may hold a different address or delivery option.
+  const toggleStoreCreditRef = useRef(toggleStoreCredit);
+  toggleStoreCreditRef.current = toggleStoreCredit;
+  const afterGiftCardRef = useRef(afterGiftCard);
+  afterGiftCardRef.current = afterGiftCard;
 
   // Drop a restored choice that this store or account no longer allows.
   useEffect(() => {
@@ -407,7 +452,6 @@ function CheckoutPageInner() {
     const dropPoints = current.redeemPoints > 0 && rewards.pointsEnabled === false;
     const dropCredit = current.useStoreCredit && rewards.storeCreditEnabled === false;
     if (!dropPoints && !dropCredit) return;
-    if (dropPoints) setPointsInput('');
     applyRewardChoice({
       redeemPoints: dropPoints ? 0 : current.redeemPoints,
       useStoreCredit: dropCredit ? false : current.useStoreCredit,
@@ -475,7 +519,8 @@ function CheckoutPageInner() {
   };
 
   const handlePlaceOrder = async () => {
-    if (placingRef.current || placedOrderRef.current || loadingPreview) return;
+    if (placingRef.current || placedOrderRef.current || loadingPreview || applyingCoupon) return;
+    if (draftPointsRef.current !== null || belowPayPalMinimum(preview)) return;
     const request = previewRequestRef.current;
     const total = preview?.pricing?.total;
     if (!selectedAddressId || !serviceLevel || !request || !total?.amount) return;
@@ -622,6 +667,8 @@ function CheckoutPageInner() {
 
   const pricing = serviceLevel ? preview?.pricing : undefined;
   const rewards = preview?.rewards;
+  const updatingTotals = loadingPreview || applyingCoupon || draftPoints !== null;
+  const payPalBlocked = belowPayPalMinimum(preview);
   const combos = preview?.combos ?? [];
   const itemCount = preview?.items?.reduce((sum, it) => sum + (it.quantity || 0), 0) ?? 0;
   const deliveryEstimate = serviceLevel
@@ -648,7 +695,14 @@ function CheckoutPageInner() {
           </div>
         </div>
 
-        {error && <div className="checkout-error"><AlertCircle size={16} /> {error}</div>}
+        {error && (
+          <div className="checkout-error">
+            <AlertCircle size={16} /> <span>{error}</span>
+            {selectedAddressId && !preview && !loadingPreview && (
+              <button type="button" className="btn ghost small" onClick={() => void runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current)}>Try again</button>
+            )}
+          </div>
+        )}
 
         <div className="checkout-layout">
           <div className="checkout-main">
@@ -839,7 +893,7 @@ function CheckoutPageInner() {
                   type="button"
                   className="btn dark small"
                   onClick={() => void applyCoupon()}
-                  disabled={!couponInput.trim() || loadingPreview || applyingCoupon}
+                  disabled={!couponInput.trim() || loadingPreview || applyingCoupon || draftPoints !== null}
                 >
                   {applyingCoupon ? 'Applying...' : 'Apply'}
                 </button>
@@ -860,131 +914,27 @@ function CheckoutPageInner() {
             </section>
 
             {/* Rewards: loyalty points and store credit, from preview.rewards */}
-            {rewards && (rewards.pointsEnabled || rewards.storeCreditEnabled) && (
-              <section className="checkout-card checkout-rewards">
-                <div className="checkout-card-head">
-                  <div className="checkout-card-title">
-                    <span className="checkout-step-icon"><Wallet size={18} /></span>
-                    <div>
-                      <h2>Rewards</h2>
-                      <p>Use your loyalty points or store credit on this order.</p>
-                    </div>
-                  </div>
-                </div>
-
-                {rewards.pointsEnabled && (
-                  <div className="checkout-reward-block">
-                    <div className="checkout-reward-line">
-                      <span>Points balance</span>
-                      <b>{(rewards.pointsBalance ?? 0).toLocaleString()} pts</b>
-                    </div>
-                    {rewards.redeemPointsPerDollar ? (
-                      <p className="checkout-reward-hint">
-                        {rewards.redeemPointsPerDollar.toLocaleString()} points = {formatUsd(1)}
-                        {(rewards.minRedeemPoints ?? 0) > 0 && <> · minimum {(rewards.minRedeemPoints ?? 0).toLocaleString()} points</>}
-                        {' '}· up to {(rewards.maxRedeemablePoints ?? 0).toLocaleString()} on this order
-                      </p>
-                    ) : null}
-                    {(rewards.maxRedeemablePoints ?? 0) > 0 || rewardChoice.redeemPoints > 0 ? (
-                      <>
-                        <div className="coupon-row">
-                          <div className="coupon-input">
-                            <Gift size={16} />
-                            <input
-                              value={pointsInput}
-                              inputMode="numeric"
-                              onChange={(e) => {
-                                setPointsInput(e.target.value.replace(/[^\d]/g, ''));
-                                setPointsError('');
-                              }}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  e.preventDefault();
-                                  applyPoints();
-                                }
-                              }}
-                              placeholder="Points to redeem"
-                              aria-label="Points to redeem"
-                            />
-                            {(rewards.maxRedeemablePoints ?? 0) > 0 && (
-                              <button
-                                type="button"
-                                className="checkout-reward-max"
-                                onClick={() => { setPointsInput(String(rewards.maxRedeemablePoints)); setPointsError(''); }}
-                              >
-                                Max
-                              </button>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            className="btn dark small"
-                            onClick={applyPoints}
-                            disabled={!pointsInput.trim() || loadingPreview || applyingCoupon}
-                          >
-                            Redeem
-                          </button>
-                        </div>
-                        {pointsError && (
-                          <div className="checkout-error" style={{ marginTop: 10 }}>
-                            <AlertCircle size={15} /> {pointsError}
-                          </div>
-                        )}
-                        {rewardChoice.redeemPoints > 0 && (
-                          <div className="coupon-applied">
-                            <span>
-                              <CheckCircle2 size={15} /> {(rewards.pointsRedeemed ?? rewardChoice.redeemPoints).toLocaleString()} points applied
-                              {moneyAmount(pricing?.pointsDiscount) > 0 && <> ({formatDiscount(pricing?.pointsDiscount)})</>}
-                            </span>
-                            <button type="button" onClick={removePoints} aria-label="Stop using points" disabled={loadingPreview}>
-                              <X size={15} />
-                            </button>
-                          </div>
-                        )}
-                        {rewardChoice.redeemPoints > 0
-                          && typeof rewards.pointsRedeemed === 'number'
-                          && rewards.pointsRedeemed < rewardChoice.redeemPoints && (
-                          <p className="checkout-reward-hint">
-                            Only {rewards.pointsRedeemed.toLocaleString()} of the {rewardChoice.redeemPoints.toLocaleString()} points can be used on this order.
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <p className="checkout-reward-hint">
-                        {(rewards.pointsBalance ?? 0) < (rewards.minRedeemPoints ?? 0)
-                          ? `You need at least ${(rewards.minRedeemPoints ?? 0).toLocaleString()} points to redeem.`
-                          : 'Points cannot be used on this order.'}
-                      </p>
-                    )}
-                    {(rewards.pointsToEarn ?? 0) > 0 && (
-                      <p className="checkout-reward-hint">
-                        You will earn <b>{(rewards.pointsToEarn ?? 0).toLocaleString()} points</b> once this order is delivered.
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {rewards.storeCreditEnabled && (
-                  <div className="checkout-reward-block">
-                    <label className={`checkout-reward-toggle${moneyAmount(rewards.storeCreditBalance) > 0 ? '' : ' disabled'}`}>
-                      <input
-                        type="checkbox"
-                        checked={rewardChoice.useStoreCredit}
-                        disabled={loadingPreview || (moneyAmount(rewards.storeCreditBalance) <= 0 && !rewardChoice.useStoreCredit)}
-                        onChange={(e) => toggleStoreCredit(e.target.checked)}
-                      />
-                      <span>
-                        <b>Use store credit</b>
-                        <small>Balance {formatMoney(rewards.storeCreditBalance) || formatUsd(0)}</small>
-                      </span>
-                      {moneyAmount(pricing?.storeCredit) > 0 && (
-                        <em>{formatDiscount(pricing?.storeCredit)}</em>
-                      )}
-                    </label>
-                  </div>
-                )}
-              </section>
+            {rewards && (
+              <CheckoutRewards
+                rewards={rewards}
+                pricing={pricing}
+                redeemPoints={rewardChoice.redeemPoints}
+                useStoreCredit={rewardChoice.useStoreCredit}
+                draftPoints={draftPoints}
+                busy={loadingPreview}
+                couponBusy={applyingCoupon}
+                error={rewardError}
+                onSlide={slidePoints}
+                onPoints={(points) => applyRewardChoice({ ...rewardChoiceRef.current, redeemPoints: points })}
+                onStoreCredit={toggleStoreCredit}
+              />
             )}
+
+            <CheckoutGiftCard
+              disabled={placing || updatingTotals}
+              onBusyChange={setGiftCardBusy}
+              onRedeemed={() => void afterGiftCardRef.current()}
+            />
 
             {/* Combo offers found in the cart, from preview.combos; their saving is pricing.comboDiscount */}
             {combos.length > 0 && (
@@ -1077,7 +1027,7 @@ function CheckoutPageInner() {
               </div>
             )}
             {pricing && (
-              <div className="checkout-summary-rows">
+              <div className={`checkout-summary-rows${updatingTotals ? ' is-updating' : ''}`} aria-busy={updatingTotals}>
                 <div className="checkout-summary-row"><span>Subtotal</span><span>{formatMoney(pricing.itemsSubtotal)}</span></div>
                 {moneyAmount(pricing.itemDiscount) > 0 && (
                   <div className="checkout-summary-row discount"><span>Product discount</span><span>{formatDiscount(pricing.itemDiscount)}</span></div>
@@ -1105,19 +1055,29 @@ function CheckoutPageInner() {
                   <div className="checkout-summary-row"><span>Estimated sales tax</span><span>{formatMoney(pricing.salesTax)}</span></div>
                 )}
                 {moneyAmount(pricing.pointsDiscount) > 0 && (
-                  <div className="checkout-summary-row discount"><span>Loyalty points</span><span>{formatDiscount(pricing.pointsDiscount)}</span></div>
+                  <div className="checkout-summary-row discount"><span>Reward points discount</span><span>{formatDiscount(pricing.pointsDiscount)}</span></div>
                 )}
                 {moneyAmount(pricing.storeCredit) > 0 && (
-                  <div className="checkout-summary-row discount"><span>Store credit</span><span>{formatDiscount(pricing.storeCredit)}</span></div>
+                  <div className="checkout-summary-row discount"><span>Store credit used</span><span>{formatDiscount(pricing.storeCredit)}</span></div>
                 )}
                 {/* pricing.total already includes every line above: it is what PayPal charges. */}
-                <div className="checkout-summary-row total"><span>Total</span><span>{formatMoney(pricing.total)}</span></div>
+                <div className="checkout-summary-row total"><span>Total payable</span><span>{formatMoney(pricing.total)}</span></div>
                 {isConverted && (
                   <p className="currency-charge-note">
                     You will be charged <b>{formatCharge(pricing.total)}</b> via PayPal.
                     {' '}{currencyOption.code} amounts are estimates for reference only.
                   </p>
                 )}
+              </div>
+            )}
+            {pricing && rewards?.pointsEnabled && (rewards.pointsToEarn ?? 0) > 0 && (
+              <p className="checkout-earn-note">
+                <Gift size={14} /> <span>You’ll earn <b>{(rewards.pointsToEarn ?? 0).toLocaleString('en-US')} reward points</b> on this order! Added once it is delivered.</span>
+              </p>
+            )}
+            {payPalBlocked && (
+              <div className="checkout-error checkout-price-notice" role="alert">
+                <AlertCircle size={15} /> {PAYPAL_MIN_MESSAGE} Use fewer points or turn off store credit to continue.
               </div>
             )}
             {priceNotice && (
@@ -1128,7 +1088,7 @@ function CheckoutPageInner() {
             <button
               className="btn primary checkout-place"
               onClick={handlePlaceOrder}
-              disabled={placing || loadingPreview || !preview || !pricing?.total || !selectedAddressId || !serviceLevel}
+              disabled={placing || giftCardBusy || updatingTotals || payPalBlocked || !preview || !pricing?.total || !selectedAddressId || !serviceLevel}
             >
               {placing ? 'Preparing payment...' : <><Lock size={16} /> Proceed to payment</>}
             </button>

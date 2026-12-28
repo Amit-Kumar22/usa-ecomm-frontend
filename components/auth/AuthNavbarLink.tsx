@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Bell, ChevronDown, Heart, LogOut, MapPin, Package, User, BellRing } from 'lucide-react';
+import { Bell, ChevronDown, Gift, Heart, LogOut, MapPin, Package, PackageOpen, User, BellRing } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
 type MenuPhase = 'closed' | 'open' | 'closing';
@@ -270,6 +270,24 @@ export function AuthNavbarLink() {
           >
             <Heart size={15} />
             <span>Wishlist</span>
+          </Link>
+          <Link
+            href="/account/gift-cards"
+            className="profile-dropdown-item"
+            role="menuitem"
+            onClick={() => setShowDropdown(false)}
+          >
+            <Gift size={15} />
+            <span>Gift Cards</span>
+          </Link>
+          <Link
+            href="/account/subscriptions"
+            className="profile-dropdown-item"
+            role="menuitem"
+            onClick={() => setShowDropdown(false)}
+          >
+            <PackageOpen size={15} />
+            <span>My Subscriptions</span>
           </Link>
           <Link
             href="/account/stock-alerts"

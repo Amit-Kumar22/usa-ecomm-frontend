@@ -1,8 +1,8 @@
 // Maps an AI product draft (ProductDraftResponse) onto the Add Product form.
 //
-// Only the allow-listed fields below can ever reach the form. Prices, cost, stock,
-// weights and expiry are not product-form fields and are never mapped, even if a
-// future response were to include them.
+// Only the allow-listed fields below can ever reach the form. Prices, cost, stock and
+// expiry are never mapped, even if a future response were to include them. Weights and
+// box sizes are estimates that only pre-fill the variant form.
 
 import {
   ALLERGEN_OPTIONS,
@@ -13,7 +13,16 @@ import {
   type ProductType,
 } from '../types/product.types';
 import type { AdminCategory } from '../types/category.types';
-import type { ProductDraftProvider, ProductDraftResponse, ProductDraftVariant } from '../types/product-ai-draft.types';
+import type {
+  ProductDraftComplianceNote,
+  ProductDraftProvider,
+  ProductDraftResponse,
+  ProductDraftSource,
+  ProductDraftStatus,
+  ProductDraftVariant,
+  ProductRewriteField,
+  ProductRewriteRequest,
+} from '../types/product-ai-draft.types';
 import { categoryPath, getCategoryProductType } from './product-categories';
 
 export const NUTRITION_FIELDS = [
@@ -106,9 +115,21 @@ export interface DraftSuggestion {
   kind: SuggestionKind;
   value: SuggestionValue;
   options?: Array<{ value: string; label: string }>;
+  source?: ProductDraftSource;
+}
+
+/** What the AI said about the values it filled, kept with the form until it is closed. */
+export interface AiDraftContext {
+  compliance: ProductDraftComplianceNote[];
+  /** The value as the AI gave it: the marking goes away once the admin changes the field. */
+  sources: Partial<Record<SuggestionKey, { source: ProductDraftSource; value: SuggestionValue }>>;
+  variants: ProductDraftVariant[];
+  weightsEstimated: boolean;
 }
 
 export interface BuiltDraft {
+  compliance: ProductDraftComplianceNote[];
+  weightsEstimated: boolean;
   productType: ProductType | null;
   suggestions: DraftSuggestion[];
   variants: ProductDraftVariant[];
@@ -136,6 +157,34 @@ function nonNegativeInteger(value: unknown): string | null {
 
 function oneOf(value: unknown, options: ReadonlyArray<{ value: string }>): string | null {
   return typeof value === 'string' && options.some((o) => o.value === value) ? value : null;
+}
+
+const SEVERITIES = ['HIGH', 'MEDIUM', 'LOW'] as const;
+
+function complianceNotes(raw: unknown): ProductDraftComplianceNote[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((note) => note && typeof note === 'object' && text(note.message))
+    .map((note) => ({
+      code: text(note.code) ?? '',
+      message: note.message.trim(),
+      severity: SEVERITIES.includes(note.severity) ? note.severity : 'LOW',
+    }))
+    .sort((a, b) => SEVERITIES.indexOf(a.severity) - SEVERITIES.indexOf(b.severity));
+}
+
+/** The source the API gave for a form field; its keys are API field names, and nutrition is one entry. */
+function sourceOf(sources: ProductDraftResponse['fieldSources'], key: SuggestionKey): ProductDraftSource | undefined {
+  if (!sources || typeof sources !== 'object') return undefined;
+  if (key.startsWith('nutrition.')) return sources[key] ?? sources.nutrition;
+  if (key === 'tagsText') return sources.tags;
+  if (key === 'categoryId') return sources.categoryId ?? sources.category;
+  return sources[key] ?? sources[`apparel.${key}`];
+}
+
+function measure(value: unknown, max: number): number | undefined {
+  const rounded = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : 0;
+  return rounded >= 1 && rounded <= max ? rounded : undefined;
 }
 
 /**
@@ -249,13 +298,20 @@ export function buildDraftSuggestions(
           colourHex: productType === 'APPAREL' && typeof v.colourHex === 'string' && /^#[0-9a-f]{6}$/i.test(v.colourHex)
             ? v.colourHex
             : undefined,
+          netWeightG: measure(v.netWeightG, 100000),
+          shippingWeightG: measure(v.shippingWeightG, 100000),
+          lengthMm: measure(v.lengthMm, 2000),
+          widthMm: measure(v.widthMm, 2000),
+          heightMm: measure(v.heightMm, 2000),
         }))
-        .filter((v) => v.name || v.size || v.colour)
+        .filter((v) => v.name || v.size || v.colour || v.netWeightG || v.shippingWeightG)
     : [];
 
   return {
     productType,
-    suggestions,
+    compliance: complianceNotes(response.compliance),
+    weightsEstimated: response.fieldSources?.weights === 'ESTIMATE',
+    suggestions: suggestions.map((s) => ({ ...s, source: s.key === 'productType' ? undefined : sourceOf(response.fieldSources, s.key) })),
     variants,
     warnings,
     generatedBy: text(response.generatedBy) ?? undefined,
@@ -283,6 +339,17 @@ export function wouldOverwrite(form: AiDraftCurrentForm, suggestion: DraftSugges
   }
   if (Array.isArray(current) ? current.length === 0 : !String(current ?? '').trim()) return false;
   return normalized(current) !== normalized(suggestion.value);
+}
+
+export function sameValue(a: SuggestionValue, b: SuggestionValue): boolean {
+  return normalized(a) === normalized(b);
+}
+
+/** How a form field should be marked: only while it still holds the AI's own value. */
+export function markedSource(context: AiDraftContext | null, form: AiDraftCurrentForm, key: SuggestionKey): 'ESTIMATE' | 'LABEL' | null {
+  const entry = context?.sources[key];
+  if (!entry || (entry.source !== 'ESTIMATE' && entry.source !== 'LABEL')) return null;
+  return sameValue(currentValueOf(form, key), entry.value) ? entry.source : null;
 }
 
 export function isEmptySuggestionValue(value: SuggestionValue): boolean {
@@ -323,3 +390,96 @@ export const PRODUCT_DRAFT_PROVIDERS: ReadonlyArray<{ value: ProductDraftProvide
 ];
 
 export const DEFAULT_PRODUCT_DRAFT_PROVIDER: ProductDraftProvider = 'GEMINI';
+
+/** The AIs set up on the server and the one to start with. The default is used only if it is set up. */
+export function draftProviders(status: ProductDraftStatus | null): {
+  options: ReadonlyArray<{ value: ProductDraftProvider; label: string }>;
+  initial: ProductDraftProvider;
+} {
+  const listed = (Array.isArray(status?.providers) ? status.providers : [])
+    .filter((p) => p && PRODUCT_DRAFT_PROVIDERS.some((known) => known.value === p.id))
+    .map((p) => ({ value: p.id, label: p.name?.trim() || p.id }));
+  const options = listed.length ? listed : PRODUCT_DRAFT_PROVIDERS;
+  const wanted = status?.defaultProvider ?? DEFAULT_PRODUCT_DRAFT_PROVIDER;
+  return { options, initial: options.some((o) => o.value === wanted) ? wanted : options[0].value };
+}
+
+/* ---------- Rewriting one field ---------- */
+
+export type RewriteFieldKey = 'name' | 'shortDescription' | 'description' | 'seoTitle' | 'seoDescription' | 'tagsText';
+
+/** `max` is the product API's limit for the field. */
+export const REWRITE_FIELDS: Record<RewriteFieldKey, { field: ProductRewriteField; label: string; max: number }> = {
+  name: { field: 'NAME', label: 'Name', max: 160 },
+  shortDescription: { field: 'SHORT_DESCRIPTION', label: 'Short description', max: 500 },
+  description: { field: 'DESCRIPTION', label: 'Description', max: 20000 },
+  seoTitle: { field: 'SEO_TITLE', label: 'SEO title', max: 160 },
+  seoDescription: { field: 'SEO_DESCRIPTION', label: 'SEO description', max: 320 },
+  tagsText: { field: 'TAGS', label: 'Tags', max: 0 },
+};
+
+export const REWRITE_INSTRUCTION_MAX = 300;
+const DETAILS_MAX = 5000;
+
+/** The rewrite request for a field: the AI uses only these facts, so the rest of the form goes along. */
+export function buildRewriteRequest(
+  key: RewriteFieldKey,
+  form: AiDraftCurrentForm,
+  categoryName: string,
+  provider: ProductDraftProvider,
+): Omit<ProductRewriteRequest, 'instruction'> {
+  const food = form.productType === 'FOOD';
+  const facts: Array<[string, string]> = [
+    ['Brand', form.brand],
+    ['Category', categoryName],
+    ['Origin', form.originPlace],
+    ...(food ? [
+      ['Ingredients', form.ingredients],
+      ['Allergens', form.allergens.join(', ')],
+      ['Shelf life', form.shelfLifeDays ? `${form.shelfLifeDays} days` : ''],
+      ['Storage', form.storageInstructions],
+    ] as Array<[string, string]> : [
+      ['Fabric', form.fabric],
+      ['Fabric composition', form.fabricComposition],
+      ['Work', form.workType],
+      ['Set contents', form.setContents],
+      ['Care', form.careInstructions],
+    ] as Array<[string, string]>),
+    ...(key === 'shortDescription' ? [] : [['Short description', form.shortDescription] as [string, string]]),
+    // Last: it is the longest, so it is what the limit cuts.
+    ...(key === 'description' ? [] : [['Description', form.description] as [string, string]]),
+  ];
+  const details = facts.filter(([, value]) => value.trim()).map(([label, value]) => `${label}: ${value.trim()}`).join('\n').slice(0, DETAILS_MAX);
+  const currentValue = form[key].trim().slice(0, 20000);
+  const productName = form.name.trim().slice(0, 160);
+  return {
+    field: REWRITE_FIELDS[key].field,
+    provider,
+    ...(currentValue ? { currentValue } : {}),
+    ...(details ? { details } : {}),
+    ...(productName ? { productName } : {}),
+    ...(form.productType === 'FOOD' || form.productType === 'APPAREL' ? { productType: form.productType } : {}),
+  };
+}
+
+/** Tags the product API accepts: up to 20, each up to 40 characters. The form splits on commas. */
+export function usableTags(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const tags = raw.map((tag) => (text(tag) ?? '').replace(/,/g, ' ').trim()).filter((tag) => tag && tag.length <= 40);
+  return Array.from(new Set(tags)).slice(0, 20);
+}
+
+export function rewriteErrorMessage(error: unknown): string {
+  const { status, data } = (error ?? {}) as { status?: number; data?: { detail?: unknown } | null };
+  const detail = text(data?.detail);
+  switch (status) {
+    case 401: return 'Your session has expired. Please sign in again to continue.';
+    case 403: return 'AI drafting requires an ADMIN or SUPER_ADMIN account.';
+    case 429: return 'Aaj ki AI limit khatam / AI busy hai, thodi der baad try karein';
+    case 503: return 'AI abhi available nahi hai. Thodi der baad try karein.';
+    case 400: return detail ?? 'AI yeh text nahi likh paya. Instruction badal kar try karein.';
+    default: return error instanceof TypeError
+      ? 'Could not reach the server. Check your connection and try again.'
+      : 'AI se jawab nahi mila. Dobara try karein.';
+  }
+}

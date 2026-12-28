@@ -20,6 +20,8 @@ import type {
   PublicStoreInfo,
 } from '../../types/store.types';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useSubscriptionPlans } from '../../hooks/use-subscription-plans';
+import { SUBSCRIPTIONS_PATH } from '../../lib/subscriptions';
 import { sortPagesBySupportedOrder } from '../../types/page.types';
 
 interface StoreFooterProps {
@@ -46,6 +48,7 @@ export default function StoreFooter({
   initialStore,
 }: StoreFooterProps) {
   const { format, currency: displayCurrency } = useCurrency();
+  const { available: hasSubscriptions } = useSubscriptionPlans();
   const [pages, setPages] = useState<PublicPageSummary[]>(() =>
     Array.isArray(initialPages)
       ? sortPagesBySupportedOrder(initialPages.filter((p) => p.exists === true && p.published === true))
@@ -151,6 +154,8 @@ export default function StoreFooter({
           <div className="footer-col-body">
             <Link href="/shop">All products</Link>
             <Link href="/shop?q=gift%20box">Gift boxes</Link>
+            {hasSubscriptions && <Link href={SUBSCRIPTIONS_PATH}>Subscription boxes</Link>}
+            <Link href="/account/gift-cards">Gift cards</Link>
             <Link href="/account/orders">Track my order</Link>
           </div>
         </div>

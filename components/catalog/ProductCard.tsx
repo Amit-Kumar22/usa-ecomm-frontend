@@ -8,8 +8,10 @@ import NotifyMeButton from '../stock-alerts/NotifyMeButton';
 import { useWishlist } from '../../context/WishlistContext';
 import { useCart } from '../../context/CartContext';
 import type { ProductSummary } from '../../types/product.types';
-import { discountPercent, stockLabel } from '../../lib/catalog';
+import { discountPercent, moneySaved, stockLabel } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
+import { useProductSale } from '../../context/SaleContext';
+import { saleBadgeText } from '../../lib/sales';
 import { usePreorders } from '../../hooks/use-preorders';
 
 export default function ProductCard({
@@ -28,6 +30,8 @@ export default function ProductCard({
   showStock?: boolean;
 }) {
   const discount = discountPercent(product.price, product.compareAtPrice);
+  const sale = useProductSale(product.publicId);
+  const saved = sale ? moneySaved(product.price, product.compareAtPrice) : null;
   const { isWishlisted, toggle } = useWishlist();
   const { items: cartItems } = useCart();
   const { format: formatMoney } = useCurrency();
@@ -87,7 +91,7 @@ export default function ProductCard({
     : product.defaultVariantName || '';
 
   return (
-    <article className="product product-card-template pc">
+    <article className={`product product-card-template pc${sale ? ' is-on-sale' : ''}`}>
       <Link className="product-link" href={`/products/${encodeURIComponent(product.slug)}`}>
         <div className="product-img">
           {product.imageUrl ? (
@@ -98,8 +102,9 @@ export default function ProductCard({
             </div>
           )}
           <div className="product-badges">
+            {sale && <span className="product-badge is-sale">{saleBadgeText(sale)}</span>}
             {badge && <span className={`product-badge ${badge === 'New' ? 'is-new' : ''}`}>{badge}</span>}
-            {!badge && discount > 0 && <span className="sale">-{discount}%</span>}
+            {!sale && !badge && discount > 0 && <span className="sale">-{discount}%</span>}
             {product.veg === true && isFood && <span className="product-badge veg-badge">VEG</span>}
             {product.veg === false && isFood && <span className="product-badge nonveg-badge">NON-VEG</span>}
             {isUnavailable && <span className="product-badge product-unavailable">Unavailable</span>}
@@ -149,6 +154,7 @@ export default function ProductCard({
               <b>{formatMoney(product.price)}</b>
               {discount > 0 && <del>{formatMoney(product.compareAtPrice)}</del>}
             </div>
+            {saved && <small className="product-saved">You save {formatMoney(saved)}</small>}
             {checkingPreorder ? (
               <span className="add is-disabled" aria-hidden="true">Checking…</span>
             ) : preorderOnProductPage ? (

@@ -10,6 +10,8 @@ import type { ProductType } from '../../../types/product.types';
 import type { AdminVariant, VariantRequest } from '../../../types/variant.types';
 import AdminErrorAlert from './AdminErrorAlert';
 import AdminRowActions from '../AdminRowActions';
+import type { ProductDraftVariant } from '../../../types/product-ai-draft.types';
+import aiStyles from './AiProductDraft.module.css';
 
 interface ProductVariantsProps {
   productId: string;
@@ -19,6 +21,9 @@ interface ProductVariantsProps {
   readOnly?: boolean;
   onUpdated: () => Promise<void> | void;
   onNotify?: (message: string) => void;
+  /** From "Fill with AI": pre-fills the add form. Never contains prices. */
+  suggestions?: ProductDraftVariant[];
+  weightsEstimated?: boolean;
 }
 
 interface VariantFormState {
@@ -91,6 +96,22 @@ function toFormState(v: AdminVariant): VariantFormState {
   };
 }
 
+const variantKey = (v: { name?: string | null; size?: string | null; colour?: string | null }, isApparel: boolean) =>
+  (isApparel ? [v.size, v.colour] : [v.name]).map((part) => (part ?? '').toLowerCase().replace(/\s+/g, '')).join('|');
+
+const MEASURES = ['netWeightG', 'shippingWeightG', 'lengthMm', 'widthMm', 'heightMm'] as const;
+
+/** The AI's values for the form; what it does not suggest (SKU, prices) is left as it is. */
+function fromSuggestion(s: ProductDraftVariant): Partial<VariantFormState> {
+  return {
+    name: s.name ?? '',
+    size: s.size ?? '',
+    colour: s.colour ?? '',
+    colourHex: s.colourHex ?? '',
+    ...Object.fromEntries(MEASURES.map((key) => [key, numStr(s[key])])),
+  };
+}
+
 /** Builds the exact VariantRequest body. `previous` is set when updating. */
 function buildVariantPayload(
   form: VariantFormState,
@@ -145,6 +166,8 @@ export default function ProductVariants({
   readOnly = false,
   onUpdated,
   onNotify,
+  suggestions = [],
+  weightsEstimated = false,
 }: ProductVariantsProps) {
   const isApparel = productType === 'APPAREL';
   const { isAdmin } = useAuth();
@@ -164,9 +187,22 @@ export default function ProductVariants({
   const set = <K extends keyof VariantFormState>(key: K, value: VariantFormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
+  // Suggestions that are not variants yet. The first one fills the add form; the admin can switch.
+  const existing = new Set(variants.map((v) => variantKey(v, isApparel)));
+  const openSuggestions = suggestions.filter((s) => !existing.has(variantKey(s, isApparel)));
+  const [suggestion, setSuggestion] = useState<ProductDraftVariant | null>(null);
+  const isGuess = (key: (typeof MEASURES)[number]) => weightsEstimated && !editing && Boolean(suggestion?.[key]) && form[key] === String(suggestion?.[key]);
+  const guessClass = (key: (typeof MEASURES)[number]) => (isGuess(key) ? `field ${aiStyles.estimate}` : 'field');
+
+  const pickSuggestion = (next: ProductDraftVariant) => {
+    setSuggestion(next);
+    setForm((prev) => ({ ...prev, ...fromSuggestion(next) }));
+  };
+
   const openAdd = () => {
     setEditing(null);
-    setForm({ ...emptyForm, sortOrder: String(variants.length) });
+    setForm({ ...emptyForm, sortOrder: String(variants.length), ...(openSuggestions[0] ? fromSuggestion(openSuggestions[0]) : {}) });
+    setSuggestion(openSuggestions[0] ?? null);
     setFormError(null);
     setModalOpen(true);
   };
@@ -378,6 +414,17 @@ export default function ProductVariants({
             <h3>{editing ? `Edit variant: ${editing.name || editing.sku}` : 'Add variant'}</h3>
             <AdminErrorAlert error={formError} />
 
+            {!editing && openSuggestions.length > 0 && (
+              <div className={aiStyles.suggestions} role="group" aria-label="AI suggested variants">
+                <span>✨ AI suggestions:</span>
+                {openSuggestions.map((s, index) => (
+                  <button key={index} type="button" aria-pressed={s === suggestion} onClick={() => pickSuggestion(s)} disabled={saving}>
+                    {[s.name, s.size, s.colour].filter(Boolean).filter((part, i, all) => all.indexOf(part) === i).join(' · ') || `Variant ${index + 1}`}
+                  </button>
+                ))}
+              </div>
+            )}
+
             <div className="product-form-section-title">Identity</div>
             <div className="modal-grid">
               <label className="field">
@@ -476,24 +523,25 @@ export default function ProductVariants({
             </div>
 
             <div className="product-form-section-title">Weight &amp; dimensions</div>
+            {MEASURES.some(isGuess) && <p className={aiStyles.weightNote} role="note">Andaaza hai, parcel tol ke check karein</p>}
             <div className="modal-grid product-variant-dims">
-              <label className="field">
+              <label className={guessClass('netWeightG')}>
                 Net weight (g) *
                 <input type="number" step="1" min="1" value={form.netWeightG} onChange={(e) => set('netWeightG', e.target.value)} placeholder="500" required />
               </label>
-              <label className="field">
+              <label className={guessClass('shippingWeightG')}>
                 Shipping weight (g) *
                 <input type="number" step="1" min="1" value={form.shippingWeightG} onChange={(e) => set('shippingWeightG', e.target.value)} placeholder="560" required />
               </label>
-              <label className="field">
+              <label className={guessClass('lengthMm')}>
                 Length (mm)
                 <input type="number" step="1" min="1" value={form.lengthMm} onChange={(e) => set('lengthMm', e.target.value)} placeholder="220" />
               </label>
-              <label className="field">
+              <label className={guessClass('widthMm')}>
                 Width (mm)
                 <input type="number" step="1" min="1" value={form.widthMm} onChange={(e) => set('widthMm', e.target.value)} placeholder="150" />
               </label>
-              <label className="field">
+              <label className={guessClass('heightMm')}>
                 Height (mm)
                 <input type="number" step="1" min="1" value={form.heightMm} onChange={(e) => set('heightMm', e.target.value)} placeholder="80" />
               </label>

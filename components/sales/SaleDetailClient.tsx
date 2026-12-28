@@ -1,34 +1,39 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Zap } from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
 import ProductCard from '../catalog/ProductCard';
 import { ProductSkeleton } from '../catalog/ProductGrid';
-import SaleCountdown from './SaleCountdown';
-import { publicSaleService } from '../../services/public/public-sale.service';
+import SaleBanner from './SaleBanner';
+import SaleCelebration from './SaleCelebration';
+import { SaleBadge } from './SaleCard';
+import SaleCountdown, { SaleDates } from './SaleCountdown';
+import { useSale } from '../../hooks/use-sales';
 import { resolveSaleProducts } from '../../lib/sale-products';
-import { percentOffLabel } from '../../lib/sales';
+import { isNewYearSale, percentOffLabel, saleCountLabel, salePhase } from '../../lib/sales';
 import type { ProductSummary } from '../../types/product.types';
 import type { Sale } from '../../types/sale.types';
 
 const BATCH = 12;
 
 export default function SaleDetailClient({ initialSale }: { initialSale: Sale }) {
-  const [sale, setSale] = useState<Sale>(initialSale);
-  const [gone, setGone] = useState(false);
+  const { sale, gone: removed } = useSale(initialSale);
+  const phase = salePhase(sale);
+  const gone = removed || phase === 'ended';
   const items = sale.products ?? [];
   const [shown, setShown] = useState(BATCH);
   const [cards, setCards] = useState<Array<ProductSummary | null>>([]);
   const [loadingCards, setLoadingCards] = useState(true);
-  const upcoming = String(sale.status).toUpperCase() === 'SCHEDULED';
+  const off = gone ? '' : percentOffLabel(sale.percentOff);
+  const newYear = isNewYearSale(sale);
+  const upcoming = phase === 'upcoming';
+  // Product prices follow the sale's state, so cards are fetched again when any of this changes.
+  const version = [sale.saleId, gone ? 'ENDED' : sale.status, sale.percentOff].join(':');
 
   useEffect(() => {
-    setSale(initialSale);
     setShown(BATCH);
     setCards([]);
-    setGone(false);
   }, [initialSale]);
 
   // Resolve the visible products into full cards (price, image, add to cart).
@@ -38,25 +43,15 @@ export default function SaleDetailClient({ initialSale }: { initialSale: Sale })
     const slice = items.slice(0, shown);
     if (slice.length === 0) { setLoadingCards(false); return; }
     setLoadingCards(true);
-    resolveSaleProducts(slice).then((list) => {
+    resolveSaleProducts(slice, version).then((list) => {
       if (mine !== seq.current) return;
       setCards(list);
       setLoadingCards(false);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sale, shown]);
+  }, [sale, version, shown]);
 
-  // At zero, re-read the sale: a started sale now shows sale prices; an ended one is gone (404).
-  const refreshTimer = useRef<number | null>(null);
-  const handlePhaseChange = useCallback(() => {
-    if (refreshTimer.current) window.clearTimeout(refreshTimer.current);
-    refreshTimer.current = window.setTimeout(() => {
-      publicSaleService.getPublicSaleBySlug(initialSale.slug)
-        .then((next) => { if (next?.slug) setSale(next); })
-        .catch((err: unknown) => { if ((err as { status?: unknown })?.status === 404) setGone(true); });
-    }, 5000);
-  }, [initialSale.slug]);
-  useEffect(() => () => { if (refreshTimer.current) window.clearTimeout(refreshTimer.current); }, []);
+  useEffect(() => () => { seq.current += 1; }, []);
 
   const visible = cards.filter((c): c is ProductSummary => Boolean(c));
   const pendingCount = Math.min(shown, items.length);
@@ -73,30 +68,32 @@ export default function SaleDetailClient({ initialSale }: { initialSale: Sale })
       </nav>
 
       <section className="wrap sales-page-body">
-        <header className={`sale-hero${sale.bannerUrl ? ' has-banner' : ''}`}>
-          {sale.bannerUrl && (
-            <div className="sale-hero-banner">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={sale.bannerUrl} alt={sale.name} />
-            </div>
-          )}
+        {!gone && !upcoming && <SaleCelebration saleId={sale.saleId || sale.slug} newYear={newYear} />}
+        <header className={`sale-hero is-${gone ? 'ended' : phase}${sale.bannerUrl ? ' has-banner' : ''}${newYear && !gone ? ' is-new-year' : ''}`}>
+          {sale.bannerUrl && <div className="sale-hero-banner"><SaleBanner src={sale.bannerUrl} alt={sale.name} /></div>}
           <div className="sale-hero-text">
-            <span className="sale-card-kicker">{gone ? 'Sale ended' : upcoming ? 'Coming soon' : 'Live now'}</span>
-            <h1>{sale.name}</h1>
-            {percentOffLabel(sale.percentOff) && <span className="sale-hero-off"><Zap size={16} /> {percentOffLabel(sale.percentOff)} selected products</span>}
+            <div className="sale-hero-title">
+              <h1>{!gone && !upcoming && <span aria-hidden="true">{newYear ? '🎉' : '🔥'} </span>}<span className="sale-hero-name">{sale.name}</span></h1>
+              <SaleBadge phase={gone ? 'ended' : phase} />
+            </div>
             {sale.description && <p>{sale.description}</p>}
-            {gone ? (
-              <div className="sale-countdown is-full is-ended" role="status">Sale ended</div>
-            ) : (
-              <SaleCountdown sale={sale} variant="full" onPhaseChange={handlePhaseChange} />
-            )}
+            <SaleDates sale={sale} />
             {upcoming && !gone && <p className="sale-hero-note">Prices shown are today’s; the discount applies once the sale starts.</p>}
             {gone && <p className="sale-hero-note">This sale is over. <Link href="/sales">See other sales</Link></p>}
           </div>
+          {!gone && (
+            <div className="sale-hero-side">
+              {off && <span className="sale-off is-big">{off}</span>}
+              <SaleCountdown sale={sale} />
+            </div>
+          )}
         </header>
 
         <section className="sales-group" aria-labelledby="sale-products-title">
-          <h2 id="sale-products-title">Products in this sale ({items.length})</h2>
+          <div className="sale-products-head">
+            <h2 id="sale-products-title">{gone ? 'Products from this sale' : upcoming ? 'Coming to this sale' : 'Shop Deals'}</h2>
+            <span>{saleCountLabel(sale)}</span>
+          </div>
           {items.length === 0 ? (
             <p className="muted">Products will be added soon.</p>
           ) : (
