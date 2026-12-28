@@ -8,6 +8,7 @@ import ProductGrid from './ProductGrid';
 import { HomeComboOffers } from '../combos/ComboOffers';
 import HomeSales from '../sales/HomeSales';
 import HomeSubscriptions from '../subscriptions/HomeSubscriptions';
+import RecentlyViewedSection from '../recently-viewed/RecentlyViewedSection';
 import { publicProductService } from '../../services/public/public-product.service';
 import { bannerLink, categoryHref, collectionHref, moneyNumber } from '../../lib/catalog';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -311,6 +312,11 @@ export default function HomeClient() {
           />
         </div>
       </section>
+
+      {/* The slider's compact cards are styled for the product page. */}
+      <div className="wrap product-page home-recently-viewed">
+        <RecentlyViewedSection />
+      </div>
 
       <HomeSubscriptions />
 

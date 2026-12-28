@@ -156,7 +156,7 @@ export default function StoreFooter({
             <Link href="/shop?q=gift%20box">Gift boxes</Link>
             {hasSubscriptions && <Link href={SUBSCRIPTIONS_PATH}>Subscription boxes</Link>}
             <Link href="/account/gift-cards">Gift cards</Link>
-            <Link href="/account/orders">Track my order</Link>
+            <Link href="/track-order">Track Order</Link>
           </div>
         </div>
 

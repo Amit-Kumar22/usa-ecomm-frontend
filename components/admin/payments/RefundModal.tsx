@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
 import type { AdminPayment } from '../../../types/payment.types';
 import { adminPaymentService } from '../../../services/admin/admin-payment.service';
+import RefundLimitNotice from '../refunds/RefundLimitNotice';
+import { useRefundLimit } from '../../../hooks/use-refund-limit';
+import { refundLimitError, refundRoleLimitMessage } from '../../../lib/refund-limit';
 import {
   formatMoney,
   getRefundEligibility,
@@ -24,6 +27,12 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
   const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const submittingRef = useRef(false);
+  /** Kept while the outcome of a request is unknown, so sending it again cannot refund twice. */
+  const attemptRef = useRef<{ key: string; body: string } | null>(null);
+  const roleLimit = useRefundLimit(Boolean(payment));
+  const limitReady = roleLimit.status === 'ready';
+  const denied = roleLimit.status === 'denied';
 
   useEffect(() => {
     if (!payment) return;
@@ -32,6 +41,7 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
     setReason('');
     setSubmitting(false);
     setError('');
+    attemptRef.current = null;
   }, [payment]);
 
   if (!payment) return null;
@@ -42,8 +52,13 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
   const remainingMoney = { amount: (remainingMinor / 100).toFixed(2), amountMinor: remainingMinor, currency };
   const capturedMoney = payment.capturedAmount ?? payment.amount;
 
+  const partialMinor = amount.trim() ? Math.round(Number(amount) * 100) : null;
+  const limitError = eligibility.eligible
+    ? refundLimitError(mode === 'partial' ? partialMinor : remainingMinor, currency, roleLimit.limit)
+    : '';
+
   const submit = async () => {
-    if (submitting) return;
+    if (submittingRef.current || !limitReady || limitError) return;
     if (!eligibility.eligible) {
       setError(eligibility.reason);
       return;
@@ -76,15 +91,20 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
       return;
     }
 
+    const body = JSON.stringify(payload);
+    const key = attemptRef.current?.body === body ? attemptRef.current.key : newIdempotencyKey();
+    attemptRef.current = { key, body };
+    submittingRef.current = true;
     setSubmitting(true);
     setError('');
     try {
       const refund = await adminPaymentService.refund(
         payment.orderId,
         payload,
-        newIdempotencyKey(),
+        key,
         token,
       );
+      attemptRef.current = null;
       const status = refund?.status || 'PENDING';
       const ok = status !== 'FAILED' && status !== 'CANCELLED';
       const message =
@@ -97,8 +117,17 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
               : 'Refund submitted. It is now pending PayPal confirmation.';
       onResult(message, ok);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Failed to submit refund.');
+      const status = (err as { status?: unknown } | null)?.status;
+      if (typeof status === 'number' && status < 500) attemptRef.current = null;
+      const aboveLimit = refundRoleLimitMessage(err);
+      if (aboveLimit) {
+        setError(aboveLimit);
+        // The limit shown did not match the server's, so read it again.
+        roleLimit.reload();
+      } else if (status === 403) setError('You do not have permission to refund this order.');
+      else setError(err instanceof Error ? err.message : 'Failed to submit refund.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -132,24 +161,26 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
           </div>
         )}
 
-        <div className="refund-options">
+        {!denied && <div className="refund-options">
           <label className={`refund-option ${mode === 'full' ? 'selected' : ''}`}>
-            <input type="radio" name="refund-mode" checked={mode === 'full'} onChange={() => setMode('full')} disabled={submitting} />
+            <input type="radio" name="refund-mode" checked={mode === 'full'} onChange={() => { setMode('full'); setError(''); }} disabled={submitting} />
             <span>
               <b>Full Refund</b>
               <small>Refund all {formatMoney(remainingMoney)}. Unshipped stock is returned.</small>
             </span>
           </label>
           <label className={`refund-option ${mode === 'partial' ? 'selected' : ''}`}>
-            <input type="radio" name="refund-mode" checked={mode === 'partial'} onChange={() => setMode('partial')} disabled={submitting} />
+            <input type="radio" name="refund-mode" checked={mode === 'partial'} onChange={() => { setMode('partial'); setError(''); }} disabled={submitting} />
             <span>
               <b>Partial Refund</b>
               <small>Enter a custom amount. Stock is not changed.</small>
             </span>
           </label>
-        </div>
+        </div>}
 
-        {mode === 'partial' && (
+        <RefundLimitNotice state={roleLimit} />
+
+        {!denied && mode === 'partial' && (
           <label className="field" style={{ marginBottom: 14 }}>
             <span>Refund Amount ({currency})</span>
             <input
@@ -165,7 +196,9 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
           </label>
         )}
 
-        <label className="field" style={{ marginBottom: 14 }}>
+        {limitError && <p className="refund-limit-error" role="alert">{limitError}</p>}
+
+        {!denied && <label className="field" style={{ marginBottom: 14 }}>
           <span>Reason</span>
           <textarea
             rows={3}
@@ -177,15 +210,15 @@ export default function RefundModal({ payment, token, onClose, onResult }: Refun
             style={{ resize: 'vertical', minHeight: 70 }}
           />
           <small className="field-hint">{reason.length}/255 · This reason is shown to the customer by PayPal.</small>
-        </label>
+        </label>}
 
-        {error && <div className="auth-error" style={{ marginBottom: 14 }}>{error}</div>}
+        {error && <div className="auth-error" style={{ marginBottom: 14 }} role="alert">{error}</div>}
 
         <div className="modal-actions">
-          <button data-modal-close type="button" className="btn ghost" onClick={onClose} disabled={submitting}>Cancel</button>
-          <button type="button" className="btn primary" onClick={submit} disabled={submitting || !eligibility.eligible}>
+          <button data-modal-close type="button" className="btn ghost" onClick={onClose} disabled={submitting}>{denied ? 'Close' : 'Cancel'}</button>
+          {!denied && <button type="button" className="btn primary" onClick={submit} disabled={submitting || !limitReady || !eligibility.eligible || Boolean(limitError)}>
             {submitting ? 'Submitting…' : mode === 'full' ? 'Refund Full Amount' : 'Submit Partial Refund'}
-          </button>
+          </button>}
         </div>
       </div>
     </div>

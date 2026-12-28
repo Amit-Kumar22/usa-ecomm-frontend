@@ -17,13 +17,15 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../../../../context/AuthContext';
+import { CustomerOrderStatusBadge, OrderVerificationNote } from '../../../../components/orders/CustomerOrderStatus';
+import GiftDetails from '../../../../components/orders/GiftDetails';
 import OrderIssuesSection from '../../../../components/orders/issues/OrderIssuesSection';
 import { OrderReturnsSection, ReturnRequestModal } from '../../../../components/orders/returns/OrderReturns';
 import { formatShipsOn } from '../../../../hooks/use-preorders';
 import { useOrderReturns } from '../../../../hooks/use-order-returns';
 import { issueReportingWindow } from '../../../../lib/issues';
 import { moneyMinorUnits } from '../../../../lib/currency';
-import { humanizeOrderStatus, orderStatusTone, paymentStatusTone, safeTrackingUrl } from '../../../../lib/orders';
+import { customerOrderStatusLabel, humanizeOrderStatus, isOrderVerifying, paymentStatusTone, safeTrackingUrl } from '../../../../lib/orders';
 import { useCurrency } from '../../../../context/CurrencyContext';
 import { checkoutErrorCode } from '../../../../services/checkout.service';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../../services/order.service';
@@ -445,7 +447,12 @@ export default function OrderDetailsPage() {
       setReturnOpen(true);
     }
   }, [returnRequested, returnsState.loading, returnsState.policy, returnsState.eligibility, order, currentStatus]);
-  const activeStage = progressStages.findIndex((stage) => stage.statuses.includes(currentStatus));
+  // While an order is being verified, keep showing the last stage it reached.
+  const activeStage = isOrderVerifying(currentStatus)
+    ? progressStages.reduce((last, stage, index) => (
+      timeline.some((entry) => stage.statuses.includes((entry.status || '').toUpperCase())) ? index : last
+    ), -1)
+    : progressStages.findIndex((stage) => stage.statuses.includes(currentStatus));
   const trackingShipment = detail?.shipments?.find((shipment) => shipment.trackingNumber || shipment.trackingUrl);
   const shipments = Array.isArray(detail?.shipments) ? detail?.shipments ?? [] : [];
   const paymentStatus = (order?.paymentStatus || '').toUpperCase();
@@ -614,9 +621,7 @@ export default function OrderDetailsPage() {
               {order.deliveryEstimate?.label && <span> · {order.deliveryEstimate.label}</span>}
             </p>
             <div className="orders-detail-status-badges">
-              <span className={`badge ${orderStatusTone(order.status)}`} title="Order status: where your order is">
-                Order: {humanizeOrderStatus(order.status)}
-              </span>
+              <CustomerOrderStatusBadge status={order.status} prefix="Order: " title="Order status: where your order is" />
               <span className={`badge ${paymentStatusTone(order.paymentStatus)}`} title="Payment status: how much was paid or refunded">
                 Payment: {humanizeOrderStatus(order.paymentStatus)}
               </span>
@@ -659,6 +664,7 @@ export default function OrderDetailsPage() {
             )}
           </div>
         </div>
+        <OrderVerificationNote status={order.status} showTitle />
         {error && <div className="auth-error orders-inline-error" role="alert">{error}</div>}
         {reportingWindow.expired && (
           <p className="orders-report-closed-note" id="order-report-closed" role="note">
@@ -715,7 +721,7 @@ export default function OrderDetailsPage() {
                 const when = formatTrackingDateTime(entry.at);
                 return (
                   <li key={`${entry.status || 'status'}-${entry.at || index}`}>
-                    <strong>{humanizeOrderStatus(entry.status)}</strong>
+                    <strong>{customerOrderStatusLabel(entry.status)}</strong>
                     {when && <time dateTime={entry.at || undefined}>{when.date} · {when.time}</time>}
                   </li>
                 );
@@ -749,6 +755,8 @@ export default function OrderDetailsPage() {
             totalLabel={paymentStatus === 'PAID' ? 'Total paid' : 'Total'}
           />
         </section>
+
+        <GiftDetails gift={order.gift} className="account-card orders-section orders-gift-section" />
 
         {shipments.length > 0 && (
           <section className="account-card orders-section orders-shipments-section">

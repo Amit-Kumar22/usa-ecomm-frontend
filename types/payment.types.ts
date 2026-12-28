@@ -16,6 +16,7 @@ export interface PaymentStatus {
   confirming?: boolean;
   orderId?: string;
   orderNumber?: string;
+  orderPaymentStatus?: OrderPaymentStatusValue;
   orderStatus?: string;
   payable?: boolean;
   payableUntil?: string;
@@ -68,7 +69,8 @@ export type OrderReviewReasonValue =
   | 'DUPLICATE_PAYMENT'
   | 'REFUNDED_IN_PAYPAL'
   | 'REFUND_FAILED'
-  | 'CHARGEBACK';
+  | 'CHARGEBACK'
+  | 'FRAUD_RISK';
 
 export type RefundStatusValue = 'PENDING' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
 

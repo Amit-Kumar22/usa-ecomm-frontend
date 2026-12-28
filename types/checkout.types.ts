@@ -1,4 +1,5 @@
 import type { Money } from './category.types';
+import type { OrderGift } from './order.types';
 
 export type { Address, AddressFormErrors, AddressRequest, AddressType } from './address.types';
 
@@ -125,12 +126,32 @@ export interface CheckoutPreview {
   shippingOptions?: ShippingOption[];
 }
 
+/** Longest gift message the API accepts. */
+export const GIFT_MESSAGE_MAX_LENGTH = 300;
+
+/** Sends the order as a gift — GiftOptions (OpenAPI). The packing list then shows no prices. */
+export interface GiftOptions {
+  /** Plain text for the recipient, printed on the packing list. */
+  message?: string;
+  /** Free gift wrapping; server default false. */
+  wrap?: boolean;
+}
+
+/** What the customer chose in "Is this a gift?"; giftRequest() turns it into the request. */
+export interface GiftChoice {
+  isGift: boolean;
+  message: string;
+  wrap: boolean;
+}
+
 /** POST /api/v1/orders — CreateOrderRequest (OpenAPI). */
 export interface CreateOrderRequest {
   addressId: string;
   couponCode?: string;
   /** pricing.total.amount from the preview the customer accepted; refused (409) if it changed. */
   expectedTotal: number;
+  /** Omitted when the order is not a gift. */
+  gift?: GiftOptions;
   /** Loyalty points to use; see rewards.maxRedeemablePoints in the preview. */
   redeemPoints?: number;
   serviceLevel: 'STANDARD' | 'EXPRESS';
@@ -149,6 +170,8 @@ export interface Order {
   couponCode?: string;
   createdAt?: string;
   deliveryEstimate?: DeliveryEstimate;
+  /** Set when the order is a gift. */
+  gift?: OrderGift | null;
   incoterm?: string;
   items?: OrderItem[];
   orderNumber?: string;

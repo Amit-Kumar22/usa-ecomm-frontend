@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Box, Loader2 } from 'lucide-react';
+import WarehouseGiftNotice from './WarehouseGiftNotice';
 import { useAuth } from '../../../context/AuthContext';
 import { errorMessage, pickingProgress } from '../../../lib/warehouse';
 import { warehouseService } from '../../../services/warehouse.service';
@@ -81,6 +82,8 @@ export default function WarehousePackingCard({ order, notify, onUpdated }: Wareh
       <p className="warehouse-note" style={{ marginTop: 0, marginBottom: 8 }}>
         Carrier: <strong>{shipment?.carrier || 'Not booked yet'}</strong> · Provider: <strong>{shipment?.provider || '—'}</strong>
       </p>
+
+      <WarehouseGiftNotice gift={order.gift} compact />
 
       {!pickingDone && (
         <div className="warehouse-callout warning">

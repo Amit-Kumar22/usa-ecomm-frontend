@@ -3,6 +3,7 @@
 import React, { useEffect } from 'react';
 import { AlertTriangle, CreditCard, History, Package, ReceiptText, Undo2, X } from 'lucide-react';
 import type { AdminPayment } from '../../../types/payment.types';
+import { reviewReasonLabel } from '../../../lib/admin-orders';
 import {
   formatDateTime,
   formatMoney,
@@ -80,7 +81,7 @@ export default function PaymentDetailsDrawer({ payment, onClose, onRefund }: Pay
               <AlertTriangle size={18} />
               <div>
                 <b>Order requires review</b>
-                <span>{humanizeStatus(payment.orderReviewReason)}</span>
+                <span>{reviewReasonLabel(payment.orderReviewReason)}</span>
               </div>
             </div>
           )}
@@ -125,7 +126,7 @@ export default function PaymentDetailsDrawer({ payment, onClose, onRefund }: Pay
               <Field label="Order Number">{payment.orderNumber}</Field>
               <Field label="Order Payment Status"><Badge tone={orderPaymentStatusTone(payment.orderPaymentStatus)}>{humanizeStatus(payment.orderPaymentStatus)}</Badge></Field>
               <Field label="Order Status"><Badge tone={orderStatusTone(payment.orderStatus)}>{humanizeStatus(payment.orderStatus)}</Badge></Field>
-              <Field label="Order Review Reason">{payment.orderReviewReason ? humanizeStatus(payment.orderReviewReason) : 'None'}</Field>
+              <Field label="Order Review Reason">{payment.orderReviewReason ? reviewReasonLabel(payment.orderReviewReason) : 'None'}</Field>
               <Field label="Settles Order">{payment.settlesOrder === true ? 'Yes' : payment.settlesOrder === false ? 'No' : '—'}</Field>
             </div>
           </section>

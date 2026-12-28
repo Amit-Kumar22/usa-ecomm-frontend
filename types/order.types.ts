@@ -83,10 +83,18 @@ export interface OrderPayment {
   orderNumber?: string | null;
 }
 
+/** OrderGift (OpenAPI): the gift options an order was placed with. */
+export interface OrderGift {
+  message?: string | null;
+  wrap?: boolean | null;
+}
+
 export interface Order {
   couponCode?: string | null;
   createdAt?: string | null;
   deliveryEstimate?: DeliveryEstimate | null;
+  /** Set when the order is a gift. */
+  gift?: OrderGift | null;
   incoterm?: string | null;
   items?: OrderItem[] | null;
   orderNumber?: string | null;
@@ -122,6 +130,35 @@ export interface OrderShipment {
   status?: string | null;
   trackingNumber?: string | null;
   trackingUrl?: string | null;
+}
+
+/** GuestTrackRequest (OpenAPI): both must match the order. */
+export interface GuestTrackRequest {
+  email: string;
+  orderNumber: string;
+}
+
+export interface GuestOrderTrackingItem {
+  productName?: string | null;
+  quantity?: number | null;
+  variantName?: string | null;
+}
+
+/**
+ * GuestOrderTracking (OpenAPI), minus shipToCity and shipToState: the public
+ * tracking page never shows where an order is going.
+ */
+export interface GuestOrderTracking {
+  deliveryEstimate?: DeliveryEstimate | null;
+  itemCount?: number | null;
+  items?: GuestOrderTrackingItem[] | null;
+  orderNumber: string;
+  placedAt?: string | null;
+  /** Parcels that have been sent, oldest first. */
+  shipments?: Pick<OrderShipment, 'carrier' | 'deliveredAt' | 'kind' | 'shipmentId' | 'shippedAt' | 'status' | 'trackingNumber' | 'trackingUrl'>[] | null;
+  status: string;
+  /** Status changes, oldest first. */
+  timeline?: OrderTimelineEvent[] | null;
 }
 
 export interface OrderDetailsResponse {

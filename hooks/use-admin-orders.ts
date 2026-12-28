@@ -29,8 +29,7 @@ export interface UseAdminOrdersResult {
   hasActiveFilters: boolean;
   sortField: OrderSortField;
   sortDirection: OrderSortDirection;
-  setSortField: (field: OrderSortField) => void;
-  setSortDirection: (direction: OrderSortDirection) => void;
+  setSort: (field: OrderSortField, direction: OrderSortDirection) => void;
   toggleSort: (field: OrderSortField) => void;
   page: number;
   size: number;
@@ -38,6 +37,7 @@ export interface UseAdminOrdersResult {
   setSize: (size: number) => void;
   refresh: () => void;
   setStatus: (status: OrderFilterValues['status']) => void;
+  setFlaggedOnly: (flaggedOnly: boolean) => void;
 }
 
 const EMPTY_META = { page: 0, size: 20, totalElements: 0, totalPages: 0 };
@@ -61,13 +61,12 @@ function hasAnyFilter(values: OrderFilterValues): boolean {
 }
 
 /**
- * The sort sent to the API: the chosen column, then newest first (and order number) as
- * tie-breakers so rows with equal values keep a stable order across pages.
+ * The sort sent to the API: the chosen column, then newest first for columns where rows can
+ * share a value, so they keep a stable order across pages.
  */
 function buildSort(field: OrderSortField, direction: OrderSortDirection): string[] {
   const sort = [`${field},${direction}`];
-  if (field !== 'createdAt') sort.push('createdAt,DESC');
-  if (field !== 'orderNumber') sort.push('orderNumber,DESC');
+  if (field === 'totalMinor' || field === 'updatedAt') sort.push('createdAt,DESC');
   return sort;
 }
 
@@ -146,27 +145,15 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
     setPageState(0);
   }, []);
 
-  const setSortField = useCallback((field: OrderSortField) => {
+  const setSort = useCallback((field: OrderSortField, direction: OrderSortDirection) => {
     setSortFieldState(field);
-    setPageState(0);
-  }, []);
-
-  const setSortDirection = useCallback((direction: OrderSortDirection) => {
     setSortDirectionState(direction);
     setPageState(0);
   }, []);
 
   const toggleSort = useCallback((field: OrderSortField) => {
-    setSortFieldState((currentField) => {
-      if (currentField !== field) {
-        setSortDirectionState('DESC');
-        return field;
-      }
-      setSortDirectionState((direction) => (direction === 'DESC' ? 'ASC' : 'DESC'));
-      return currentField;
-    });
-    setPageState(0);
-  }, []);
+    setSort(field, field === sortField && sortDirection === 'DESC' ? 'ASC' : 'DESC');
+  }, [setSort, sortField, sortDirection]);
 
   const setPage = useCallback((next: number) => {
     setPageState(Math.max(0, next));
@@ -185,6 +172,14 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
     setApplied(next);
     setPageState(0);
   }, [draft]);
+
+  // Applies straight away, on top of the filters already applied; anything still being typed stays a draft.
+  const setFlaggedOnly = useCallback((flaggedOnly: boolean) => {
+    const flagged = flaggedOnly ? 'true' : '';
+    setDraft((current) => ({ ...current, flagged }));
+    setApplied((current) => ({ ...current, flagged }));
+    setPageState(0);
+  }, []);
 
   const meta = useMemo(
     () => ({
@@ -209,8 +204,7 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
     hasActiveFilters: hasAnyFilter(applied),
     sortField,
     sortDirection,
-    setSortField,
-    setSortDirection,
+    setSort,
     toggleSort,
     page,
     size,
@@ -218,6 +212,7 @@ export function useAdminOrders(initialSize = 20): UseAdminOrdersResult {
     setSize,
     refresh,
     setStatus,
+    setFlaggedOnly,
   };
 }
 

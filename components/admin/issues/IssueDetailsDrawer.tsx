@@ -4,9 +4,12 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import IssuePhotoGallery from './IssuePhotoGallery';
+import RefundLimitNotice from '../refunds/RefundLimitNotice';
 import OrderTimeline from '../../orders/OrderTimeline';
 import { useAdminOrderDetail } from '../../../hooks/use-admin-orders';
 import { useIssueRefundable } from '../../../hooks/use-issues';
+import { useRefundLimit } from '../../../hooks/use-refund-limit';
+import { refundLimitError } from '../../../lib/refund-limit';
 import { useStaffNames } from '../../../hooks/use-staff-names';
 import { formatMoney } from '../../../lib/payments';
 import {
@@ -215,7 +218,11 @@ function IssueDetail({
   const report = issue.issue;
   const items = report.items ?? [];
   const open = report.status === 'OPEN';
-  const actions = canDecide ? issueActionsFor(report) : [];
+  const allActions = canDecide ? issueActionsFor(report) : [];
+  const canRefund = open && allActions.includes('refund');
+  const roleLimit = useRefundLimit(canRefund);
+  // Without refund permission only the other decisions are offered.
+  const actions = roleLimit.status === 'denied' ? allActions.filter((action) => action !== 'refund') : allActions;
   const orderDetail = useAdminOrderDetail(issue.orderId || null);
   const staffName = useStaffNames([issue.decidedBy]);
   const adminOrder = orderDetail.order;
@@ -226,6 +233,9 @@ function IssueDetail({
   const [note, setNote] = useState('');
   const [amountError, setAmountError] = useState('');
   const [noteError, setNoteError] = useState('');
+  const typedAmount = parseRefundAmount(amount).amount;
+  const limitError = refundLimitError(typedAmount === undefined ? null : Math.round(typedAmount * 100), refundable.currency, roleLimit.limit);
+  const amountMessage = amountError || limitError;
 
   useEffect(() => {
     setAmount('');
@@ -245,6 +255,7 @@ function IssueDetail({
     let nextAmountError = '';
     let refundAmount: number | undefined;
     if (action === 'refund') {
+      if (roleLimit.status !== 'ready') return;
       const parsed = parseRefundAmount(amount);
       refundAmount = parsed.amount;
       if (parsed.error) nextAmountError = parsed.error;
@@ -256,7 +267,7 @@ function IssueDetail({
         && Math.round(refundAmount * 100) > refundable.remainingMinor
       ) {
         nextAmountError = `The most that can still be refunded is ${money(refundable.remainingMinor)}.`;
-      }
+      } else nextAmountError = limitError;
     }
     setNoteError(nextNoteError);
     setAmountError(nextAmountError);
@@ -346,14 +357,15 @@ function IssueDetail({
             <p className="issue-detail-note">{report.resolutionNote || 'No resolution note was provided.'}</p>
             <small className="muted">Decisions are final; no further action is available.</small>
           </div>
-        ) : actions.length === 0 ? (
+        ) : allActions.length === 0 ? (
           <p className="muted issue-detail-readonly">
             Waiting for a decision. Decisions can be made by Admin, Super Admin and Support.
           </p>
         ) : (
           <>
+            {canRefund && <RefundLimitNotice state={roleLimit} />}
             {actions.includes('refund') && (
-              <label className={`issue-detail-field ${amountError ? 'has-error' : ''}`}>
+              <label className={`issue-detail-field ${amountMessage ? 'has-error' : ''}`}>
                 <span>Refund amount ({refundable.currency})</span>
                 <input
                   type="number"
@@ -368,8 +380,8 @@ function IssueDetail({
                   }}
                   placeholder="0.00"
                 />
-                <small className={amountError ? 'shipping-field-error' : 'muted'}>
-                  {amountError || (refundable.loading
+                <small className={amountMessage ? 'shipping-field-error' : 'muted'}>
+                  {amountMessage || (refundable.loading
                     ? 'Checking the refundable balance…'
                     : refundable.remainingMinor !== null
                       ? <>Refundable on this order: <b>{money(refundable.remainingMinor)}</b>{' '}
@@ -418,6 +430,7 @@ function IssueDetail({
                   key={action}
                   className={`btn ${index === 0 ? 'primary' : 'ghost'} issue-decision-btn`}
                   onClick={() => decide(action)}
+                  disabled={action === 'refund' && roleLimit.status !== 'ready'}
                 >
                   {ACTION_LABELS[action]}
                 </button>

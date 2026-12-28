@@ -4,8 +4,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ArrowLeft, ChevronRight, Heart, Minus, Plus, ShoppingBag, Star, UtensilsCrossed, Shirt, ShoppingBag as BagIcon } from 'lucide-react';
-import ProductGrid from './ProductGrid';
 import BoughtTogetherSection from './BoughtTogetherSection';
+import ProductSlider from './ProductSlider';
+import RecentlyViewedSection from '../recently-viewed/RecentlyViewedSection';
 import ProductReviewsSection from '../reviews/ProductReviewsSection';
 import ProductQuestionsSection from '../questions/ProductQuestionsSection';
 import ProductImageLightbox from './ProductImageLightbox';
@@ -21,6 +22,7 @@ import { saleBadgeText } from '../../lib/sales';
 import { useCart } from '../../context/CartContext';
 import { useWishlist } from '../../context/WishlistContext';
 import { useStockAlerts } from '../../context/StockAlertContext';
+import { useRecordProductView } from '../../context/RecentlyViewedContext';
 import {
   categoryHref,
   clampQuantity,
@@ -187,9 +189,16 @@ export default function ProductDetailClient({
   const { items } = useCart();
   const { format: formatMoney } = useCurrency();
   const { isWishlisted, toggle } = useWishlist();
+  useRecordProductView(product.slug);
   const { activeAlertFor } = useStockAlerts();
   const wishlisted = isWishlisted(product.publicId);
   const productPath = `/products/${encodeURIComponent(product.slug)}`;
+
+  // The API's order (same category, shared tags, then popular) is kept as it is.
+  const relatedProducts = useMemo(
+    () => (related || []).filter((item) => item?.slug && item.slug !== product.slug).slice(0, 8),
+    [related, product.slug],
+  );
 
   const variants = useMemo(() => product.variants || [], [product.variants]);
   const isFood = product.productType === 'FOOD';
@@ -780,25 +789,24 @@ export default function ProductDetailClient({
         </div>
       </section>
 
-      {/* Hidden when empty or failed; Related products below stays as the fallback. */}
+      {/* Hidden when empty or failed; "You May Also Like" below stays as the fallback. */}
       <BoughtTogetherSection slug={product.slug} />
 
       <ProductReviewsSection product={product} />
 
       <ProductQuestionsSection productId={product.publicId} productSlug={product.slug} productName={product.name} />
 
-      {related && related.length > 0 && (
-        <section className="section wrap related-section">
-          <div className="section-head">
-            <div>
-              <p className="eyebrow">YOU MAY ALSO LIKE</p>
-              <h2>Related products</h2>
-            </div>
-            <Link className="text-link" href="/shop">View all</Link>
-          </div>
-          <ProductGrid products={related.slice(0, 8)} gridClassName="product-grid" />
-        </section>
+      {relatedProducts.length > 0 && (
+        <ProductSlider
+          id="related-title"
+          title="You May Also Like"
+          subtitle="More products picked to go with this one."
+          products={relatedProducts}
+          action={<Link className="text-link" href="/shop">View all</Link>}
+        />
       )}
+
+      <RecentlyViewedSection currentSlug={product.slug} />
     </main>
   );
 }

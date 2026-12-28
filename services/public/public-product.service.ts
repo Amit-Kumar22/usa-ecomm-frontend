@@ -1,6 +1,7 @@
-import { apiFetch } from '../../lib/api';
+import { apiFetch, apiFetchWithHeaders } from '../../lib/api';
 import type { DeliveryQuote, DeliveryQuoteParams } from '../../types/delivery-quote.types';
 import type { HomeFeed, PageResponse, ProductDetail, ProductSummary, PublicPreorder } from '../../types/product.types';
+import type { SearchSuggestions } from '../../types/search.types';
 
 export type PublicProductSort = 'relevance' | 'popular' | 'newest' | 'price_asc' | 'price_desc' | 'featured';
 export type PublicProductType = 'food' | 'apparel';
@@ -27,6 +28,11 @@ export interface PublicProductQuery {
   size?: number;
 }
 
+export interface ProductListResult extends PageResponse<ProductSummary> {
+  /** From X-Search-Corrected-Query: what the API searched for instead of a misspelled q. */
+  correctedQuery?: string;
+}
+
 export interface PublicCatalogFilterOption {
   value: string;
   count: number;
@@ -42,7 +48,7 @@ export interface PublicCatalogFilters {
 const HOME_CACHE_TTL_MS = 2 * 60 * 1000;
 let homeCache: { data: HomeFeed; timestamp: number } | null = null;
 let homeInFlight: Promise<HomeFeed> | null = null;
-const productListInFlight = new Map<string, Promise<PageResponse<ProductSummary>>>();
+const productListInFlight = new Map<string, Promise<ProductListResult>>();
 const productFiltersInFlight = new Map<string, Promise<PublicCatalogFilters>>();
 
 function shareInFlight<T>(requests: Map<string, Promise<T>>, key: string, request: () => Promise<T>): Promise<T> {
@@ -86,6 +92,12 @@ function catalogQueryString(params: PublicProductQuery): string {
   qs.set('page', String(params.page ?? 0));
   qs.set('size', String(params.size ?? 24));
   return qs.toString();
+}
+
+/** The API's correction, or undefined when it is missing or says the same as the search. */
+function differentQuery(corrected: unknown, original?: string): string | undefined {
+  const value = typeof corrected === 'string' ? corrected.trim() : '';
+  return value && value.toLowerCase() !== (original ?? '').trim().toLowerCase() ? value : undefined;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -163,8 +175,27 @@ export const publicProductService = {
     const qs = catalogQueryString(params);
     const path = `/api/v1/public/catalog/products?${qs}`;
     return shareInFlight(productListInFlight, path, () =>
-      apiFetch<PageResponse<ProductSummary>>(path, { cache: 'no-store' }),
+      apiFetchWithHeaders<PageResponse<ProductSummary>>(path, { cache: 'no-store' }).then(({ data, headers }): ProductListResult => ({
+        ...data,
+        correctedQuery: differentQuery(headers.get('x-search-corrected-query'), params.q),
+      })),
     );
+  },
+
+  /** Search-as-you-type. Lists the API leaves out or malforms come back empty. */
+  suggest: async (q: string, limit = 5, signal?: AbortSignal): Promise<SearchSuggestions> => {
+    const qs = new URLSearchParams({ q, limit: String(limit) });
+    const raw = await apiFetch<unknown>(`/api/v1/public/catalog/suggest?${qs.toString()}`, { cache: 'no-store', signal });
+    const data = isRecord(raw) ? raw : {};
+    const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+    const linkable = (item: unknown): boolean => isRecord(item) && Boolean(item.slug) && Boolean(item.name);
+    return {
+      query: q,
+      correctedQuery: differentQuery(data.correctedQuery, q),
+      completions: Array.from(new Set(list(data.completions).filter((term): term is string => typeof term === 'string' && Boolean(term.trim())))),
+      categories: list(data.categories).filter(linkable) as SearchSuggestions['categories'],
+      products: (list(data.products).filter(linkable) as ProductSummary[]).slice(0, limit),
+    };
   },
 
   filters: (params: PublicProductQuery = {}) => {
@@ -193,6 +224,15 @@ export const publicProductService = {
     apiFetch<ProductSummary[]>(`/api/v1/public/catalog/products/${encodeURIComponent(slug)}/bought-together`, {
       cache: 'no-store',
       signal,
+    }).then((res) => (Array.isArray(res) ? res : [])),
+
+  /**
+   * A guest's recently viewed products: at most 20 slugs, newest first. The API answers
+   * in the same order and leaves out products that are no longer for sale.
+   */
+  bySlugs: (slugs: string[]) =>
+    apiFetch<ProductSummary[] | null>(`/api/v1/public/catalog/products/by-slugs?slugs=${slugs.map(encodeURIComponent).join(',')}`, {
+      cache: 'no-store',
     }).then((res) => (Array.isArray(res) ? res : [])),
 
   /**

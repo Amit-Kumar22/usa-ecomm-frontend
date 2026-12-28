@@ -57,6 +57,7 @@ export function normalizeOrderSummary(raw: any): AdminOrderSummary {
     shipToState: raw?.shipToState ?? raw?.destinationState ?? null,
     destinationCountry: raw?.destinationCountry ?? null,
     reviewReason,
+    riskScore: typeof raw?.riskScore === 'number' ? raw.riskScore : null,
     flagged: raw?.flagged === true || Boolean(reviewReason),
   };
 }

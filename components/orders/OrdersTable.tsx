@@ -15,6 +15,7 @@ import {
   flaggedTone,
   formatDateTime,
   formatTotal,
+  orderRisk,
   reviewReasonLabel,
   shortId,
 } from '../../lib/admin-orders';
@@ -24,7 +25,7 @@ import type {
   OrderSortField,
 } from '../../types/admin-orders.types';
 
-const COLUMN_COUNT = 9;
+const COLUMN_COUNT = 10;
 
 interface OrdersTableProps {
   orders: AdminOrderSummary[];
@@ -93,6 +94,7 @@ export default function OrdersTable({
               {sortableHeader('totalMinor', 'Total')}
               <th>Payment</th>
               <th>Order Status</th>
+              <th>Risk Score</th>
               <th>Flagged</th>
               <th className="text-right">Actions</th>
             </tr>
@@ -121,6 +123,7 @@ export default function OrdersTable({
             ) : (
               orders.map((order) => {
                 const flagged = order.flagged === true;
+                const risk = orderRisk(order.riskScore);
                 return (
                   <tr key={order.publicId || order.orderNumber}>
                     <td>
@@ -149,10 +152,15 @@ export default function OrdersTable({
                     <td><OrderStatusBadge value={order.paymentStatus} kind="payment" /></td>
                     <td><OrderStatusBadge value={order.status} kind="order" /></td>
                     <td>
+                      {risk
+                        ? <span className={`badge ${risk.tone}`} title={risk.label}>{order.riskScore}</span>
+                        : <span className="muted">—</span>}
+                    </td>
+                    <td>
                       {flagged ? (
-                        <span className={`badge ${flaggedTone(true)}`} title={order.reviewReason ? reviewReasonLabel(order.reviewReason) : 'Flagged for review'}>
+                        <span className={`badge ${flaggedTone(true)}`} title="Flagged for review">
                           <AlertTriangle size={12} style={{ marginRight: 4, verticalAlign: '-2px' }} />
-                          Flagged
+                          {order.reviewReason ? reviewReasonLabel(order.reviewReason) : 'Flagged'}
                         </span>
                       ) : (
                         <span className="badge gray">No</span>

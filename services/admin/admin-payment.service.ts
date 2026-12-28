@@ -1,4 +1,5 @@
 import { apiFetch } from '../../lib/api';
+import type { RefundLimit } from '../../lib/refund-limit';
 import type {
   AdminPayment,
   PaginatedResponse,
@@ -30,6 +31,10 @@ export const adminPaymentService = {
       { cache: 'no-store' },
       token ?? undefined,
     ),
+
+  /** The largest refund the signed-in person may approve at a time (issues, returns and orders). */
+  myRefundLimit: (token?: string | null) =>
+    apiFetch<RefundLimit>('/api/v1/admin/refund-limits/me', { cache: 'no-store' }, token ?? undefined),
 
   refund: (
     orderId: string,

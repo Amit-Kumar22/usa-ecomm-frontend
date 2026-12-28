@@ -10,8 +10,9 @@ import {
   AlertCircle, ArrowLeft, Check, CheckCircle2, Clock, Gift, Lock, MapPin, Package,
   Pencil, Phone, Plus, ShieldCheck, Tag, Trash2, Truck, X, Zap,
 } from 'lucide-react';
-import { checkoutErrorCode, checkoutErrorStatus, checkoutService } from '../../services/checkout.service';
+import { checkoutErrorCode, checkoutErrorStatus, checkoutService, giftRequest, isGiftError } from '../../services/checkout.service';
 import { newIdempotencyKey } from '../../lib/payments';
+import { customerOrderStatusLabel } from '../../lib/orders';
 import { addressService } from '../../services/address.service';
 import { usStateService } from '../../services/public/us-state.service';
 import AddressFormModal from '../../components/address/AddressFormModal';
@@ -21,6 +22,9 @@ import DeleteAddressDialog from '../../components/address/DeleteAddressDialog';
 import StoreHeader from '../../components/layout/StoreHeader';
 import CheckoutGiftCard from '../../components/gift-cards/CheckoutGiftCard';
 import CheckoutRewards from '../../components/rewards/CheckoutRewards';
+import CheckoutGiftOptions from '../../components/checkout/CheckoutGiftOptions';
+import { OrderVerificationNote } from '../../components/orders/CustomerOrderStatus';
+import GiftDetails from '../../components/orders/GiftDetails';
 import { belowPayPalMinimum, PAYPAL_MIN_MESSAGE } from '../../lib/checkout-rewards';
 import { useCurrency } from '../../context/CurrencyContext';
 import ProtectedRoute from '../../components/auth/ProtectedRoute';
@@ -33,7 +37,8 @@ import {
   sortAddressesDefaultFirst,
 } from '../../lib/address';
 import { useAddressForm } from '../../hooks/use-address-form';
-import type { Address, CheckoutPreview, CheckoutPreviewRequest, CreateOrderRequest, Order } from '../../types/checkout.types';
+import { GIFT_MESSAGE_MAX_LENGTH } from '../../types/checkout.types';
+import type { Address, CheckoutPreview, CheckoutPreviewRequest, CreateOrderRequest, GiftChoice, Order } from '../../types/checkout.types';
 
 function moneyAmount(m?: { amount: string } | null) {
   const n = Number(m?.amount ?? 0);
@@ -157,6 +162,9 @@ function CheckoutPageInner() {
   /** Set once an order exists, so a second order is never created from this page. */
   const placedOrderRef = useRef(false);
   const [placing, setPlacing] = useState(false);
+  /** Sent with the order only; the preview has no gift field and gifts do not change the price. */
+  const [giftOptions, setGiftOptions] = useState<GiftChoice>({ isGift: false, wrap: false, message: '' });
+  const [giftError, setGiftError] = useState('');
   const [order, setOrder] = useState<Order | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -552,6 +560,8 @@ function CheckoutPageInner() {
       redeemPoints: request.redeemPoints,
       useStoreCredit: request.useStoreCredit,
       expectedTotal,
+      // undefined (left out of the request) unless "This is a gift" is ticked.
+      gift: giftRequest(giftOptions),
     };
     const fingerprint = JSON.stringify(body);
     const previous = orderAttemptRef.current;
@@ -561,6 +571,7 @@ function CheckoutPageInner() {
     placingRef.current = true;
     setPlacing(true);
     setError('');
+    setGiftError('');
     setPriceNotice('');
     try {
       const ord = await checkoutService.placeOrder(body, key, accessToken);
@@ -604,6 +615,10 @@ function CheckoutPageInner() {
             ? 'We could not reach the server. Check your connection, then press "Proceed to payment" again. You will not be charged twice or get a duplicate order.'
             : `${message} Press "Proceed to payment" again to retry; you will not get a duplicate order.`,
         );
+      } else if (isGiftError(err)) {
+        orderAttemptRef.current = null;
+        setGiftError(`Use plain text of up to ${GIFT_MESSAGE_MAX_LENGTH} characters.`);
+        setError('Please check your gift message, then try again.');
       } else {
         orderAttemptRef.current = null;
         setError(message);
@@ -639,13 +654,15 @@ function CheckoutPageInner() {
               </div>
               <div>
                 <small>Status</small>
-                <b>{order.status || '—'}</b>
+                <b>{order.status ? customerOrderStatusLabel(order.status) : '—'}</b>
               </div>
               <div>
                 <small>Total</small>
                 <b>{formatCharge(order.payment?.amount ?? order.pricing?.total)}</b>
               </div>
             </div>
+            <OrderVerificationNote status={order.status} />
+            <GiftDetails gift={order.gift} />
             {order.payment?.expiresAt && (
               <div className="checkout-note">
                 <Clock size={16} /> Pay before <b>{new Date(order.payment.expiresAt).toLocaleString()}</b>
@@ -934,6 +951,13 @@ function CheckoutPageInner() {
               disabled={placing || updatingTotals}
               onBusyChange={setGiftCardBusy}
               onRedeemed={() => void afterGiftCardRef.current()}
+            />
+
+            <CheckoutGiftOptions
+              value={giftOptions}
+              disabled={placing}
+              error={giftError}
+              onChange={(next) => { setGiftOptions(next); setGiftError(''); }}
             />
 
             {/* Combo offers found in the cart, from preview.combos; their saving is pricing.comboDiscount */}

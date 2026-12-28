@@ -27,6 +27,15 @@ import { categoryHref, findCategoryPath, flattenCategories, humanizeSlug } from 
 import type { CategoryNode } from '../../types/category.types';
 import type { HomeFeed, ProductSummary } from '../../types/product.types';
 
+/** What went wrong, in the shopper's terms; the API's own text can hold field names and trace ids. */
+function listingErrorText(err: unknown): string {
+  const status = (err as { status?: number } | null)?.status;
+  if (status === 400) return 'Some of the selected filters or the sort order are not valid. Clear the filters and try again.';
+  if (status === 429) return 'Too many requests. Please wait a moment and try again.';
+  if (status) return 'Something went wrong on our side. Please try again, or clear the filters.';
+  return 'We couldn’t reach the store. Check your connection and try again.';
+}
+
 export interface CatalogBreadcrumb {
   label: string;
   href?: string;
@@ -85,7 +94,7 @@ function catalogQueryFromParams(
   const inStockValue = params.get('inStock');
 
   return {
-    q: params.get('q')?.trim() || undefined,
+    q: params.get('q')?.trim().slice(0, 100) || undefined,
     category: lockedCategory || params.get('category') || undefined,
     collection: lockedCollection || params.get('collection') || undefined,
     minPrice: parseNumber(params.get('minPrice')),
@@ -198,6 +207,7 @@ export default function CatalogListing({
   const [error, setError] = useState('');
   const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const [correctedQuery, setCorrectedQuery] = useState('');
   const [categoriesTree, setCategoriesTree] = useState<CategoryNode[]>([]);
   const [home, setHome] = useState<HomeFeed | null>(null);
   const [knownTags, setKnownTags] = useState<string[]>([]);
@@ -328,6 +338,7 @@ export default function CatalogListing({
         setProducts(content);
         setTotalElements(res?.totalElements ?? content.length);
         setTotalPages(res?.totalPages ?? 0);
+        setCorrectedQuery(content.length > 0 ? res?.correctedQuery ?? '' : '');
         const found = new Set<string>();
         content.forEach((p) => (p.tags || []).forEach((t) => found.add(t)));
         if (found.size > 0) {
@@ -336,7 +347,8 @@ export default function CatalogListing({
       })
       .catch((err: unknown) => {
         if (id !== requestId.current) return;
-        setError(err instanceof Error ? err.message : 'Failed to load products');
+        setError(listingErrorText(err));
+        setCorrectedQuery('');
         setProducts([]);
         setTotalElements(0);
         setTotalPages(0);
@@ -367,11 +379,9 @@ export default function CatalogListing({
       .then((facets) => {
         if (id === apparelFacetsRequestId.current) setApparelFacets(facets);
       })
-      .catch((requestError: unknown) => {
+      .catch(() => {
         if (id !== apparelFacetsRequestId.current) return;
-        setApparelFacetsError(
-          requestError instanceof Error ? requestError.message : 'Could not load apparel filters.',
-        );
+        setApparelFacetsError('Could not load the clothing filters.');
       })
       .finally(() => {
         if (id === apparelFacetsRequestId.current) {
@@ -387,6 +397,12 @@ export default function CatalogListing({
     // isDrafting only sets the delay; opening the drawer must not refetch.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [panelQuery, isFoodOnly, apparelFacetsReloadKey]);
+
+  // An old link can point past the last page: show the last one instead of an empty list.
+  useEffect(() => {
+    if (loading || products.length > 0 || totalElements === 0 || page < totalPages || totalPages === 0) return;
+    router.replace(hrefWith(pathname, applyParamUpdates(paramsKey, { page: String(totalPages - 1) }, false)));
+  }, [loading, products.length, totalElements, totalPages, page, pathname, paramsKey, router]);
 
   const updateParams = useCallback(
     (updates: ParamUpdates, resetPage = true) => {
@@ -549,7 +565,11 @@ export default function CatalogListing({
       <StoreHeader
         showSubNav
         initialQuery={q}
-        onSearchSubmit={(nextQ) => updateParams({ q: nextQ || null })}
+        // A header search covers the whole store, like its suggestions; the filter panel's box searches within this listing.
+        onSearchSubmit={(nextQ) => {
+          if (nextQ) router.push(`/shop?q=${encodeURIComponent(nextQ)}`);
+          else updateParams({ q: null });
+        }}
       />
 
       {displayBreadcrumbs && displayBreadcrumbs.length > 0 && (
@@ -703,6 +723,10 @@ export default function CatalogListing({
           <div className="catalog-results">
             <ActiveFilters chips={chips} onClearAll={clearAll} />
 
+            {!loading && correctedQuery && (
+              <p className="search-corrected" role="status">Showing results for <b>&ldquo;{correctedQuery}&rdquo;</b></p>
+            )}
+
             {error ? (
               <div className="listing-state">
                 <b>Could not load products</b>
@@ -710,6 +734,9 @@ export default function CatalogListing({
                 <button type="button" className="btn ghost small" onClick={() => setReloadKey((k) => k + 1)}>
                   Try again
                 </button>
+                {hasFilters && (
+                  <button type="button" className="btn ghost small" onClick={clearAll}>Clear all filters</button>
+                )}
               </div>
             ) : (
               <ProductGrid

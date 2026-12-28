@@ -6,6 +6,7 @@ import { Minus, Plus, ShoppingBag, Trash2, AlertTriangle, Gift } from 'lucide-re
 import { useCart } from '../../context/CartContext';
 import { useRouter } from 'next/navigation';
 import StoreHeader from '../../components/layout/StoreHeader';
+import FreeShippingProgress from '../../components/cart/FreeShippingProgress';
 import { useStoreInfo } from '../../context/StoreInfoContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import { formatShipsAround, preorderRemaining, usePreorders } from '../../hooks/use-preorders';
@@ -60,13 +61,7 @@ export default function CartPage() {
   // Store rules from GET /api/v1/public/store; display only, checkout still decides.
   const store = useStoreInfo();
   const goodsMinor = subtotal ? Math.max(0, minorUnits(subtotal) - comboMinor) : null;
-  const freeShippingMinor = store?.freeShippingThreshold ? minorUnits(store.freeShippingThreshold) : null;
   const minOrderMinor = store?.minOrderValue ? minorUnits(store.minOrderValue) : 0;
-  const shippingNote = goodsMinor == null || freeShippingMinor == null || freeShippingMinor <= 0
-    ? ''
-    : goodsMinor >= freeShippingMinor
-      ? 'Your order qualifies for free standard shipping (confirmed at checkout).'
-      : `Add ${formatMoney(fromMinor(freeShippingMinor - goodsMinor, store?.freeShippingThreshold?.currency))} more for free standard shipping.`;
   const belowMinimum = goodsMinor != null && minOrderMinor > 0 && goodsMinor < minOrderMinor;
 
   // The cart could not be read at all: say so instead of showing an empty basket.
@@ -240,6 +235,7 @@ export default function CartPage() {
           </div>
           <span className="summary-item-count">{count} {count === 1 ? 'item' : 'items'}</span>
         </div>
+        <FreeShippingProgress freeShipping={cart?.freeShipping} updating={loading} />
         <div className="summary-line"><span>Subtotal ({count} items)</span><b>{formatMoney(subtotal)}</b></div>
         {comboMinor > 0 && (
           <div className="summary-line cart-combo-line"><span>Combo savings</span><b>−{formatMoney(fromMinor(comboMinor, comboDiscount?.currency))}</b></div>
@@ -268,7 +264,6 @@ export default function CartPage() {
             The minimum order is {formatMoney(store.minOrderValue)}. Add {formatMoney(fromMinor(minOrderMinor - (goodsMinor ?? 0), store.minOrderValue.currency))} more to check out.
           </p>
         )}
-        {shippingNote && <p className="cart-summary-note">{shippingNote}</p>}
         {isConverted && subtotal && (
           <p className="currency-charge-note">
             Prices shown are estimates. Your order is charged in USD (<b>{formatCharge(estimatedTotal ?? subtotal)}</b> before shipping, duty and tax).

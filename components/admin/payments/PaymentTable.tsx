@@ -4,6 +4,7 @@ import React from 'react';
 import { AlertTriangle, ChevronLeft, ChevronRight, Undo2, Wallet } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import type { AdminPayment } from '../../../types/payment.types';
+import { reviewReasonLabel } from '../../../lib/admin-orders';
 import {
   formatDateShort,
   formatDateTime,
@@ -136,7 +137,7 @@ export default function PaymentTable({
                     <td>
                       {p.orderReviewReason ? (
                         <span className="review-pill" title={p.orderReviewReason}>
-                          <AlertTriangle size={12} /> {humanizeStatus(p.orderReviewReason)}
+                          <AlertTriangle size={12} /> {reviewReasonLabel(p.orderReviewReason)}
                         </span>
                       ) : (
                         <span className="muted">—</span>

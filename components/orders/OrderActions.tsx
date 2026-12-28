@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Ban, Loader2, PauseCircle, PlayCircle, ShieldAlert, X } from 'lucide-react';
 import { adminOrdersService } from '../../services/admin/admin-orders.service';
 import {
@@ -8,8 +8,7 @@ import {
   canHoldOrder,
   canOverrideOrder,
   canResumeOrder,
-  errorMessage,
-  errorStatus,
+  orderActionErrorMessage,
   orderStatusLabel,
   overrideStatusOptions,
   type OrderPermissions,
@@ -24,6 +23,8 @@ interface OrderActionsProps {
   token: string | null;
   permissions: OrderPermissions;
   onUpdated: (order: AdminOrder, message: string) => void;
+  /** Only Resume and Cancel, for the fraud review banner. */
+  reviewOnly?: boolean;
 }
 
 const MIN_OVERRIDE_REASON = 10;
@@ -57,6 +58,7 @@ export default function OrderActions({
   token,
   permissions,
   onUpdated,
+  reviewOnly = false,
 }: OrderActionsProps) {
   const status = order.order?.status ?? null;
   const [action, setAction] = useState<ActionKind | null>(null);
@@ -64,14 +66,16 @@ export default function OrderActions({
   const [targetStatus, setTargetStatus] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  // Blocks a second request from a fast double click before `submitting` re-renders.
+  const submittingRef = useRef(false);
 
   const statusOptions = useMemo(() => overrideStatusOptions(status), [status]);
 
   const available = {
     cancel: permissions.canCancel && canCancelOrder(status),
-    hold: permissions.canHold && canHoldOrder(status),
+    hold: !reviewOnly && permissions.canHold && canHoldOrder(status),
     resume: permissions.canResume && canResumeOrder(status),
-    override: permissions.canOverrideStatus && canOverrideOrder(status),
+    override: !reviewOnly && permissions.canOverrideStatus && canOverrideOrder(status),
   };
   const anyAction = Object.values(available).some(Boolean);
 
@@ -91,7 +95,7 @@ export default function OrderActions({
   }
 
   async function submit() {
-    if (!action || submitting) return;
+    if (!action || submittingRef.current) return;
     const trimmed = reason.trim();
     if (!trimmed) {
       setError('Please provide a reason.');
@@ -108,6 +112,7 @@ export default function OrderActions({
       }
     }
 
+    submittingRef.current = true;
     setSubmitting(true);
     setError('');
     try {
@@ -124,7 +129,9 @@ export default function OrderActions({
           break;
         case 'resume':
           updated = await adminOrdersService.resumeOrder(orderId, trimmed, token);
-          message = 'Order resumed.';
+          message = updated?.order?.status
+            ? `Order resumed. It is now ${orderStatusLabel(updated.order.status)}.`
+            : 'Order resumed.';
           break;
         case 'override':
         default:
@@ -137,35 +144,38 @@ export default function OrderActions({
       setTargetStatus('');
       onUpdated(updated, message);
     } catch (cause) {
-      // 403: the role cannot do this (e.g. a status override by anyone but a Super Admin).
-      setError(errorStatus(cause) === 403
-        ? 'You do not have permission to perform this action on this order.'
-        : errorMessage(cause, 'The action could not be completed.'));
+      // The order shown is unchanged, and the dialog stays open with the reason so it can be retried.
+      setError(orderActionErrorMessage(cause));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
 
   const copy = action ? ACTION_COPY[action] : null;
+  if (reviewOnly && !anyAction) return null;
+
+  const cancelButton = available.cancel && (
+    <button type="button" className="btn ghost small" onClick={() => open('cancel')}>
+      <Ban size={14} /> {reviewOnly ? 'Cancel Order' : 'Cancel order'}
+    </button>
+  );
+  const resumeButton = available.resume && (
+    <button type="button" className={`btn ${reviewOnly ? 'primary' : 'ghost'} small`} onClick={() => open('resume')}>
+      <PlayCircle size={14} /> {reviewOnly ? 'Resume Order' : 'Resume'}
+    </button>
+  );
 
   return (
     <>
       <div className="row-actions" style={{ gap: 8, flexWrap: 'wrap' }}>
-        {available.cancel && (
-          <button type="button" className="btn ghost small" onClick={() => open('cancel')}>
-            <Ban size={14} /> Cancel order
-          </button>
-        )}
+        {reviewOnly ? resumeButton : cancelButton}
         {available.hold && (
           <button type="button" className="btn ghost small" onClick={() => open('hold')}>
             <PauseCircle size={14} /> Hold
           </button>
         )}
-        {available.resume && (
-          <button type="button" className="btn ghost small" onClick={() => open('resume')}>
-            <PlayCircle size={14} /> Resume
-          </button>
-        )}
+        {reviewOnly ? cancelButton : resumeButton}
         {available.override && (
           <button type="button" className="btn ghost small" onClick={() => open('override')}>
             <ShieldAlert size={14} /> Override status
@@ -199,6 +209,11 @@ export default function OrderActions({
               </button>
             </div>
 
+            {action === 'resume' && order.heldFrom && (
+              <p className="orders-muted-note" style={{ margin: '0 0 10px' }}>
+                The order continues from where it was held: <b>{orderStatusLabel(order.heldFrom)}</b>.
+              </p>
+            )}
             {action === 'override' && (
               <p className="orders-muted-note" style={{ margin: '0 0 10px' }}>
                 Current status: <b>{status ? orderStatusLabel(status) : '—'}</b>. Only the statuses this order can move to are listed;

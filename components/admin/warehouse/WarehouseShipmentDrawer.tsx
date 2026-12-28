@@ -23,6 +23,7 @@ import {
   useWarehouseOrderDetail,
   useWarehouseShipmentEvents,
 } from '../../../hooks/use-warehouse';
+import WarehouseGiftNotice from './WarehouseGiftNotice';
 import WarehouseTrackingCard from './WarehouseTrackingCard';
 import WarehouseDocumentsCard from './WarehouseDocumentsCard';
 import WarehouseShippingCostCard from './WarehouseShippingCostCard';
@@ -161,6 +162,7 @@ export default function WarehouseShipmentDrawer({ row, onClose, onChanged }: War
             </div>
           ) : (
             <>
+              <WarehouseGiftNotice gift={currentOrder?.gift} />
               <section className="payment-section">
                 <h4><Truck size={15} /> Shipment</h4>
                 <div className="payment-kv">

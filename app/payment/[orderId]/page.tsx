@@ -8,6 +8,7 @@ import { useCurrency } from '../../../context/CurrencyContext';
 import { useCart } from '../../../context/CartContext';
 import { paymentService, PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY, PENDING_PAYPAL_ORDER_STORAGE_KEY } from '../../../services/payment.service';
 import { newIdempotencyKey } from '../../../lib/payments';
+import { isOrderVerifying, ORDER_VERIFICATION_LABEL, ORDER_VERIFICATION_MESSAGE } from '../../../lib/orders';
 import type { PaymentStatus } from '../../../types/payment.types';
 import StoreHeader from '../../../components/layout/StoreHeader';
 
@@ -78,7 +79,9 @@ export default function PaymentPage() {
     if (expired) void refreshCart().catch(() => undefined);
   }, [expired, refreshCart]);
 
-  const paid = status?.orderStatus === 'PAID';
+  // Being verified by the store: nothing to pay here, the order is already placed.
+  const verifying = isOrderVerifying(status?.orderStatus) && !status?.confirming && !status?.payable;
+  const paid = status?.orderStatus === 'PAID' || verifying;
   const pendingConfirmation = Boolean(
     status?.confirming || status?.orderStatus === 'PAYMENT_PENDING_REVIEW',
   );
@@ -156,8 +159,10 @@ export default function PaymentPage() {
         {error && <div className="auth-error payment-page-alert" role="alert">{error}</div>}
         <section className="payment-checkout-card">
           <p className="payment-order-label">Order {status?.orderNumber || orderId}</p>
-          <h1>{paid ? 'Payment successful' : pendingConfirmation ? 'Payment processing' : 'Pay'} <span>{formatMoney(status?.total)}</span></h1>
-          {paid ? (
+          <h1>{verifying ? ORDER_VERIFICATION_LABEL : paid ? 'Payment successful' : pendingConfirmation ? 'Payment processing' : 'Pay'} <span>{formatMoney(status?.total)}</span></h1>
+          {verifying ? (
+            <p className="payment-message">{status?.orderPaymentStatus === 'PAID' && 'Your payment is confirmed. '}{ORDER_VERIFICATION_MESSAGE}</p>
+          ) : paid ? (
             <p className="payment-message">Your payment is confirmed. Order {status?.orderNumber || orderId} is paid.</p>
           ) : pendingConfirmation ? (
             <p className="payment-message">{status?.orderStatus === 'PAYMENT_PENDING_REVIEW'
@@ -173,7 +178,7 @@ export default function PaymentPage() {
             </p>
           )}
           {status?.payableUntil && !paid && <p className="payment-expiry">Pay before {new Date(status.payableUntil).toLocaleString()}</p>}
-          {status?.payment?.failureReason && <p className="payment-failure">{status.payment.failureReason}</p>}
+          {status?.payment?.failureReason && !verifying && <p className="payment-failure">{status.payment.failureReason}</p>}
           {canPay && (
             <button className="btn primary payment-paypal-button" onClick={continueToPayPal} disabled={creatingPayment}>
               {creatingPayment

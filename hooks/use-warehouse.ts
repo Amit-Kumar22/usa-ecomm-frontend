@@ -461,7 +461,9 @@ export function useWarehouseOrderDetail(orderId: string | null, refreshKey = 0) 
       })
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return;
-        setError(errorMessage(cause, 'Failed to load the warehouse order.'));
+        setError((cause as { status?: unknown } | null)?.status === 403
+          ? 'You don’t have permission to view this warehouse order. Ask an admin if you need access.'
+          : errorMessage(cause, 'Failed to load the warehouse order.'));
       })
       .finally(() => {
         if (active) setLoading(false);

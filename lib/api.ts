@@ -290,11 +290,12 @@ async function parseResponseBody(res: Response): Promise<unknown> {
   }
 }
 
-export async function apiFetch<T = unknown>(
+/** Like apiFetch, for the few endpoints that also answer through a response header. */
+export async function apiFetchWithHeaders<T = unknown>(
   path: string,
   options: RequestInit = {},
   token?: string | null,
-): Promise<T> {
+): Promise<{ data: T; headers: Headers }> {
   const url = buildUrl(path);
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -307,7 +308,15 @@ export async function apiFetch<T = unknown>(
   if (!res.ok) {
     throw buildApiError(res.status, data, res.headers);
   }
-  return data as T;
+  return { data: data as T, headers: res.headers };
+}
+
+export async function apiFetch<T = unknown>(
+  path: string,
+  options: RequestInit = {},
+  token?: string | null,
+): Promise<T> {
+  return (await apiFetchWithHeaders<T>(path, options, token)).data;
 }
 
 export interface ApiFile {

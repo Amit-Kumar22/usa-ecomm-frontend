@@ -150,8 +150,9 @@ function OrdersInner() {
           loading={list.loading}
           sortField={list.sortField}
           sortDirection={list.sortDirection}
-          onSortFieldChange={list.setSortField}
-          onSortDirectionChange={list.setSortDirection}
+          onSortChange={list.setSort}
+          flaggedOnly={list.applied.flagged === 'true'}
+          onFlaggedOnlyChange={list.setFlaggedOnly}
         />
 
         <OrdersTable

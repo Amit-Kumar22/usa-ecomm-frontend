@@ -4,7 +4,6 @@ import type {
   AdminOrderStatus,
   OrderFilterValues,
   OrderListQuery,
-  OrderSortField,
 } from '../types/admin-orders.types';
 import { normalizeRole } from './authHelpers';
 import {
@@ -62,11 +61,15 @@ export const PAYMENT_STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: 'REFUNDED', label: 'Refunded' },
 ];
 
-export const ORDER_SORT_OPTIONS: { value: OrderSortField; label: string }[] = [
-  { value: 'createdAt', label: 'Order Date' },
-  { value: 'updatedAt', label: 'Last Updated' },
-  { value: 'totalMinor', label: 'Total Amount' },
-  { value: 'orderNumber', label: 'Order Number' },
+/** Values are the API's own `property,direction` sort format. */
+export const ORDER_SORT_OPTIONS: { value: string; label: string }[] = [
+  { value: 'createdAt,DESC', label: 'Newest First' },
+  { value: 'createdAt,ASC', label: 'Oldest First' },
+  { value: 'updatedAt,DESC', label: 'Recently Updated' },
+  { value: 'totalMinor,ASC', label: 'Total Amount: Low to High' },
+  { value: 'totalMinor,DESC', label: 'Total Amount: High to Low' },
+  { value: 'orderNumber,ASC', label: 'Order Number: Ascending' },
+  { value: 'orderNumber,DESC', label: 'Order Number: Descending' },
 ];
 
 const ORDER_STATUS_LABELS: Record<string, string> = Object.fromEntries(
@@ -86,6 +89,7 @@ const REVIEW_REASON_LABELS: Record<string, string> = {
   REFUNDED_IN_PAYPAL: 'Refunded in PayPal',
   REFUND_FAILED: 'Refund failed',
   CHARGEBACK: 'Chargeback',
+  FRAUD_RISK: 'Fraud Risk Review',
 };
 
 const SHIPMENT_STATUS_LABELS: Record<string, string> = {
@@ -123,6 +127,15 @@ export function paymentStatusLabel(value?: string | null): string {
 export function reviewReasonLabel(value?: string | null): string {
   if (!value) return '—';
   return REVIEW_REASON_LABELS[value] ?? humanizeStatus(value);
+}
+
+/** The API puts an order on hold from this score. */
+const RISK_HOLD_SCORE = 50;
+
+/** How to mark the API's fraud score; null while there is none. The score itself is never changed. */
+export function orderRisk(score?: number | null): { label: string; tone: BadgeTone } | null {
+  if (typeof score !== 'number' || !Number.isFinite(score)) return null;
+  return score >= RISK_HOLD_SCORE ? { label: 'High risk', tone: 'red' } : { label: 'Low risk', tone: 'green' };
 }
 
 export function shipmentStatusLabel(value?: string | null): string {
@@ -287,6 +300,14 @@ export function overrideStatusOptions(current?: string | null): { value: AdminOr
     && (shipped ? SHIPPED_ORDER_STATUSES.has(option.value) : OVERRIDE_PRE_SHIP_TARGETS.includes(option.value)));
 }
 
+/** Midnight UTC of a picked date, or of the day after it: the API's `to` means "placed before". */
+function utcMidnight(date: string, addDays = 0): string | undefined {
+  const day = date ? new Date(`${date}T00:00:00Z`) : null;
+  if (!day || Number.isNaN(day.getTime())) return undefined;
+  day.setUTCDate(day.getUTCDate() + addDays);
+  return day.toISOString().replace('.000Z', 'Z');
+}
+
 export function buildOrderQueryRecord(
   values: OrderFilterValues,
   extra: Partial<OrderListQuery> = {},
@@ -296,8 +317,8 @@ export function buildOrderQueryRecord(
   return {
     status: values.status || undefined,
     paymentStatus: values.paymentStatus || undefined,
-    from: toIsoStart(values.from),
-    to: toIsoEnd(values.to),
+    from: utcMidnight(values.from),
+    to: utcMidnight(values.to, 1),
     customer: values.customer.trim() || undefined,
     orderNumber: values.orderNumber.trim() || undefined,
     country: country || undefined,
@@ -325,6 +346,20 @@ export function downloadBlob(blob: Blob, filename: string): void {
 
 export function errorMessage(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
   return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/** An order action's error for staff: the backend's reason without its leading error code. */
+export function orderActionErrorMessage(error: unknown): string {
+  switch (errorStatus(error)) {
+    case 403:
+      return 'You do not have permission to perform this action on this order.';
+    case 404:
+      return 'Order not found. It may have been removed.';
+    default: {
+      const text = errorMessage(error, '').replace(/^[A-Z][A-Z_]+:\s*/, '');
+      return text ? text.charAt(0).toUpperCase() + text.slice(1) : 'The action could not be completed.';
+    }
+  }
 }
 
 export function errorStatus(error: unknown): number | undefined {

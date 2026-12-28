@@ -179,6 +179,7 @@ function normalizeOrder(raw: unknown): WarehouseOrder {
     orderNumber: String(order?.orderNumber ?? ''),
     orderStatus: String(order?.orderStatus ?? ''),
     createdAt: order?.createdAt ? String(order.createdAt) : null,
+    gift: order?.gift ?? null,
     paidAt: order?.paidAt ? String(order.paidAt) : null,
     serviceLevel: order?.serviceLevel ?? null,
     shipment: order?.shipment ?? null,

@@ -5,10 +5,12 @@ import {
   AlertTriangle,
   ArrowUpRight,
   CalendarDays,
+  Gift,
   History,
   MapPin,
   Package,
   RefreshCw,
+  ShieldAlert,
   SlidersHorizontal,
   StickyNote,
   Truck,
@@ -23,6 +25,7 @@ import OrderItems, { formatSaving, hasSaving } from './OrderItems';
 import OrderTimeline from './OrderTimeline';
 import OrderNotes from './OrderNotes';
 import OrderActions from './OrderActions';
+import OrderRiskAssessment from './OrderRiskAssessment';
 import type {
   AdminOrder,
   Money,
@@ -218,8 +221,32 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
           )}
         </header>
 
+        {order && order.reviewReason === 'FRAUD_RISK' && (
+          <div className="order-fraud-banner" role="alert">
+            <ShieldAlert size={20} aria-hidden="true" />
+            <div>
+              <b>Fraud check ne hold kiya – check karke Resume ya Cancel karein</b>
+              <span>This order requires fraud risk review before processing.</span>
+            </div>
+            <OrderActions
+              orderId={orderId}
+              order={order}
+              token={token}
+              permissions={permissions}
+              onUpdated={handleUpdated}
+              reviewOnly
+            />
+          </div>
+        )}
+
         <div className="payment-drawer-body order-details-body">
-          {loading && !order && <p className="muted">Loading order details…</p>}
+          {loading && !order && (
+            <div className="order-details-skeleton" role="status" aria-label="Loading order details">
+              {[90, 60, 75, 45, 80].map((width) => (
+                <span key={width} className="skeleton" style={{ width: `${width}%`, height: 13 }} />
+              ))}
+            </div>
+          )}
 
           {error && (
             <div className="review-alert">
@@ -231,7 +258,8 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
             </div>
           )}
 
-          {order?.reviewReason && (
+          {/* A fraud hold has its own banner above. */}
+          {order?.reviewReason && order.reviewReason !== 'FRAUD_RISK' && (
             <div className="review-alert">
               <AlertTriangle size={18} />
               <div>
@@ -243,7 +271,7 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
 
           {order && o && (
             <>
-              <section className="payment-section">
+              <section className="payment-section order-card-actions">
                 <h4><SlidersHorizontal size={15} /> Order Actions</h4>
                 <OrderActions
                   orderId={orderId}
@@ -254,7 +282,9 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
                 />
               </section>
 
-              <section className="payment-section">
+              <OrderRiskAssessment score={order.riskScore} signals={order.riskSignals} />
+
+              <section className="payment-section order-card-customer">
                 <h4><UserRound size={15} /> Customer &amp; Order</h4>
                 <div className="payment-kv">
                   <Field label="Customer">{order.customerName || address?.fullName}</Field>
@@ -272,7 +302,7 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
                 </div>
               </section>
 
-              <section className="payment-section">
+              <section className="payment-section order-card-dates">
                 <h4><CalendarDays size={15} /> Key Dates</h4>
                 <div className="payment-kv">
                   <Field label="Placed">{formatDateTime(o.createdAt)}</Field>
@@ -286,17 +316,27 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
                 </div>
               </section>
 
-              <section className="payment-section">
+              <section className="payment-section order-card-items">
                 <h4><Package size={15} /> Items <span className="payment-count">{(o.items ?? []).length}</span></h4>
                 <OrderItems items={o.items} preorders={preorders} images={images} />
               </section>
 
-              <section className="payment-section">
+              {o.gift && (
+                <section className="payment-section order-gift">
+                  <h4><Gift size={15} /> Gift</h4>
+                  <div className="payment-kv">
+                    <Field label="Gift Wrapping">{o.gift.wrap === true ? 'Yes' : 'No'}</Field>
+                    <Field label="Gift Message"><span className="order-gift-message">{o.gift.message?.trim() || '—'}</span></Field>
+                  </div>
+                </section>
+              )}
+
+              <section className="payment-section order-card-pricing">
                 <h4>Pricing Breakdown</h4>
                 <PricingBreakdown pricing={o.pricing} total={o.payment?.amount} />
               </section>
 
-              <section className="payment-section">
+              <section className="payment-section order-card-address">
                 <h4><MapPin size={15} /> Shipping Address</h4>
                 <div className="orders-address">
                   <strong>{address?.fullName || '—'}</strong>
@@ -310,7 +350,7 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
                 </div>
               </section>
 
-              <section className="payment-section">
+              <section className="payment-section order-card-parcel">
                 <h4>Parcel Information</h4>
                 {parcel ? (
                   <div className="orders-facts-grid">
@@ -322,7 +362,7 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
                 ) : <p className="orders-muted-note">Parcel weights are not available.</p>}
               </section>
 
-              <section className="payment-section">
+              <section className="payment-section order-card-shipments">
                 <h4><Truck size={15} /> Shipments <span className="payment-count">{shipments.length}</span></h4>
                 {shipments.length > 0 ? (
                   <div className="orders-shipments-list">
@@ -333,12 +373,12 @@ export default function OrderDetails({ orderId, token, permissions, onClose, onC
                 ) : <p className="orders-muted-note">No shipments have been created for this order yet.</p>}
               </section>
 
-              <section className="payment-section">
+              <section className="payment-section order-card-history">
                 <h4><History size={15} /> Status History <span className="payment-count">{(order.history ?? []).length}</span></h4>
                 <OrderTimeline entries={order.history} />
               </section>
 
-              <section className="payment-section">
+              <section className="payment-section order-card-notes">
                 <h4><StickyNote size={15} /> Internal Notes <span className="payment-count">{(order.notes ?? []).length}</span></h4>
                 <OrderNotes
                   orderId={orderId}

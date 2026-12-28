@@ -36,6 +36,19 @@ export interface CartCombo {
   slug?: string;
 }
 
+/**
+ * Progress towards free shipping — CartFreeShipping (OpenAPI). Counts the subtotal less combo
+ * savings; the checkout preview has the final word.
+ */
+export interface CartFreeShipping {
+  /** 0 to 100. */
+  progressPercent?: number;
+  qualified?: boolean;
+  /** Zero once the threshold is reached. */
+  remaining?: Money;
+  threshold?: Money;
+}
+
 /** GET /api/v1/cart — Cart (OpenAPI). */
 export interface Cart {
   /** Guests only; null for signed-in users and empty new carts. */
@@ -43,6 +56,8 @@ export interface Cart {
   /** Saving from combo offers in the cart; applied at checkout. */
   comboDiscount?: Money | null;
   combos?: CartCombo[] | null;
+  /** Null when shipping is never free. */
+  freeShipping?: CartFreeShipping | null;
   /** Total units. */
   itemCount: number;
   items: CartItem[];

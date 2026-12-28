@@ -43,10 +43,19 @@ export interface AdminOrderSummary {
   shipToState?: string | null;
   destinationCountry?: string | null;
   reviewReason?: AdminOrderReviewReason | null;
+  /** Fraud check score; null until the order is paid. */
+  riskScore?: number | null;
   flagged?: boolean;
 }
 
 export type AdminOrderListResponse = PaginatedResponse<AdminOrderSummary>;
+
+/** OrderRiskSignal (OpenAPI). */
+export interface OrderRiskSignal {
+  code?: string | null;
+  description?: string | null;
+  points?: number | null;
+}
 
 export interface OrderHistoryEntry {
   actor?: string | null;
@@ -83,6 +92,10 @@ export interface AdminOrder {
   paidAt?: string | null;
   reviewFlaggedAt?: string | null;
   reviewReason?: AdminOrderReviewReason | null;
+  /** Fraud check score; null until the order is paid. 50 or more puts the order on hold. */
+  riskScore?: number | null;
+  /** Why the fraud check scored the order; empty when nothing was found. */
+  riskSignals?: OrderRiskSignal[] | null;
   shipments?: OrderShipment[] | null;
   shippedAt?: string | null;
 }

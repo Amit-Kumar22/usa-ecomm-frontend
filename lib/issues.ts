@@ -1,3 +1,4 @@
+import { refundRoleLimitMessage } from './refund-limit';
 import { formatDateTime } from './payments';
 import { isAdminRole, normalizeRole } from './authHelpers';
 import type { BadgeTone } from './payments';
@@ -189,6 +190,8 @@ export function isIssueAlreadyDecided(error: unknown): boolean {
 
 /** Meaningful message for admin issue API failures (list, detail and decisions). */
 export function adminIssueErrorMessage(error: unknown, fallback: string): string {
+  const aboveLimit = refundRoleLimitMessage(error);
+  if (aboveLimit) return aboveLimit;
   const code = errorCode(error);
   if (code && ISSUE_ERROR_CODES[code]) return ISSUE_ERROR_CODES[code];
   switch (errorStatus(error)) {

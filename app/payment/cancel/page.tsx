@@ -10,6 +10,7 @@ import {
   PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY,
   PENDING_PAYPAL_ORDER_STORAGE_KEY,
 } from '../../../services/payment.service';
+import { customerOrderStatusLabel, isOrderVerifying, ORDER_VERIFICATION_LABEL, ORDER_VERIFICATION_MESSAGE } from '../../../lib/orders';
 import type { PaymentStatus } from '../../../types/payment.types';
 
 export default function PayPalCancelPage() {
@@ -98,7 +99,9 @@ export default function PayPalCancelPage() {
       </>
     );
   }
-  const paymentConfirmed = status?.orderStatus === 'PAID';
+  // Being verified by the store: nothing to pay again, and not a failed payment.
+  const verifying = isOrderVerifying(status?.orderStatus) && !status?.confirming && !status?.payable;
+  const paymentConfirmed = status?.orderStatus === 'PAID' || verifying;
   const paymentPending = Boolean(status?.confirming || status?.orderStatus === 'PAYMENT_PENDING_REVIEW');
   const retryEligible = Boolean(status?.payable && !paymentConfirmed && !paymentPending);
 
@@ -115,10 +118,10 @@ export default function PayPalCancelPage() {
             <XCircle size={38} aria-hidden="true" />
           )}
           <h1 className="page-title">
-            {paymentConfirmed ? 'Payment Confirmed' : paymentPending ? 'Payment Under Review' : 'Payment Not Completed'}
+            {verifying ? ORDER_VERIFICATION_LABEL : paymentConfirmed ? 'Payment Confirmed' : paymentPending ? 'Payment Under Review' : 'Payment Not Completed'}
           </h1>
           <p>
-            {paymentConfirmed
+            {verifying ? ORDER_VERIFICATION_MESSAGE : paymentConfirmed
               ? 'The backend has confirmed this order as paid.'
               : paymentPending
                 ? 'The backend is still confirming this payment. Please do not start another payment attempt.'
@@ -126,7 +129,7 @@ export default function PayPalCancelPage() {
           </p>
           {orderLabel && <p>Order: <b>{orderLabel}</b></p>}
           {loadingStatus && <p className="muted">Checking whether this order is still payable...</p>}
-          {status?.orderStatus && <p>Current order status: <b>{status.orderStatus}</b></p>}
+          {status?.orderStatus && !verifying && <p>Current order status: <b>{customerOrderStatusLabel(status.orderStatus)}</b></p>}
           {error && <div className="auth-error" role="status">{error}</div>}
           {!accessToken && !authLoading && orderId && (
             <p className="muted">Sign in to check whether this order is eligible for another payment attempt.</p>

@@ -5,6 +5,7 @@ import { useParams } from 'next/navigation';
 import { AlertCircle, CheckCircle2, Loader2, RefreshCw } from 'lucide-react';
 import AdminLayout from '../../../../../components/admin/AdminLayout';
 import WarehouseOrderOverview from '../../../../../components/admin/warehouse/WarehouseOrderOverview';
+import WarehouseGiftNotice from '../../../../../components/admin/warehouse/WarehouseGiftNotice';
 import WarehousePickingCard from '../../../../../components/admin/warehouse/WarehousePickingCard';
 import WarehousePackingCard from '../../../../../components/admin/warehouse/WarehousePackingCard';
 import WarehousePriorNoticeCard from '../../../../../components/admin/warehouse/WarehousePriorNoticeCard';
@@ -98,11 +99,12 @@ function WarehouseOrderInner({ orderId }: { orderId: string }) {
         <div className="panel warehouse-loading-panel">
           <Loader2 size={20} className="spin" /> Loading fulfillment order…
         </div>
-      ) : !order ? (
+      ) : !order ? !error && (
         <div className="panel warehouse-loading-panel">Fulfillment order not found.</div>
       ) : (
         <>
           <WarehouseOrderOverview order={order} />
+          <WarehouseGiftNotice gift={order.gift} />
 
           <div className="warehouse-workflow">
             <div className="warehouse-workflow-main">

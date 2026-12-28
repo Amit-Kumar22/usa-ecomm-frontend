@@ -5,6 +5,7 @@ import CatalogListing from '../../../components/catalog/CatalogListing';
 import StoreHeader from '../../../components/layout/StoreHeader';
 import { publicCategoryService } from '../../../services/public/public-category.service';
 import { categoryHref, findCategoryPath } from '../../../lib/catalog';
+import { metaDescription, pageMetadata } from '../../../lib/seo';
 import type { CategoryNode } from '../../../types/category.types';
 
 async function resolveCategory(slug: string): Promise<{ tree: CategoryNode[]; failed: boolean }> {
@@ -21,10 +22,13 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const path = findCategoryPath(tree, params.slug);
   const node = path[path.length - 1];
   if (!node) return { title: 'Category | Bihar Basket' };
-  return {
+  return pageMetadata({
     title: `${node.name} | Bihar Basket`,
-    description: node.description || `Shop ${node.name} online and get authentic Bihari flavours delivered across the USA.`,
-  };
+    description: metaDescription(node.description, `Shop ${node.name} online and get authentic Bihari flavours delivered across the USA.`),
+    path: categoryHref(node.slug),
+    image: node.imageUrl,
+    imageAlt: node.name,
+  });
 }
 
 export default async function CategoryPage({ params }: { params: { slug: string } }) {

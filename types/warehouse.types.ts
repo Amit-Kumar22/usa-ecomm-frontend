@@ -1,4 +1,5 @@
 import type { Money } from './category.types';
+import type { OrderGift } from './order.types';
 
 export type WarehouseOrderStatus =
   | 'PENDING_PAYMENT'
@@ -188,6 +189,8 @@ export interface Fulfilment {
 
 export interface WarehouseOrder {
   createdAt?: string | null;
+  /** Set for a gift: wrap it if asked, and put no prices in the box. */
+  gift?: OrderGift | null;
   orderId: string;
   orderNumber: string;
   orderStatus: WarehouseOrderStatus | string;

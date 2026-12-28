@@ -4,7 +4,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Package, RotateCcw } from 'lucide-react';
 import { useAuth } from '../../../context/AuthContext';
-import { humanizeOrderStatus, orderStatusTone, paymentStatusTone } from '../../../lib/orders';
+import { CustomerOrderStatusBadge, OrderVerificationNote } from '../../../components/orders/CustomerOrderStatus';
+import { humanizeOrderStatus, paymentStatusTone } from '../../../lib/orders';
 import { useCurrency } from '../../../context/CurrencyContext';
 import { ORDER_LIST_REFRESH_EVENT, orderService } from '../../../services/order.service';
 import { publicProductService } from '../../../services/public/public-product.service';
@@ -185,12 +186,13 @@ export default function OrdersPage() {
                   )}
                   <div className="orders-list-title">
                     <h2>{order.orderNumber}</h2>
-                    <span className={`badge ${orderStatusTone(order.status)}`}>{humanizeOrderStatus(order.status)}</span>
+                    <CustomerOrderStatusBadge status={order.status} />
                     <span className={`badge ${paymentStatusTone(order.paymentStatus)}`}>{humanizeOrderStatus(order.paymentStatus)}</span>
                   </div>
                   <div className="orders-list-meta">
                     <span>{formatOrderListDate(order.createdAt)}{typeof order.itemCount === 'number' ? ` · ${order.itemCount} item${order.itemCount === 1 ? '' : 's'}` : ''}</span>
                   </div>
+                  <OrderVerificationNote status={order.status} />
                 </div>
                 <div className="orders-list-side">
                   <div className="orders-total">

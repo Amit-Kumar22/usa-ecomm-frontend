@@ -10,6 +10,7 @@ import { SaleProvider } from '../context/SaleContext';
 import { WishlistProvider } from '../context/WishlistContext';
 import { NotificationProvider } from '../context/NotificationContext';
 import { StockAlertProvider } from '../context/StockAlertContext';
+import { RecentlyViewedProvider } from '../context/RecentlyViewedContext';
 import LoginModal from './auth/LoginModal';
 import StorefrontGate from './auth/StorefrontGate';
 import StoreFooter from './layout/StoreFooter';
@@ -46,6 +47,7 @@ function Storefront({
           <SaleProvider enabled={showsSales}>
           <WishlistProvider>
             <StockAlertProvider>
+            <RecentlyViewedProvider>
               <div className={`storefront-theme${isPaymentRoute ? ' payment-flow-theme' : ''}${isPublicInfoPage ? ' policy-pages-route' : ''}`}>
                 {children}
                 {showStoreFooter && (
@@ -56,6 +58,7 @@ function Storefront({
                 )}
                 <LoginModal />
               </div>
+            </RecentlyViewedProvider>
             </StockAlertProvider>
           </WishlistProvider>
           </SaleProvider>

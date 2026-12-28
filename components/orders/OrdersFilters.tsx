@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Filter, RotateCcw } from 'lucide-react';
 import {
+  ORDER_SORT_OPTIONS,
   ORDER_STATUS_OPTIONS,
   PAYMENT_STATUS_OPTIONS,
 } from '../../lib/admin-orders';
@@ -20,17 +21,11 @@ interface OrdersFiltersProps {
   loading?: boolean;
   sortField: OrderSortField;
   sortDirection: OrderSortDirection;
-  onSortFieldChange: (field: OrderSortField) => void;
-  onSortDirectionChange: (direction: OrderSortDirection) => void;
+  onSortChange: (field: OrderSortField, direction: OrderSortDirection) => void;
+  /** Whether the list shown is limited to flagged orders. */
+  flaggedOnly: boolean;
+  onFlaggedOnlyChange: (flaggedOnly: boolean) => void;
 }
-
-/** Sort fields GET /api/v1/admin/orders accepts. */
-const SORT_FIELD_OPTIONS: { value: OrderSortField; label: string }[] = [
-  { value: 'createdAt', label: 'Date placed' },
-  { value: 'updatedAt', label: 'Last updated' },
-  { value: 'totalMinor', label: 'Order total' },
-  { value: 'orderNumber', label: 'Order number' },
-];
 
 /** The API takes country and state as two-letter codes (pattern ^[A-Z]{2}$), e.g. US and NJ. */
 const CODE_PATTERN = /^[A-Z]{2}$/;
@@ -53,8 +48,9 @@ export default function OrdersFilters({
   loading,
   sortField,
   sortDirection,
-  onSortFieldChange,
-  onSortDirectionChange,
+  onSortChange,
+  flaggedOnly,
+  onFlaggedOnlyChange,
 }: OrdersFiltersProps) {
   const [errors, setErrors] = useState<ReturnType<typeof validate>>({});
 
@@ -166,32 +162,28 @@ export default function OrdersFilters({
 
       <div className="filter-field">
         <label htmlFor="of-sort">Sort by</label>
-        <div className="orders-filter-sort">
-          {/* Sorting applies straight away; filters apply with the button. */}
-          <select id="of-sort" value={sortField} onChange={(event) => onSortFieldChange(event.target.value as OrderSortField)} disabled={loading}>
-            {SORT_FIELD_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>{option.label}</option>
-            ))}
-          </select>
-          <select
-            aria-label="Sort direction"
-            value={sortDirection}
-            onChange={(event) => onSortDirectionChange(event.target.value as OrderSortDirection)}
-            disabled={loading}
-          >
-            <option value="DESC">{sortField === 'orderNumber' ? 'Z → A' : sortField === 'totalMinor' ? 'Highest first' : 'Newest first'}</option>
-            <option value="ASC">{sortField === 'orderNumber' ? 'A → Z' : sortField === 'totalMinor' ? 'Lowest first' : 'Oldest first'}</option>
-          </select>
-        </div>
+        {/* Sorting and the flagged toggle apply straight away; the other filters apply with the button. */}
+        <select
+          id="of-sort"
+          value={`${sortField},${sortDirection}`}
+          onChange={(event) => {
+            const [field, direction] = event.target.value.split(',') as [OrderSortField, OrderSortDirection];
+            onSortChange(field, direction);
+          }}
+        >
+          {ORDER_SORT_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>{option.label}</option>
+          ))}
+        </select>
       </div>
 
-      <label className="orders-filter-flag">
+      <label className={`orders-filter-flag${flaggedOnly ? ' is-active' : ''}`}>
         <input
           type="checkbox"
-          checked={values.flagged === 'true'}
-          onChange={(event) => set('flagged', event.target.checked ? 'true' : '')}
+          checked={flaggedOnly}
+          onChange={(event) => onFlaggedOnlyChange(event.target.checked)}
         />
-        Flagged for review only
+        Flagged Orders Only
       </label>
 
       <div className="filter-actions">

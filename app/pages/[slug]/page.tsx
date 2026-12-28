@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import StoreHeader from '../../../components/layout/StoreHeader';
 import MarkdownRenderer from '../../../components/common/MarkdownRenderer';
+import { metaDescription, pageMetadata } from '../../../lib/seo';
 import { normalizePageBody } from '../../../lib/pageBody';
 import { sortPagesBySupportedOrder } from '../../../types/page.types';
 import {
@@ -47,18 +48,12 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       };
     }
 
-    const title = page.seoTitle?.trim() || `${page.title} | Bihar Basket`;
-    const description = page.seoDescription?.trim() || undefined;
-
-    return {
-      title,
-      description,
-      openGraph: {
-        title,
-        description,
-        type: 'article',
-      },
-    };
+    return pageMetadata({
+      title: page.seoTitle?.trim() || `${page.title} | Bihar Basket`,
+      description: metaDescription(page.seoDescription, page.body),
+      path: `/pages/${encodeURIComponent(page.slug || params.slug)}`,
+      article: { publishedTime: page.publishedAt, modifiedTime: page.updatedAt },
+    });
   } catch (error) {
     if (getErrorStatus(error) === 404) {
       return {

@@ -3,8 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlertCircle, AlertTriangle, Loader2, Undo2, X } from 'lucide-react';
 import IssueResolutionContext from './IssueResolutionContext';
+import RefundLimitNotice from '../refunds/RefundLimitNotice';
 import { useAuth } from '../../../context/AuthContext';
 import { useIssueRefundable } from '../../../hooks/use-issues';
+import { useRefundLimit } from '../../../hooks/use-refund-limit';
+import { refundLimitError, refundRoleLimitMessage } from '../../../lib/refund-limit';
 import { formatMoney } from '../../../lib/payments';
 import { adminIssueService } from '../../../services/admin/admin-issue.service';
 import {
@@ -55,6 +58,11 @@ export default function IssueRefundModal({
   const refundable = useIssueRefundable(issue);
   const remainingMinor = refundable.remainingMinor;
   const money = (minor: number) => formatMoney({ amount: (minor / 100).toFixed(2), amountMinor: minor, currency: refundable.currency });
+  const roleLimit = useRefundLimit(Boolean(issue));
+  const limitReady = roleLimit.status === 'ready';
+  const typedAmount = parseRefundAmount(amount).amount;
+  const limitError = refundLimitError(typedAmount === undefined ? null : Math.round(typedAmount * 100), refundable.currency, roleLimit.limit);
+  const amountMessage = fieldErrors.amount || limitError;
   const nothingRefundable = remainingMinor !== null && remainingMinor <= 0;
 
   useEffect(() => {
@@ -87,6 +95,7 @@ export default function IssueRefundModal({
   };
 
   const goToConfirm = () => {
+    if (!limitReady) return;
     const parsed = parseRefundAmount(amount);
     const noteError = validateIssueNote(note);
     const nextErrors: FieldErrors = {};
@@ -95,6 +104,7 @@ export default function IssueRefundModal({
     else if (parsed.amount !== undefined && remainingMinor !== null && Math.round(parsed.amount * 100) > remainingMinor) {
       nextErrors.amount = `The most that can still be refunded on this order is ${money(remainingMinor)}.`;
     }
+    if (!nextErrors.amount && limitError) nextErrors.amount = limitError;
     if (noteError) nextErrors.note = noteError;
     setFieldErrors(nextErrors);
     setError('');
@@ -104,10 +114,16 @@ export default function IssueRefundModal({
   };
 
   const submit = async () => {
-    if (savingRef.current) return;
+    if (savingRef.current || !limitReady) return;
     if (reviewAmount === null) {
       setStep('form');
       setError('Review the refund amount before submitting.');
+      return;
+    }
+    const aboveLimit = refundLimitError(Math.round(reviewAmount * 100), refundable.currency, roleLimit.limit);
+    if (aboveLimit) {
+      setFieldErrors({ amount: aboveLimit });
+      setStep('form');
       return;
     }
     const noteError = validateIssueNote(note);
@@ -134,6 +150,12 @@ export default function IssueRefundModal({
       onResolved(updated, issueResolutionMessage(updated, 'refund'));
     } catch (cause: unknown) {
       setError(adminIssueErrorMessage(cause, 'Failed to approve the refund.'));
+      // Back to the form with everything still filled in, so the amount can be corrected.
+      if (refundRoleLimitMessage(cause)) {
+        setStep('form');
+        // The limit shown did not match the server's, so read it again.
+        roleLimit.reload();
+      }
       if (errorStatus(cause) === 401) logout();
       else if (isIssueAlreadyDecided(cause)) onStale?.();
     } finally {
@@ -170,9 +192,15 @@ export default function IssueRefundModal({
 
         <IssueResolutionContext issue={issue} />
 
-        {step === 'form' ? (
+        <RefundLimitNotice state={roleLimit} />
+
+        {roleLimit.status === 'denied' ? (
+          <div className="modal-actions">
+            <button type="button" className="btn ghost" onClick={handleClose}>Close</button>
+          </div>
+        ) : step === 'form' ? (
           <>
-            <label className={`field issue-modal-field ${fieldErrors.amount ? 'has-error' : ''}`}>
+            <label className={`field issue-modal-field ${amountMessage ? 'has-error' : ''}`}>
               <span className="issue-refund-label">
                 Refund Amount (order currency) *
                 {remainingMinor !== null && remainingMinor > 0 && (
@@ -204,8 +232,8 @@ export default function IssueRefundModal({
                 disabled={submitting}
                 autoFocus
               />
-              {fieldErrors.amount ? (
-                <small className="field-hint shipping-field-error">{fieldErrors.amount}</small>
+              {amountMessage ? (
+                <small className="field-hint shipping-field-error" role="alert">{amountMessage}</small>
               ) : (
                 <small className="field-hint">
                   {refundable.loading
@@ -247,13 +275,13 @@ export default function IssueRefundModal({
               </div>
             )}
 
-            {error && <div className="auth-error issue-modal-error">{error}</div>}
+            {error && <div className="auth-error issue-modal-error" role="alert">{error}</div>}
 
             <div className="modal-actions">
               <button type="button" className="btn ghost" onClick={handleClose} disabled={submitting}>
                 Cancel
               </button>
-              <button type="button" className="btn primary" onClick={goToConfirm} disabled={nothingRefundable}>
+              <button type="button" className="btn primary" onClick={goToConfirm} disabled={!limitReady || nothingRefundable || Boolean(limitError)}>
                 <Undo2 size={15} /> Review Refund
               </button>
             </div>
@@ -310,7 +338,7 @@ export default function IssueRefundModal({
               >
                 Back
               </button>
-              <button type="button" className="btn primary" onClick={submit} disabled={submitting}>
+              <button type="button" className="btn primary" onClick={submit} disabled={submitting || !limitReady}>
                 {submitting
                   ? <><Loader2 size={15} className="spin" /> Submitting Refund…</>
                   : <><Undo2 size={15} /> Confirm Refund</>}

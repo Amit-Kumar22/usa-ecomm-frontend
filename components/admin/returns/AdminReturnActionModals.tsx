@@ -14,6 +14,10 @@ import {
 import { refundMethodLabel, shortReturnId } from '../../../lib/returns';
 import { formatCharge } from '../../../lib/currency';
 import type { AdminReturn } from '../../../types/admin-return.types';
+import RefundLimitNotice from '../refunds/RefundLimitNotice';
+import { useRefundLimit } from '../../../hooks/use-refund-limit';
+import { refundLimitError, refundRoleLimitMessage } from '../../../lib/refund-limit';
+import { moneyMinor } from '../../../lib/payments';
 import { useBodyScrollLock } from '../../../hooks/use-body-scroll-lock';
 
 interface ActionBase {
@@ -258,9 +262,18 @@ export function RefundReturnModal({ record, token, customerName, onClose, onDone
   const { busy, error, setError, run } = useSubmit();
   // One refund per opened dialog, even if the response is slow to arrive.
   const doneRef = useRef(false);
+  const roleLimit = useRefundLimit(true);
+  const limitReady = roleLimit.status === 'ready';
+  const denied = roleLimit.status === 'denied';
+  // An empty amount refunds the expected amount, so that is what the limit is checked against.
+  const entered = parseRefundAmount(amount);
+  const refundMinor = entered.amount !== undefined
+    ? Math.round(entered.amount * 100)
+    : !amount.trim() && record.expectedRefund ? moneyMinor(record.expectedRefund) : null;
+  const limitError = refundLimitError(refundMinor, record.expectedRefund?.currency || 'USD', roleLimit.limit);
 
   const submit = () => {
-    if (doneRef.current) return;
+    if (doneRef.current || !limitReady || limitError) return;
     const parsed = parseRefundAmount(amount);
     if (parsed.error) { setFieldError(parsed.error); return; }
     if (note.trim().length > ADMIN_RETURN_LIMITS.noteMax) { setFieldError(`The note can be at most ${ADMIN_RETURN_LIMITS.noteMax} characters.`); return; }
@@ -271,6 +284,8 @@ export function RefundReturnModal({ record, token, customerName, onClose, onDone
       onDone(updated, `Refund processed${paid ? `: ${paid}` : ''}${updated?.refundMethod ? ` to ${refundMethodLabel(updated.refundMethod).toLowerCase()}` : ''}.`);
     }, (err) => {
       setError(adminReturnError(err, 'The refund could not be processed. Please try again.'));
+      // The limit shown did not match the server's, so read it again.
+      if (refundRoleLimitMessage(err)) roleLimit.reload();
       if (isStale(err)) onStale();
     });
   };
@@ -285,10 +300,10 @@ export function RefundReturnModal({ record, token, customerName, onClose, onDone
       onClose={onClose}
       footer={(
         <>
-          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="button" className="btn primary" onClick={submit} disabled={busy}>
+          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>{denied ? 'Close' : 'Cancel'}</button>
+          {!denied && <button type="button" className="btn primary" onClick={submit} disabled={busy || !limitReady || Boolean(limitError)}>
             {busy ? <><Loader2 size={14} className="spin" /> Refunding…</> : `Refund ${amount.trim() ? `$${amount.trim().replace(/^\$/, '')}` : expected}`}
-          </button>
+          </button>}
         </>
       )}
     >
@@ -303,20 +318,21 @@ export function RefundReturnModal({ record, token, customerName, onClose, onDone
       </dl>
       <p className="combo-form-info"><Info size={13} /> The store refunds by the customer’s chosen method. Leave the amount empty to refund the expected amount.</p>
       {error && <div className="auth-error combo-form-alert" role="alert">{error}</div>}
-      <div className="combo-grid">
+      <RefundLimitNotice state={roleLimit} />
+      {!denied && <div className="combo-grid">
         <label className="field">
           Refund amount (optional)
           <span className="combo-affix">
             <span>$</span>
-            <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value.replace(/[^\d.]/g, '').slice(0, 10)); setFieldError(''); }} placeholder={record.expectedRefund?.amount ? String(record.expectedRefund.amount) : ''} disabled={busy} aria-invalid={Boolean(fieldError)} />
+            <input inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value.replace(/[^\d.]/g, '').slice(0, 10)); setFieldError(''); setError(''); }} placeholder={record.expectedRefund?.amount ? String(record.expectedRefund.amount) : ''} disabled={busy} aria-invalid={Boolean(fieldError || limitError)} />
           </span>
         </label>
         <label className="field span-2">
           Note to the customer (optional)
           <textarea rows={2} value={note} maxLength={ADMIN_RETURN_LIMITS.noteMax} onChange={(e) => setNote(e.target.value)} disabled={busy} placeholder="e.g. Refunded after inspection." />
         </label>
-      </div>
-      {fieldError && <span className="field-error">{fieldError}</span>}
+      </div>}
+      {(fieldError || limitError) && <span className="field-error" role="alert">{fieldError || limitError}</span>}
     </Frame>
   );
 }

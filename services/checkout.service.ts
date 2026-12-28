@@ -1,5 +1,5 @@
 import { apiFetch } from '../lib/api';
-import type { CheckoutPreview, CheckoutPreviewRequest, CreateOrderRequest, Order } from '../types/checkout.types';
+import type { CheckoutPreview, CheckoutPreviewRequest, CreateOrderRequest, GiftChoice, GiftOptions, Order } from '../types/checkout.types';
 
 /**
  * Sends redeemPoints only as a whole number above 0 and useStoreCredit only when true,
@@ -13,6 +13,22 @@ function withRewards<T extends { redeemPoints?: number; useStoreCredit?: boolean
     ...(points > 0 ? { redeemPoints: points } : {}),
     ...(useStoreCredit === true ? { useStoreCredit: true } : {}),
   } as T;
+}
+
+/** The gift field to send, or undefined for an order that is not a gift. The message is optional. */
+export function giftRequest({ isGift, message, wrap }: GiftChoice): GiftOptions | undefined {
+  if (!isGift) return undefined;
+  const text = message.trim();
+  return { ...(text ? { message: text } : {}), wrap };
+}
+
+/** True when a 400 names the gift details as the problem. */
+export function isGiftError(error: unknown): boolean {
+  const data = error && typeof error === 'object' ? (error as { data?: unknown }).data : undefined;
+  const fields = data && typeof data === 'object' ? (data as { fieldErrors?: unknown }).fieldErrors : undefined;
+  return Array.isArray(fields) && fields.some((entry: { field?: unknown } | null) => (
+    typeof entry?.field === 'string' && /^gift(\.|$)/.test(entry.field)
+  ));
 }
 
 /** The problem+json errorCode (e.g. CHECKOUT_TOTAL_CHANGED, COUPON_NOT_APPLICABLE), if any. */

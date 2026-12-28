@@ -15,6 +15,11 @@ import {
   PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY,
   PENDING_PAYPAL_ORDER_STORAGE_KEY,
 } from '../../../services/payment.service';
+import { orderService } from '../../../services/order.service';
+import GiftDetails from '../../../components/orders/GiftDetails';
+import { CustomerOrderStatusBadge } from '../../../components/orders/CustomerOrderStatus';
+import { customerOrderStatusLabel, isOrderVerifying, ORDER_VERIFICATION_LABEL, ORDER_VERIFICATION_MESSAGE } from '../../../lib/orders';
+import type { OrderGift } from '../../../types/order.types';
 import type { PaymentStatus } from '../../../types/payment.types';
 
 const MAX_STATUS_ATTEMPTS = 20;
@@ -226,18 +231,32 @@ function OrderPaymentReturn() {
 
   const paid = status?.orderStatus === 'PAID';
   const underReview = status?.orderStatus === 'PAYMENT_PENDING_REVIEW';
-  const processing = !paid && (Boolean(status?.confirming) || underReview || timedOut || !status);
+  // A paid order may first be verified by the store: that is not a failed payment.
+  const verifying = isOrderVerifying(status?.orderStatus) && !status?.confirming && !status?.payable;
+  const placed = paid || verifying;
+  const processing = !placed && (Boolean(status?.confirming) || underReview || timedOut || !status);
 
   // Don't leave the pending order id behind once the backend has settled the payment.
   useEffect(() => {
-    if (!paid) return;
+    if (!placed) return;
     try {
       window.sessionStorage.removeItem(PENDING_PAYPAL_ORDER_STORAGE_KEY);
       window.sessionStorage.removeItem(PENDING_PAYPAL_ORDER_NUMBER_STORAGE_KEY);
     } catch {
       /* storage unavailable */
     }
-  }, [paid]);
+  }, [placed]);
+
+  // Gift details come from the order itself. The confirmation stands without them if this read fails.
+  const [gift, setGift] = useState<OrderGift | null>(null);
+  useEffect(() => {
+    if (!placed || !orderId || !accessToken) return;
+    let active = true;
+    orderService.getOrderDetails(orderId, accessToken)
+      .then((detail) => { if (active) setGift(detail.order.gift ?? null); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [accessToken, orderId, placed]);
 
   if (loading || !identifiersReady) {
     return (
@@ -286,7 +305,21 @@ function OrderPaymentReturn() {
       <StoreHeader showSubNav={false} showLocation={false} />
       <main className="payment-page payment-result-page">
         <div className="account-card payment-result-card" aria-live="polite">
-          {paid ? (
+          {verifying ? (
+            <>
+              <div className="checkout-success-icon"><CheckCircle2 size={34} aria-hidden="true" /></div>
+              <h1 className="page-title">{ORDER_VERIFICATION_LABEL}</h1>
+              <p>{status?.orderPaymentStatus === 'PAID' && 'Your payment was successful. '}{ORDER_VERIFICATION_MESSAGE}</p>
+              <p>Order number: <b>{status?.orderNumber || orderNumber || orderId}</b></p>
+              <p>Order status: <CustomerOrderStatusBadge status={status?.orderStatus} /></p>
+              <p>Total: <b>{formatMoney(status?.total)}</b>{isConverted && status?.total && <> (≈ {formatEstimate(status.total)})</>}</p>
+              <GiftDetails gift={gift} />
+              <div className="checkout-success-actions">
+                <Link className="btn primary" href={`/account/orders/${encodeURIComponent(orderId)}`}>View Order Details</Link>
+                <Link className="btn ghost" href="/products">Continue Shopping</Link>
+              </div>
+            </>
+          ) : paid ? (
             <>
               <div className="checkout-success-icon"><CheckCircle2 size={34} aria-hidden="true" /></div>
               <h1 className="page-title">Payment Successful</h1>
@@ -294,6 +327,7 @@ function OrderPaymentReturn() {
               <p>Order number: <b>{status?.orderNumber || orderNumber || orderId}</b></p>
               <p>Payment status: <b>{status?.payment?.status || status?.orderStatus}</b></p>
               <p>Total: <b>{formatMoney(status?.total)}</b>{isConverted && status?.total && <> (≈ {formatEstimate(status.total)})</>}</p>
+              <GiftDetails gift={gift} />
               <div className="checkout-success-actions">
                 <Link className="btn primary" href={`/account/orders/${encodeURIComponent(orderId)}`}>View Order Details</Link>
                 <Link className="btn ghost" href="/products">Continue Shopping</Link>
@@ -312,7 +346,7 @@ function OrderPaymentReturn() {
                     : 'PayPal returned you to the store. We are checking the payment with the backend.'}
               </p>
               <p>Order number: <b>{status?.orderNumber || orderNumber || orderId}</b></p>
-              {status?.orderStatus && <p>Current status: <b>{status.orderStatus}</b></p>}
+              {status?.orderStatus && <p>Current status: <b>{customerOrderStatusLabel(status.orderStatus)}</b></p>}
               {statusError && <div className="auth-error" role="status">{statusError}</div>}
               <p className="muted">Status checks: {attempts}/{MAX_STATUS_ATTEMPTS}</p>
               <button className="btn primary" onClick={refreshPaymentStatus} disabled={checking}>
@@ -325,7 +359,7 @@ function OrderPaymentReturn() {
               <h1 className="page-title">Payment Failed</h1>
               <p>The payment was not completed, so your order has not been marked as paid.</p>
               <p>Order number: <b>{status?.orderNumber || orderNumber || orderId}</b></p>
-              {status?.orderStatus && <p>Payment status: <b>{status.orderStatus}</b></p>}
+              {status?.orderStatus && <p>Payment status: <b>{customerOrderStatusLabel(status.orderStatus)}</b></p>}
               {status?.payment?.failureReason && <p>{status.payment.failureReason}</p>}
               {captureError && !status?.payment?.failureReason && <div className="auth-error" role="alert">{captureError}</div>}
               {statusError && <div className="auth-error" role="alert">{statusError}</div>}

@@ -1,3 +1,4 @@
+import { refundRoleLimitMessage } from './refund-limit';
 import { adminOrdersService } from '../services/admin/admin-orders.service';
 import type { AdminOrder } from '../types/admin-orders.types';
 import type { AdminReturn, AdminReturnSettings, ReturnSettingsRequest } from '../types/admin-return.types';
@@ -152,6 +153,8 @@ export function formatFileSize(bytes: number): string {
 /* ---------- Errors ---------- */
 
 export function adminReturnError(err: unknown, fallback: string): string {
+  const aboveLimit = refundRoleLimitMessage(err);
+  if (aboveLimit) return aboveLimit;
   const status = errorStatus(err);
   const detail = err instanceof Error ? err.message.trim() : '';
   if (status === 401) return 'Your session has expired. Please sign in again.';

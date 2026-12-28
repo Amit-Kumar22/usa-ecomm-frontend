@@ -46,6 +46,23 @@ export function orderStatusTone(value?: string | null): string {
   return '';
 }
 
+export const ORDER_VERIFICATION_LABEL = 'Order Verification in Progress';
+export const ORDER_VERIFICATION_MESSAGE = 'Your order is being verified. Don’t worry, we’ll update you as soon as it’s ready for shipment.';
+
+/** ON_HOLD: customers see it as a verification step, never by its internal name. */
+export function isOrderVerifying(value?: string | null): boolean {
+  return (value || '').toUpperCase() === 'ON_HOLD';
+}
+
+/** Order status wording for customer pages; the warehouse keeps humanizeOrderStatus. */
+export function customerOrderStatusLabel(value?: string | null): string {
+  return isOrderVerifying(value) ? ORDER_VERIFICATION_LABEL : humanizeOrderStatus(value);
+}
+
+export function customerOrderStatusTone(value?: string | null): string {
+  return isOrderVerifying(value) ? 'gray' : orderStatusTone(value);
+}
+
 export function paymentStatusTone(value?: string | null): string {
   const status = (value || '').toUpperCase();
   if (status === 'PAID') return 'green';

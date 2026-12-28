@@ -2,33 +2,23 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { publicProductService } from '../../../services/public/public-product.service';
 import ProductDetailClient from '../../../components/catalog/ProductDetailClient';
+import JsonLd from '../../../components/seo/JsonLd';
+import { metaDescription, pageMetadata } from '../../../lib/seo';
+import { publicSeoService } from '../../../services/public/public-seo.service';
 import type { ProductDetail, ProductSummary } from '../../../types/product.types';
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   try {
     const product = await publicProductService.getBySlug(params.slug);
-    const title = product.seoTitle || product.name;
-    const description =
-      product.seoDescription || product.shortDescription || product.description || '';
-    const image = product.images?.find((img) => img.url)?.url;
-    const imageAlt = product.images?.[0]?.altText || product.name;
+    const image = product.images?.find((img) => img.url);
 
-    return {
-      title,
-      description,
-      openGraph: {
-        title,
-        description,
-        type: 'website',
-        images: image ? [{ url: image, alt: imageAlt }] : undefined,
-      },
-      twitter: {
-        card: 'summary_large_image',
-        title,
-        description,
-        images: image ? [image] : undefined,
-      },
-    };
+    return pageMetadata({
+      title: product.seoTitle || product.name,
+      description: metaDescription(product.seoDescription, product.shortDescription, product.description),
+      path: `/products/${encodeURIComponent(product.slug || params.slug)}`,
+      image: image?.url,
+      imageAlt: image?.altText || product.name,
+    });
   } catch {
     return { title: 'Product | Bihar Basket' };
   }
@@ -43,13 +33,18 @@ export default async function ProductPage({ params }: { params: { slug: string }
   }
   if (!product) notFound();
 
-  let related: ProductSummary[] = [];
-  try {
-    const res = await publicProductService.related(params.slug);
-    related = Array.isArray(res) ? res : [];
-  } catch {
-    related = [];
-  }
+  // Both are extras: the page renders without either when it fails.
+  const [related, structuredData] = await Promise.all([
+    publicProductService.related(params.slug)
+      .then((res): ProductSummary[] => (Array.isArray(res) ? res : []))
+      .catch((): ProductSummary[] => []),
+    publicSeoService.getProductStructuredData(product.slug || params.slug),
+  ]);
 
-  return <ProductDetailClient product={product} related={related} />;
+  return (
+    <>
+      <JsonLd json={structuredData} />
+      <ProductDetailClient product={product} related={related} />
+    </>
+  );
 }

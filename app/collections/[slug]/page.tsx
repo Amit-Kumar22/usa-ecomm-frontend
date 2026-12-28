@@ -4,6 +4,7 @@ import { Suspense } from 'react';
 import CatalogListing from '../../../components/catalog/CatalogListing';
 import { publicProductService } from '../../../services/public/public-product.service';
 import { collectionHref, findCollection, humanizeSlug } from '../../../lib/catalog';
+import { metaDescription, pageMetadata } from '../../../lib/seo';
 import type { HomeCollection } from '../../../types/product.types';
 
 interface ResolvedCollection {
@@ -35,11 +36,13 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const { collection, exists } = await resolveCollection(params.slug);
   if (!exists) return { title: 'Collection | Bihar Basket' };
   const name = collection?.name || humanizeSlug(params.slug);
-  return {
+  return pageMetadata({
     title: `${name} | Bihar Basket`,
-    description: collection?.description || `Shop the ${name} collection of authentic Bihari foods.`,
-    openGraph: collection?.imageUrl ? { images: [{ url: collection.imageUrl, alt: name }] } : undefined,
-  };
+    description: metaDescription(collection?.description, `Shop the ${name} collection of authentic Bihari foods.`),
+    path: collectionHref(collection?.slug || params.slug),
+    image: collection?.imageUrl,
+    imageAlt: name,
+  });
 }
 
 export default async function CollectionPage({ params }: { params: { slug: string } }) {

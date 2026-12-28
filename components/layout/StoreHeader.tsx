@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Heart, Search, ShoppingBag, User } from 'lucide-react';
+import { Heart, ShoppingBag, User } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../context/CartContext';
 import { AuthNavbarLink } from '../auth/AuthNavbarLink';
 import NotificationBell from '../notifications/NotificationBell';
+import MiniCart from '../cart/MiniCart';
 import CurrencySelector from './CurrencySelector';
+import HeaderSearch from './HeaderSearch';
 import { useCurrency } from '../../context/CurrencyContext';
 import { useStoreInfo } from '../../context/StoreInfoContext';
 import { isAdminPath } from '../../lib/areaAccess';
@@ -42,34 +44,16 @@ function StoreHeaderContent({
   const { requireAuth, isAuthenticated } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
-  const [query, setQuery] = useState(initialQuery);
-  const inputRef = useRef<HTMLInputElement>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  useEffect(() => { setCartOpen(false); }, [pathname]);
+  // These pages already show the cart, so the button stays a plain link there.
+  const cartOnPage = pathname === '/cart' || Boolean(pathname?.startsWith('/checkout'));
 
-  useEffect(() => {
-    setQuery(initialQuery);
-  }, [initialQuery]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        inputRef.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = query.trim();
-    if (onSearchSubmit) {
-      onSearchSubmit(trimmed);
-    } else if (trimmed) {
-      router.push(`/shop?q=${encodeURIComponent(trimmed)}`);
-    } else {
-      router.push('/shop');
-    }
+  const openCart = (event: React.MouseEvent) => {
+    // Ctrl/Cmd/Shift-click still opens the cart page in a new tab or window.
+    if (cartOnPage || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    setCartOpen(true);
   };
 
   return (
@@ -92,16 +76,7 @@ function StoreHeaderContent({
           </span>
         </Link>
 
-        <form className="search" onSubmit={handleSearch}>
-          <Search size={17} />
-          <input
-            ref={inputRef}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search for thekua, khaja..."
-            aria-label="Search authentic Bihari foods"
-          />
-        </form>
+        <HeaderSearch initialQuery={initialQuery} onSubmit={onSearchSubmit} />
 
         <div className="actions">
           <Link className="nav-shop-all" href="/shop">Shop All</Link>
@@ -120,7 +95,7 @@ function StoreHeaderContent({
               </button>
             </div>
           )}
-          <Link className="bag action-icon" href="/cart" aria-label="Shopping cart">
+          <Link className="bag action-icon" href="/cart" aria-label="Shopping cart" aria-haspopup={cartOnPage ? undefined : 'dialog'} onClick={openCart}>
             <span className="bag-icon-wrap">
               <ShoppingBag size={18} />
               <i>{cartCount}</i>
@@ -133,6 +108,7 @@ function StoreHeaderContent({
       <div className="header-ornament header-toran" aria-hidden>
         <span />
       </div>
+      {cartOpen && <MiniCart onClose={() => setCartOpen(false)} />}
     </header>
   );
 }
