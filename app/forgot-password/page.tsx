@@ -1,16 +1,18 @@
-'use client';
-
+import type { Metadata } from 'next';
+import AuthShell from '../../components/auth/AuthShell';
 import ForgotPasswordForm from '../../components/auth/ForgotPasswordForm';
-import Link from 'next/link';
+
+export const metadata: Metadata = { title: 'Forgot Password | Bihar Basket' };
 
 export default function ForgotPasswordPage() {
   return (
-    <main className="auth-page">
-      <div className="auth-card">
-        <h1>Forgot password</h1>
-        <ForgotPasswordForm />
-        <p className="auth-switch"><Link href="/login">Back to sign in</Link></p>
-      </div>
-    </main>
+    <AuthShell
+      title="Forgot Password"
+      heading="Forgot your password? It happens"
+      description="Tell us your email and we’ll send you a link to choose a new one."
+      note="Reset links work once and expire after 30 minutes."
+    >
+      <ForgotPasswordForm />
+    </AuthShell>
   );
 }

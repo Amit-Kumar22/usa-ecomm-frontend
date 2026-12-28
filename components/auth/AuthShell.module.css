@@ -392,6 +392,16 @@
   line-height: 1.4;
 }
 
+.wrapText {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.card.card :global(.auth-form) .centerLink {
+  align-self: center;
+  margin-top: 2px;
+}
+
 .success svg {
   flex-shrink: 0;
   color: #4d9c72;

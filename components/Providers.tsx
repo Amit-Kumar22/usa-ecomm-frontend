@@ -30,7 +30,7 @@ function Storefront({
 }: ProvidersProps) {
   const pathname = usePathname();
   const { isStaff } = useAuth();
-  const isAuthPage = ['/login', '/register', '/reset-password', '/accept-invite'].includes(pathname ?? '');
+  const isAuthPage = ['/login', '/register', '/forgot-password', '/reset-password', '/accept-invite'].includes(pathname ?? '');
   const isPaymentRoute = pathname?.startsWith('/payment') ?? false;
   // These pages show no products to mark as on sale.
   const showsSales = !isStaff && !isAuthPage && !isPaymentRoute && !pathname?.startsWith('/checkout');
