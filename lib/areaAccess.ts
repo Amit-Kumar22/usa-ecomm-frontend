@@ -10,6 +10,7 @@ const STAFF_ALLOWED_PATHS = [
   '/pages',
   '/forgot-password',
   '/reset-password',
+  '/accept-invite',
   '/verify-email',
   '/notifications/unsubscribe',
 ];

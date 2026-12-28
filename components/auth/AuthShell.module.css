@@ -340,6 +340,63 @@
   outline-offset: 2px;
 }
 
+/* ---------- Setting a new password ---------- */
+.title {
+  margin: 0 0 14px;
+  color: #1f1410;
+  font-family: var(--font-sans) !important;
+  font-size: 22px !important;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.field {
+  display: grid;
+  gap: 3px;
+}
+
+.card .field input[aria-invalid='true'] {
+  border-color: #b3261e !important;
+}
+
+.fieldError,
+.problem {
+  margin: 0;
+  color: #b3261e;
+  font-size: 13px !important;
+  line-height: 1.45;
+}
+
+.problem {
+  font-size: 14px !important;
+}
+
+.hint {
+  margin: 0;
+  color: #75645b;
+  font-size: 13px !important;
+  line-height: 1.5;
+}
+
+.success {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 11px 12px;
+  border-radius: 8px;
+  background: #e8f5ee;
+  color: #123d2b;
+  font-size: 14px !important;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.success svg {
+  flex-shrink: 0;
+  color: #4d9c72;
+}
+
 /* ---------- Responsive ---------- */
 @media (max-width: 1024px) {
   .promo {

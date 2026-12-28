@@ -1,26 +1,13 @@
-'use client';
+import type { Metadata } from 'next';
+import SetNewPassword from '../../components/auth/SetNewPassword';
 
-import React from 'react';
-import { useSearchParams } from 'next/navigation';
-import ResetPasswordForm from '../../components/auth/ResetPasswordForm';
+// The address holds a one-time token: keep it out of search engines and Referer headers.
+export const metadata: Metadata = {
+  title: 'Set New Password | Bihar Basket',
+  robots: { index: false, follow: false },
+  referrer: 'no-referrer',
+};
 
-function ResetInner() {
-  const params = useSearchParams();
-  const token = params?.get('token') || '';
-  return (
-    <main className="auth-page">
-      <div className="auth-card">
-        <h1>Reset password</h1>
-        <ResetPasswordForm token={token} />
-      </div>
-    </main>
-  );
-}
-
-export default function ResetPasswordPage() {
-  return (
-    <React.Suspense fallback={<div className="page-loading">Loading...</div>}>
-      <ResetInner />
-    </React.Suspense>
-  );
+export default function ResetPasswordPage({ searchParams }: { searchParams: { token?: string | string[] } }) {
+  return <SetNewPassword kind="reset" token={searchParams.token} />;
 }

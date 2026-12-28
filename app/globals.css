@@ -35828,3 +35828,43 @@ body .storefront-theme .product-page > .detail-grid .detail-price.is-on-sale b {
 @supports (-webkit-touch-callout: none) {
   .prv-toolbar select { font-size: 16px !important; }
 }
+
+
+/* ---------- 404: page not found (components/common/PageNotFound) ---------- */
+.nf { display: flex; flex-direction: column; align-items: center; max-width: 620px; margin: 0 auto; padding: 44px 20px 52px; text-align: center; }
+.nf-page { background: radial-gradient(ellipse 620px 380px at 50% 62%, rgba(77, 156, 114, .13), transparent 72%), #F8F5EC; }
+.nf-art { display: block; width: min(100%, 370px); height: auto; overflow: visible; }
+.nf-plate { transform-box: fill-box; transform-origin: center; animation: nf-rock 5s ease-in-out infinite; }
+.nf-leaf { animation: nf-float 4.5s ease-in-out infinite; }
+.nf-leaf.is-late { animation-delay: -2.2s; }
+.storefront-theme .nf h1, .nf h1 { margin: 20px 0 8px; color: #123D2B; font-size: 32px !important; line-height: 1.2; }
+.nf .nf-text { text-wrap: balance; max-width: 430px; margin: 0; color: #55665C; font-size: 15.5px !important; line-height: 1.55; }
+.nf-actions { display: flex; justify-content: center; gap: 12px; width: 100%; margin-top: 22px; }
+.nf .nf-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 176px; min-height: 46px; padding: 0 20px; border: 1.5px solid #4D9C72; border-radius: 10px; background: #fff; color: #123D2B; font-family: inherit; font-size: 14.5px !important; font-weight: 600; line-height: 1; text-decoration: none; cursor: pointer; transition: background-color .18s, border-color .18s, transform .18s, box-shadow .18s; }
+.nf .nf-btn:hover { background: #EDF5F0; transform: translateY(-2px); box-shadow: 0 6px 16px rgba(18, 61, 43, .13); }
+.nf .nf-btn.is-primary { border-color: #123D2B; background: #123D2B; color: #fff; }
+.nf .nf-btn.is-primary:hover { border-color: #1D5A40; background: #1D5A40; }
+.nf .nf-btn:active { transform: none; box-shadow: none; }
+.nf .nf-btn:focus-visible, .nf-links a:focus-visible { outline: 3px solid rgba(77, 156, 114, .5); outline-offset: 2px; }
+.nf-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; margin-top: 20px; }
+.nf-links a { padding: 5px 0; color: #2F7350; font-size: 14px !important; font-weight: 600; text-decoration: underline; text-decoration-color: rgba(77, 156, 114, .4); text-underline-offset: 4px; overflow-wrap: anywhere; }
+.nf-links a:hover { color: #123D2B; text-decoration-color: currentColor; }
+@keyframes nf-rock { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+@keyframes nf-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (max-width: 900px) {
+  .nf { padding: 36px 20px 44px; }
+  .nf-art { width: min(100%, 320px); }
+  .storefront-theme .nf h1, .nf h1 { font-size: 28px !important; }
+}
+@media (max-width: 520px) {
+  .nf { padding: 28px 16px 36px; }
+  .nf-art { width: min(82%, 270px); }
+  .storefront-theme .nf h1, .nf h1 { margin-top: 16px; font-size: 24px !important; }
+  .nf .nf-text { font-size: 14.5px !important; }
+  .nf-actions { flex-direction: column; gap: 10px; max-width: 340px; margin-top: 18px; }
+  .nf .nf-btn { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nf-plate, .nf-leaf { animation: none; }
+  .nf .nf-btn { transition: none; }
+}

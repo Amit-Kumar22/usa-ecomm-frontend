@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CalendarDays, CheckCircle2, Gift, Package, RefreshCw, XCircle } from 'lucide-react';
+import PageNotFound from '../common/PageNotFound';
 import StoreHeader from '../layout/StoreHeader';
 import ComboAddToCart from './ComboAddToCart';
 import { useCurrency } from '../../context/CurrencyContext';
@@ -73,6 +74,10 @@ export default function ComboDetailClient({ slug, initialCombo, initialGone = fa
     </nav>
   );
 
+  if (state.status === 'gone') {
+    return <PageNotFound links={[{ href: '/combos', label: 'See combo offers' }, { href: '/products', label: 'Browse products' }]} />;
+  }
+
   if (state.status !== 'ready') {
     return (
       <main className="cmb-detail-page">
@@ -88,16 +93,6 @@ export default function ComboDetailClient({ slug, initialCombo, initialGone = fa
                 <div className="skeleton" style={{ height: 14, width: '90%' }} />
                 <div className="skeleton" style={{ height: 30, width: '45%' }} />
                 <div className="skeleton" style={{ height: 44, width: '100%' }} />
-              </div>
-            </div>
-          ) : state.status === 'gone' ? (
-            <div className="cmb-state">
-              <Gift size={30} aria-hidden="true" />
-              <h1>This combo offer has ended</h1>
-              <p className="muted">It may have expired or is no longer available. Have a look at our other bundles.</p>
-              <div className="cmb-state-actions">
-                <Link href="/combos" className="btn primary">See combo offers</Link>
-                <Link href="/products" className="btn ghost">Shop all products</Link>
               </div>
             </div>
           ) : (
