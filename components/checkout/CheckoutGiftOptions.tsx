@@ -1,6 +1,6 @@
 'use client';
 
-import { Gift } from 'lucide-react';
+import CheckoutSectionHead from './CheckoutSectionHead';
 import { GIFT_MESSAGE_MAX_LENGTH, type GiftChoice } from '../../types/checkout.types';
 
 /** Cuts to the API's limit without leaving half an emoji at the end. */
@@ -21,28 +21,21 @@ export default function CheckoutGiftOptions({ value, disabled, error, onChange }
   const { isGift, wrap, message } = value;
   return (
     <section className={`checkout-card checkout-gift-options${isGift ? ' is-gift' : ''}`}>
-      <div className="checkout-card-head">
-        <div className="checkout-card-title">
-          <span className="checkout-step-icon"><Gift size={18} /></span>
-          <div>
-            <h2>Is this a gift?</h2>
-            <p>Optional. We leave prices out of gift parcels.</p>
-          </div>
-        </div>
-      </div>
-      <label className={`checkout-reward-toggle${disabled ? ' disabled' : ''}`}>
-        <input
-          type="checkbox"
-          checked={isGift}
-          disabled={disabled}
-          aria-expanded={isGift}
-          aria-controls="checkout-gift-fields"
-          onChange={(e) => onChange({ ...value, isGift: e.target.checked })}
-        />
-        <span><b>This is a gift</b></span>
-      </label>
+      <CheckoutSectionHead step={4} title="Gift options" hint={isGift ? 'We leave prices out of gift parcels.' : undefined}>
+        <label className={`ck-check${disabled ? ' disabled' : ''}`}>
+          <input
+            type="checkbox"
+            checked={isGift}
+            disabled={disabled}
+            aria-expanded={isGift}
+            aria-controls="checkout-gift-fields"
+            onChange={(e) => onChange({ ...value, isGift: e.target.checked })}
+          />
+          <span>This is a gift</span>
+        </label>
+      </CheckoutSectionHead>
       {isGift && (
-        <div id="checkout-gift-fields">
+        <div id="checkout-gift-fields" className="ck-gift-fields">
           <div className="checkout-gift-message">
             <div className="checkout-gift-label">
               <label htmlFor="checkout-gift-message">Gift message (optional)</label>
@@ -61,9 +54,9 @@ export default function CheckoutGiftOptions({ value, disabled, error, onChange }
             />
             {error && <small id="checkout-gift-error" className="checkout-gift-error" role="alert">{error}</small>}
           </div>
-          <label className={`checkout-reward-toggle${disabled ? ' disabled' : ''}`}>
+          <label className={`ck-check${disabled ? ' disabled' : ''}`}>
             <input type="checkbox" checked={wrap} disabled={disabled} onChange={(e) => onChange({ ...value, wrap: e.target.checked })} />
-            <span><b>Gift wrap (Free)</b></span>
+            <span>Gift wrap (Free)</span>
           </label>
         </div>
       )}

@@ -20,6 +20,7 @@ export default function ProductCard({
   available = null,
   showDescription = false,
   showStock = false,
+  showViewLink = false,
 }: {
   product: ProductSummary;
   addedAt?: string | null;
@@ -28,6 +29,8 @@ export default function ProductCard({
   showDescription?: boolean;
   /** Also show an In stock / Low stock / Out of stock line. */
   showStock?: boolean;
+  /** Also show "View product"; the whole card is already the link. */
+  showViewLink?: boolean;
 }) {
   const discount = discountPercent(product.price, product.compareAtPrice);
   const sale = useProductSale(product.publicId);
@@ -192,6 +195,7 @@ export default function ProductCard({
             />
             )}
           </div>
+          {showViewLink && <span className="product-card-view" aria-hidden="true">View product</span>}
           {addedAt && <p className="product-added-at">Added {String(addedAt).slice(0, 10)}</p>}
         </div>
       </Link>

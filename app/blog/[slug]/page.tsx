@@ -1,79 +1,80 @@
 import type { Metadata } from 'next';
-import { cache } from 'react';
+import { cache, Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { CalendarDays, Clock, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock, CookingPot, Timer, UserRound, Users } from 'lucide-react';
+import BlogCard, { BlogCardSkeletons } from '../../../components/blog/BlogCard';
+import BlogImage from '../../../components/blog/BlogImage';
 import MarkdownRenderer from '../../../components/common/MarkdownRenderer';
 import ProductSlider from '../../../components/catalog/ProductSlider';
 import StoreHeader from '../../../components/layout/StoreHeader';
 import JsonLd from '../../../components/seo/JsonLd';
+import { BLOG_PATH, blogListHref, blogPostHref, formatBlogDate, formatMinutes } from '../../../lib/blog';
 import { absoluteUrl, metaDescription, pageMetadata, SITE_NAME } from '../../../lib/seo';
 import { publicBlogService } from '../../../services/public/public-blog.service';
 import type { BlogPost } from '../../../types/blog.types';
+import '../../../components/blog/blog.css';
 
+// Always asks the API: an edited post is up to date and one moved back to draft is gone at once.
 export const dynamic = 'force-dynamic';
 
 /** One request for metadata and page. Null = no such published post; other errors reach error.tsx. */
-const loadPost = cache(async (slug: string): Promise<BlogPost | null> => {
-  try {
-    const post = await publicBlogService.getBySlug(slug);
-    return post?.title ? post : null;
-  } catch (error) {
-    if ((error as { status?: unknown } | null)?.status === 404) return null;
-    throw error;
-  }
-});
-
-function formatDate(iso?: string | null): string {
-  const date = iso ? new Date(iso) : null;
-  return date && !Number.isNaN(date.getTime())
-    ? date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
-    : '';
-}
-
-function minutes(value?: number | null): string {
-  if (!value || value <= 0) return '';
-  const hours = Math.floor(value / 60);
-  const rest = value % 60;
-  return [hours ? `${hours} hr` : '', rest ? `${rest} min` : ''].filter(Boolean).join(' ');
-}
+const loadPost = cache((slug: string) => publicBlogService.getBySlug(slug));
 
 /** The API's JSON-LD; media paths the API client made relative are given their full address again. */
 function structuredData(post: BlogPost): string | null {
-  if (!post.structuredData || typeof post.structuredData !== 'object') return null;
-  return JSON.stringify(post.structuredData, (_key, value: unknown) => (
+  const data = post.structuredData;
+  if (!data || typeof data !== 'object' || !(data['@type'] || data['@graph'])) return null;
+  return JSON.stringify(data, (_key, value: unknown) => (
     typeof value === 'string' && value.startsWith('/media/') ? absoluteUrl(value) ?? value : value
   ));
 }
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const post = await loadPost(params.slug);
-  if (!post) return { title: `Page Not Found | ${SITE_NAME}` };
+  if (!post) return { title: `Blog not found | ${SITE_NAME}` };
   return pageMetadata({
     title: post.seoTitle?.trim() || `${post.title} | ${SITE_NAME}`,
     description: metaDescription(post.seoDescription, post.excerpt, post.body),
-    path: `/blog/${encodeURIComponent(post.slug || params.slug)}`,
+    path: blogPostHref(post.slug),
     image: post.coverImageUrl,
     imageAlt: post.title,
     article: { publishedTime: post.publishedAt, modifiedTime: post.updatedAt, author: post.authorName },
   });
 }
 
+async function MoreToRead({ post }: { post: BlogPost }) {
+  const related = await publicBlogService.related(post, 3);
+  if (related.length === 0) return null;
+  return (
+    <section className="wrap blog-section blog-related" aria-labelledby="blog-related-title">
+      <div className="blog-section-head">
+        <h2 id="blog-related-title">More from our kitchen</h2>
+        <Link className="blog-view-all" href={BLOG_PATH}>View all posts</Link>
+      </div>
+      <div className="blog-grid is-compact is-three">{related.map((item) => <BlogCard key={item.slug} post={item} variant="compact" />)}</div>
+    </section>
+  );
+}
+
 export default async function BlogPostPage({ params }: { params: { slug: string } }) {
   const post = await loadPost(params.slug);
   if (!post) notFound();
 
-  const related = await publicBlogService.related(post);
   const recipe = post.kind === 'RECIPE';
-  const published = formatDate(post.publishedAt);
+  const published = formatBlogDate(post.publishedAt);
+  const prep = post.prepMinutes ?? 0;
+  const cook = post.cookMinutes ?? 0;
   const facts = recipe
     ? [
-      { label: 'Prep', value: minutes(post.prepMinutes) },
-      { label: 'Cook', value: minutes(post.cookMinutes) },
-      { label: 'Serves', value: post.servings ? String(post.servings) : '' },
+      { label: 'Preparation', value: formatMinutes(prep), Icon: Timer },
+      { label: 'Cooking', value: formatMinutes(cook), Icon: CookingPot },
+      { label: 'Total time', value: formatMinutes(prep + cook), Icon: Clock },
+      { label: 'Servings', value: post.servings ? String(post.servings) : '', Icon: Users },
     ].filter((fact) => fact.value)
     : [];
-  const ingredients = (post.ingredients ?? []).filter((item) => item?.trim());
+  const ingredients = recipe ? (post.ingredients ?? []).filter((item) => item?.trim()) : [];
+  const tags = Array.from(new Set((post.tags ?? []).filter((tag) => tag?.trim())));
   const products = post.products ?? [];
 
   return (
@@ -83,54 +84,63 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
       <nav className="wrap catalog-breadcrumbs" aria-label="Breadcrumb">
         <Link href="/">Home</Link>
         <span className="crumb-sep">/</span>
-        <span>Blog</span>
+        <Link href={BLOG_PATH}>Blog &amp; Recipes</Link>
         <span className="crumb-sep">/</span>
         <span aria-current="page">{post.title}</span>
       </nav>
 
-      <article className="wrap blog-article">
+      <article className={`wrap blog-article${ingredients.length > 0 ? ' has-ingredients' : ''}`}>
         <header className="blog-head">
-          <span className="blog-kind">{recipe ? 'Recipe' : 'Article'}</span>
+          <span className={`blog-kind${recipe ? ' is-recipe' : ''}`}>{recipe ? 'Recipe' : 'Article'}</span>
           <h1>{post.title}</h1>
           {post.excerpt && <p className="blog-excerpt">{post.excerpt}</p>}
-          <div className="blog-meta">
-            {post.authorName && <span><UserRound size={14} aria-hidden="true" /> {post.authorName}</span>}
-            {published && (
-              <span><CalendarDays size={14} aria-hidden="true" /> <time dateTime={post.publishedAt ?? undefined}>{published}</time></span>
-            )}
-          </div>
+          {(post.authorName || published) && (
+            <div className="blog-meta">
+              {post.authorName && <span><UserRound size={15} aria-hidden="true" /> {post.authorName}</span>}
+              {published && (
+                <span><CalendarDays size={15} aria-hidden="true" /> <time dateTime={post.publishedAt ?? undefined}>{published}</time></span>
+              )}
+            </div>
+          )}
+          {tags.length > 0 && (
+            <ul className="blog-tags" aria-label="Tags">
+              {tags.map((tag) => <li key={tag}><Link href={blogListHref({ tag })}>{tag}</Link></li>)}
+            </ul>
+          )}
         </header>
 
         {post.coverImageUrl && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img className="blog-cover" src={post.coverImageUrl} alt={post.title} />
+          <div className="blog-cover">
+            <BlogImage src={post.coverImageUrl} alt={post.title} recipe={recipe} priority avoidCrop sizes="(max-width: 920px) 100vw, 880px" />
+          </div>
         )}
 
         {facts.length > 0 && (
-          <dl className="blog-facts">
-            {facts.map((fact) => (
-              <div key={fact.label}>
-                <dt>{fact.label === 'Serves' ? <Users size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />} {fact.label}</dt>
-                <dd>{fact.value}</dd>
+          <dl className="blog-facts" aria-label="Recipe information">
+            {facts.map(({ label, value, Icon }) => (
+              <div key={label}>
+                <Icon size={20} strokeWidth={1.7} aria-hidden="true" />
+                <dt>{label}</dt>
+                <dd>{value}</dd>
               </div>
             ))}
           </dl>
         )}
 
-        {ingredients.length > 0 && (
-          <section className="blog-ingredients" aria-labelledby="blog-ingredients-title">
-            <h2 id="blog-ingredients-title">Ingredients</h2>
-            <ul>{ingredients.map((item, index) => <li key={`${item}-${index}`}>{item}</li>)}</ul>
-          </section>
-        )}
+        <div className="blog-body">
+          {ingredients.length > 0 && (
+            <section className="blog-ingredients" aria-labelledby="blog-ingredients-title">
+              <h2 id="blog-ingredients-title">Ingredients</h2>
+              <ul>
+                {ingredients.map((item, index) => (
+                  <li key={`${item}-${index}`}><label><input type="checkbox" /><span>{item}</span></label></li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {post.body?.trim() && <MarkdownRenderer content={post.body} />}
+        </div>
 
-        {post.body?.trim() && <MarkdownRenderer content={post.body} />}
-
-        {(post.tags?.length ?? 0) > 0 && (
-          <ul className="blog-tags" aria-label="Tags">
-            {post.tags!.map((tag) => <li key={tag}>{tag}</li>)}
-          </ul>
-        )}
       </article>
 
       {products.length > 0 && (
@@ -138,33 +148,22 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
         <div className="wrap product-page blog-products">
           <ProductSlider
             id="blog-products"
-            title={recipe ? 'Shop this recipe' : 'Shop from this article'}
-            subtitle="Products mentioned in this post"
+            title={recipe ? 'Shop the Ingredients' : 'Shop from this article'}
+            subtitle="Products used in this post, ready to order."
             products={products}
+            showDescription
+            showViewLink
           />
         </div>
       )}
 
-      {related.length > 0 && (
-        <section className="wrap blog-related" aria-labelledby="blog-related-title">
-          <h2 id="blog-related-title">More to read</h2>
-          <div className="blog-related-grid">
-            {related.map((item) => (
-              <Link key={item.slug} href={`/blog/${encodeURIComponent(item.slug)}`} className="blog-card">
-                {item.coverImageUrl && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={item.coverImageUrl} alt="" loading="lazy" />
-                )}
-                <span className="blog-card-text">
-                  <small>{[item.kind === 'RECIPE' ? 'Recipe' : 'Article', minutes(item.totalMinutes) || formatDate(item.publishedAt)].filter(Boolean).join(' · ')}</small>
-                  <b>{item.title}</b>
-                  {item.excerpt && <span>{item.excerpt}</span>}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+      <Suspense fallback={<div className="wrap blog-section"><BlogCardSkeletons count={3} compact /></div>}>
+        <MoreToRead post={post} />
+      </Suspense>
+
+      <div className="wrap blog-end">
+        <Link className="blog-button" href={BLOG_PATH}><ArrowLeft size={14} aria-hidden="true" /> Back to Blog</Link>
+      </div>
     </main>
   );
 }

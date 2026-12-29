@@ -8,6 +8,7 @@ import { questionService } from '../../../services/question.service';
 import { formatQuestionDate, myQuestionsErrorMessage, questionStatusInfo } from '../../../lib/questions';
 import { useBodyScrollLock } from '../../../hooks/use-body-scroll-lock';
 import type { MyQuestion, QuestionPage } from '../../../types/question.types';
+import './questions.css';
 
 const PAGE_SIZE = 20;
 
@@ -139,7 +140,6 @@ export default function MyQuestionsPage() {
                       ) : (
                         <span>{q.productName || 'Product'}</span>
                       )}
-                      {asked && <small>Asked {asked}</small>}
                     </div>
                     <span className={`badge ${status.tone}`}>{status.label}</span>
                   </header>
@@ -167,9 +167,10 @@ export default function MyQuestionsPage() {
                     </p>
                   )}
 
-                  <footer className="my-question-actions">
-                    <button type="button" className="btn outline small is-danger" onClick={() => { setDeleteError(''); setPendingDelete(q); }}>
-                      <Trash2 size={13} /> Delete
+                  <footer className="my-question-foot">
+                    <span>{asked && `Asked ${asked}`}</span>
+                    <button type="button" className="my-question-delete" aria-label={`Delete question: ${q.question}`} onClick={() => { setDeleteError(''); setPendingDelete(q); }}>
+                      <Trash2 size={15} aria-hidden="true" /> Delete
                     </button>
                   </footer>
                 </article>

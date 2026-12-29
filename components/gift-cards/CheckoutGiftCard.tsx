@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Gift } from 'lucide-react';
+import { AlertCircle, ChevronDown, Gift } from 'lucide-react';
 import RateLimitNotice from '../common/RateLimitNotice';
 import { GiftCardCheckResult, GiftCardRedeemedNote } from './GiftCardResult';
 import { useGiftCardCode } from '../../hooks/use-gift-card-code';
@@ -45,17 +45,15 @@ export default function CheckoutGiftCard({ disabled, onBusyChange, onRedeemed }:
   const locked = disabled || card.busy !== null;
 
   return (
-    <section className="checkout-card checkout-gift-card">
-      <div className="checkout-card-head">
-        <div className="checkout-card-title">
-          <span className="checkout-step-icon"><Gift size={18} /></span>
-          <div>
-            <h2>Have a gift card?</h2>
-            <p>Its full value is added to your store credit, which is then used on this order. Anything left stays in your account.</p>
-          </div>
-        </div>
-      </div>
-      <div className="coupon-row">
+    <details className="ck-fold">
+      <summary>
+        <Gift size={16} aria-hidden="true" />
+        <span className="ck-fold-title">Have a gift card?</span>
+        <ChevronDown size={16} className="ck-fold-arrow" aria-hidden="true" />
+      </summary>
+      <div className="ck-fold-body">
+      <p className="ck-hint">Its full value is added to your store credit, which is then used on this order. Anything left stays in your account.</p>
+      <div className="coupon-row ck-gift-card-row">
         <div className="coupon-input">
           <Gift size={16} />
           <input
@@ -87,6 +85,7 @@ export default function CheckoutGiftCard({ disabled, onBusyChange, onRedeemed }:
       {card.error && <div className="checkout-error" role="alert"><AlertCircle size={15} /> {card.error}</div>}
       {card.checked && <GiftCardCheckResult card={card.checked} />}
       {card.redeemed && <GiftCardRedeemedNote result={card.redeemed} />}
-    </section>
+      </div>
+    </details>
   );
 }

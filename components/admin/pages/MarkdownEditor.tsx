@@ -3,6 +3,7 @@
 import React, { useRef, useState } from 'react';
 import {
   Bold,
+  Code2,
   Columns2,
   Edit3,
   Eye,
@@ -25,7 +26,14 @@ interface MarkdownEditorProps {
   onChange: (value: string) => void;
   disabled?: boolean;
   maxLength?: number;
+  placeholder?: string;
+  /** Adds a code block button to the toolbar. */
+  codeBlock?: boolean;
+  /** Previews the Markdown exactly as written, without the clean-up the /pages route applies. */
+  rawPreview?: boolean;
 }
+
+const DEFAULT_PLACEHOLDER = 'Write page content in Markdown...\n\n## Where we ship\n\nWe ship authentic Bihari foods across all 50 US states.';
 
 type EditorTab = 'edit' | 'split' | 'preview';
 
@@ -34,6 +42,9 @@ export default function MarkdownEditor({
   onChange,
   disabled = false,
   maxLength = 200000,
+  placeholder = DEFAULT_PLACEHOLDER,
+  codeBlock = false,
+  rawPreview = false,
 }: MarkdownEditorProps) {
   const [tab, setTab] = useState<EditorTab>('edit');
   const [popover, setPopover] = useState<'link' | 'image' | null>(null);
@@ -111,6 +122,17 @@ export default function MarkdownEditor({
       const nextPos = pos + snippet.length;
       el.setSelectionRange(nextPos, nextPos);
     });
+  };
+
+  const insertCodeBlock = () => {
+    const el = textareaRef.current;
+    if (!el || disabled) return;
+    const start = el.selectionStart ?? value.length;
+    const end = el.selectionEnd ?? value.length;
+    // Fences must sit on their own lines.
+    const lead = start === 0 || value[start - 1] === '\n' ? '' : '\n';
+    const trail = end === value.length || value[end] === '\n' ? '' : '\n';
+    insertAroundSelection(`${lead}\`\`\`\n`, `\n\`\`\`${trail}`, 'code');
   };
 
   const handleInsert = (e: React.FormEvent) => {
@@ -230,6 +252,17 @@ export default function MarkdownEditor({
           >
             <Quote size={15} />
           </button>
+          {codeBlock && (
+            <button
+              type="button"
+              className="md-tool-btn"
+              disabled={disabled || !showEditor}
+              onClick={insertCodeBlock}
+              title="Code block"
+            >
+              <Code2 size={15} />
+            </button>
+          )}
           <button
             type="button"
             className="md-tool-btn"
@@ -337,7 +370,7 @@ export default function MarkdownEditor({
             disabled={disabled}
             maxLength={maxLength}
             onChange={(e) => onChange(e.target.value)}
-            placeholder="Write page content in Markdown...&#10;&#10;## Where we ship&#10;&#10;We ship authentic Bihari foods across all 50 US states."
+            placeholder={placeholder}
             aria-label="Markdown content editor"
           />
         )}
@@ -345,7 +378,7 @@ export default function MarkdownEditor({
         {showPreview && (
           <div className="md-preview-pane" aria-label="Markdown live preview">
             {value.trim() ? (
-              <MarkdownRenderer content={normalizePageBody(value)} />
+              <MarkdownRenderer content={rawPreview ? value : normalizePageBody(value)} />
             ) : (
               <p className="muted" style={{ margin: 0 }}>
                 Nothing to preview yet. Start writing Markdown to see a live preview.

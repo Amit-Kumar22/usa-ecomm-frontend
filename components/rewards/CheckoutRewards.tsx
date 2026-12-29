@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { AlertCircle, CheckCircle2, LoaderCircle, Wallet, X } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, ChevronDown, LoaderCircle, Star, X } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { pointsRange, positiveMoney } from '../../lib/checkout-rewards';
 import type { CheckoutRewards as Rewards, PriceBreakdown } from '../../types/checkout.types';
@@ -31,6 +31,10 @@ export default function CheckoutRewards({
 }: Props) {
   const { format, formatCharge, formatUsd } = useCurrency();
   const range = pointsRange(rewards);
+  // Opens by itself when points are already in use, so an active choice is never hidden.
+  const pointsInUse = redeemPoints > 0;
+  const [open, setOpen] = useState(pointsInUse);
+  useEffect(() => { if (pointsInUse) setOpen(true); }, [pointsInUse]);
   const showCredit = rewards.storeCreditEnabled === true && (positiveMoney(rewards.storeCreditBalance) || useStoreCredit);
   if (!rewards.pointsEnabled && !showCredit) return null;
 
@@ -39,26 +43,20 @@ export default function CheckoutRewards({
   const used = rewards.pointsRedeemed ?? redeemPoints;
 
   return (
-    <section className="checkout-card checkout-rewards" aria-busy={updating}>
-      <div className="checkout-card-head">
-        <div className="checkout-card-title">
-          <span className="checkout-step-icon"><Wallet size={18} /></span>
-          <div>
-            <h2>Rewards</h2>
-            <p>Use your loyalty points or store credit on this order.</p>
-          </div>
-        </div>
-        {updating && <span className="checkout-reward-updating" role="status"><LoaderCircle size={13} className="orders-spinning" /> Updating…</span>}
-      </div>
-
+    <div className="ck-rewards" aria-busy={updating}>
       {error && <div className="checkout-error checkout-reward-error" role="alert"><AlertCircle size={15} /> {error}</div>}
 
       {rewards.pointsEnabled && (
-        <div className="checkout-reward-block">
-          <div className="checkout-reward-line">
-            <span><b>Use reward points</b></span>
-            <span>Available: <b>{num(rewards.pointsBalance)}</b></span>
-          </div>
+        <details className="ck-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+          <summary>
+            <Star size={16} aria-hidden="true" />
+            <span className="ck-fold-title">Use reward points</span>
+            {updating
+              ? <span className="checkout-reward-updating" role="status"><LoaderCircle size={13} className="orders-spinning" /> Updating…</span>
+              : <span className="ck-fold-meta">{num(rewards.pointsBalance)} available</span>}
+            <ChevronDown size={16} className="ck-fold-arrow" aria-hidden="true" />
+          </summary>
+          <div className="ck-fold-body">
           {range ? (
             <>
               <p className="checkout-reward-hint">
@@ -105,26 +103,25 @@ export default function CheckoutRewards({
           {!updating && redeemPoints > 0 && used < redeemPoints && (
             <p className="checkout-reward-hint">Only {num(used)} of the {num(redeemPoints)} points can be used on this order.</p>
           )}
-        </div>
+          </div>
+        </details>
       )}
 
       {showCredit && (
-        <div className="checkout-reward-block">
-          <label className="checkout-reward-toggle">
+        <div className="ck-credit">
+          <label className="ck-check">
             <input
               type="checkbox"
               checked={useStoreCredit}
               disabled={busy || couponBusy}
               onChange={(e) => onStoreCredit(e.target.checked)}
             />
-            <span>
-              <b>Use store credit</b>
-              <small>Balance {formatCharge(rewards.storeCreditBalance)}</small>
-            </span>
+            <span>Use store credit</span>
+            <small className="ck-fold-meta">Balance {formatCharge(rewards.storeCreditBalance)}</small>
             {!updating && positiveMoney(pricing?.storeCredit) && <em>−{format(pricing?.storeCredit)}</em>}
           </label>
         </div>
       )}
-    </section>
+    </div>
   );
 }

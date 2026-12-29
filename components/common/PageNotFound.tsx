@@ -6,13 +6,25 @@ import GoBackButton from './GoBackButton';
 interface Props {
   /** Nearby pages that do exist, e.g. the current sales for an ended sale. */
   links?: { href: string; label: string }[];
+  title?: string;
+  text?: string;
+  /** The main button; the homepage by default. */
+  primary?: { href: string; label: string };
+  /** False where the route's layout already shows the header. */
+  showHeader?: boolean;
 }
 
 /** The storefront's one 404 screen: every unknown or unavailable page renders this. */
-export default function PageNotFound({ links = [] }: Props) {
+export default function PageNotFound({
+  links = [],
+  title = 'Oops! Page Not Found',
+  text = "The page you're looking for might have been moved, deleted, or doesn't exist.",
+  primary,
+  showHeader = true,
+}: Props) {
   return (
     <main className="nf-page">
-      <StoreHeader showSubNav />
+      {showHeader && <StoreHeader showSubNav />}
       <section className="nf" aria-labelledby="nf-title">
         {/* The zero is an empty plate. */}
         <svg className="nf-art" viewBox="0 0 400 176" role="img" aria-label="404">
@@ -47,11 +59,13 @@ export default function PageNotFound({ links = [] }: Props) {
           </g>
         </svg>
 
-        <h1 id="nf-title">Oops! Page Not Found</h1>
-        <p className="nf-text">The page you&apos;re looking for might have been moved, deleted, or doesn&apos;t exist.</p>
+        <h1 id="nf-title">{title}</h1>
+        <p className="nf-text">{text}</p>
 
         <div className="nf-actions">
-          <Link className="nf-btn is-primary" href="/"><Home size={17} aria-hidden="true" /> Go to Homepage</Link>
+          {primary
+            ? <Link className="nf-btn is-primary" href={primary.href}>{primary.label}</Link>
+            : <Link className="nf-btn is-primary" href="/"><Home size={17} aria-hidden="true" /> Go to Homepage</Link>}
           <GoBackButton className="nf-btn" />
         </div>
 

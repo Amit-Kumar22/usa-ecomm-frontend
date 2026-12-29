@@ -1,5 +1,6 @@
 'use client';
 
+import './checkout.css';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../../context/AuthContext';
@@ -7,7 +8,7 @@ import { useCart } from '../../context/CartContext';
 import { formatShipsAround, usePreorders } from '../../hooks/use-preorders';
 import { useRouter } from 'next/navigation';
 import {
-  AlertCircle, ArrowLeft, Check, CheckCircle2, Clock, Gift, Lock, MapPin, Package,
+  AlertCircle, ArrowLeft, Check, CheckCircle2, Clock, Gift, Lock, Mail, MapPin, Package,
   Pencil, Phone, Plus, ShieldCheck, Tag, Trash2, Truck, X, Zap,
 } from 'lucide-react';
 import { checkoutErrorCode, checkoutErrorStatus, checkoutService, giftRequest, isGiftError } from '../../services/checkout.service';
@@ -16,13 +17,14 @@ import { customerOrderStatusLabel } from '../../lib/orders';
 import { addressService } from '../../services/address.service';
 import { usStateService } from '../../services/public/us-state.service';
 import AddressFormModal from '../../components/address/AddressFormModal';
-import AddressTypeIcon from '../../components/address/AddressTypeIcon';
 import AddressVerificationBadge from '../../components/address/AddressVerificationBadge';
 import DeleteAddressDialog from '../../components/address/DeleteAddressDialog';
 import StoreHeader from '../../components/layout/StoreHeader';
 import CheckoutGiftCard from '../../components/gift-cards/CheckoutGiftCard';
 import CheckoutRewards from '../../components/rewards/CheckoutRewards';
 import CheckoutGiftOptions from '../../components/checkout/CheckoutGiftOptions';
+import CheckoutPaymentMethod from '../../components/checkout/CheckoutPaymentMethod';
+import CheckoutSectionHead from '../../components/checkout/CheckoutSectionHead';
 import { OrderVerificationNote } from '../../components/orders/CustomerOrderStatus';
 import GiftDetails from '../../components/orders/GiftDetails';
 import { belowPayPalMinimum, PAYPAL_MIN_MESSAGE } from '../../lib/checkout-rewards';
@@ -96,6 +98,9 @@ function storeRewards(choice: RewardChoice | null) {
   }
 }
 
+/** Saved addresses shown before "Show all". */
+const ADDRESS_PREVIEW_COUNT = 4;
+
 const SERVICE_OPTIONS = [
   { value: 'STANDARD' as const, title: 'Standard Delivery', description: 'Reliable, doorstep delivery', icon: Truck },
   { value: 'EXPRESS' as const, title: 'Express Delivery', description: 'Priority handling, sooner', icon: Zap },
@@ -106,7 +111,7 @@ function CheckoutPageInner() {
   const { format: formatMoney, formatCharge, formatUsd, isConverted, option: currencyOption } = useCurrency();
   const formatDiscount = (m?: { amount: string; currency: string; amountMinor?: number } | null) =>
     (m ? `−${formatMoney(absMoney(m))}` : '');
-  const { refresh: refreshCart, items: cartItems } = useCart();
+  const { refresh: refreshCart, items: cartItems, subtotal: cartSubtotal } = useCart();
   // The preview has no pre-order flag; like the cart page, GET /public/preorders (cached) tells which
   // lines have no stock and ship later. Only real shipsOn dates are shown.
   const { byVariant: preorders } = usePreorders(cartItems.map((item) => item.productSlug));
@@ -151,6 +156,7 @@ function CheckoutPageInner() {
   const [error, setError] = useState('');
 
   const [shippableCodes, setShippableCodes] = useState<Set<string> | null>(null);
+  const [showAllAddresses, setShowAllAddresses] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Address | null>(null);
   const [deletingAddress, setDeletingAddress] = useState(false);
   const [deleteAddressError, setDeleteAddressError] = useState('');
@@ -640,7 +646,7 @@ function CheckoutPageInner() {
     return (
       <>
       <StoreHeader />
-      <main className="checkout-page">
+      <main className="checkout-page ck">
         <div className="wrap checkout-success">
           <div className="checkout-success-card">
             <span className="checkout-success-icon"><CheckCircle2 size={36} /></span>
@@ -687,24 +693,41 @@ function CheckoutPageInner() {
   const updatingTotals = loadingPreview || applyingCoupon || draftPoints !== null;
   const payPalBlocked = belowPayPalMinimum(preview);
   const combos = preview?.combos ?? [];
-  const itemCount = preview?.items?.reduce((sum, it) => sum + (it.quantity || 0), 0) ?? 0;
   const deliveryEstimate = serviceLevel
     ? preview?.deliveryEstimate?.label
       || preview?.shippingOptions?.find((o) => o.serviceLevel === serviceLevel)?.deliveryEstimate?.label
     : undefined;
 
+  // The cart lines stand in until an address is chosen and the order can be priced.
+  const summaryItems = preview?.items?.length
+    ? preview.items.map((it) => ({
+        id: it.variantId ?? '',
+        name: it.productName,
+        variant: it.variantName,
+        quantity: it.quantity,
+        price: it.netAmount || it.unitPrice,
+      }))
+    : cartItems.map((it) => ({
+        id: it.variantId,
+        name: it.productName,
+        variant: it.variantName,
+        quantity: it.quantity,
+        price: it.lineTotal,
+      }));
+  const itemCount = summaryItems.reduce((sum, it) => sum + (it.quantity || 0), 0);
+  const imageFor = (variantId: string) => cartItems.find((it) => it.variantId === variantId)?.imageUrl;
+  const selectedAddress = addresses.find((a) => a.publicId === selectedAddressId);
+  const visibleAddresses = showAllAddresses
+    ? addresses
+    : addresses.filter((a, index) => index < ADDRESS_PREVIEW_COUNT || a.publicId === selectedAddressId);
+
   return (
     <>
     <StoreHeader />
-    <main className="checkout-page">
+    <main className="checkout-page ck">
       <div className="wrap">
         <div className="checkout-head">
-          <div>
-            <p className="eyebrow">Secure checkout</p>
-            <h1 className="page-title">Checkout</h1>
-            <p className="checkout-sub">Review your delivery details and complete your order.</p>
-            {user?.email && <p className="checkout-signed-in">Signed in as <b>{user.email}</b></p>}
-          </div>
+          <h1 className="page-title">Checkout</h1>
           <div className="checkout-steps" aria-label="Checkout progress">
             <span className="done"><Check size={13} /> Cart</span>
             <span className="active"><b>2</b> Delivery</span>
@@ -713,7 +736,7 @@ function CheckoutPageInner() {
         </div>
 
         {error && (
-          <div className="checkout-error">
+          <div className="checkout-error" role="alert">
             <AlertCircle size={16} /> <span>{error}</span>
             {selectedAddressId && !preview && !loadingPreview && (
               <button type="button" className="btn ghost small" onClick={() => void runPreview(selectedAddressId, serviceLevel, appliedCouponRef.current)}>Try again</button>
@@ -723,51 +746,51 @@ function CheckoutPageInner() {
 
         <div className="checkout-layout">
           <div className="checkout-main">
-            {/* Delivery address */}
             <section className="checkout-card">
-              <div className="checkout-card-head">
-                <div className="checkout-card-title">
-                  <span className="checkout-step-icon"><MapPin size={18} /></span>
-                  <div>
-                    <h2>Delivery address</h2>
-                    <p>Where should we deliver your order?</p>
-                  </div>
-                </div>
-                <button type="button" className="btn ghost small" onClick={openCreateAddress}>
-                  <Plus size={14} /> Add address
-                </button>
+              <CheckoutSectionHead step={1} title="Contact information" />
+              <div className="ck-contact">
+                {user?.email && <span><Mail size={14} aria-hidden="true" /> {user.email}</span>}
+                {selectedAddress?.phone && <span><Phone size={14} aria-hidden="true" /> {selectedAddress.phone}</span>}
               </div>
+            </section>
+
+            <section className="checkout-card">
+              <CheckoutSectionHead
+                step={2}
+                title="Shipping address"
+                hint={addresses.length > 0 && !selectedAddressId ? 'Select an address to see shipping and your total.' : undefined}
+              >
+                {addresses.length > 0 && (
+                  <button type="button" className="btn ghost small" onClick={openCreateAddress}>
+                    <Plus size={14} /> Add address
+                  </button>
+                )}
+              </CheckoutSectionHead>
 
               {loadingAddresses ? (
-                <div className="checkout-skeletons">
+                <div className="ck-addresses">
                   <span className="skeleton checkout-skeleton-row" />
                   <span className="skeleton checkout-skeleton-row" />
                 </div>
               ) : addresses.length === 0 ? (
-                <div className="checkout-empty">
-                  <span className="checkout-empty-icon"><MapPin size={20} /></span>
-                  <b>No delivery address yet</b>
-                  <p>Add an address so we know where to send your order.</p>
+                <div className="ck-empty">
+                  <MapPin size={18} aria-hidden="true" />
+                  <p><b>No delivery address yet.</b> Add one so we know where to send your order.</p>
                   <button type="button" className="btn primary small" onClick={openCreateAddress}>
-                    <Plus size={14} /> Add your first address
+                    <Plus size={14} /> Add address
                   </button>
                 </div>
               ) : (
                 <>
-                  {!selectedAddressId && (
-                    <p className="checkout-note" style={{ marginTop: 0, marginBottom: 14 }}>
-                      <MapPin size={15} /> Select a delivery address below to calculate shipping and review your total.
-                    </p>
-                  )}
-                  <div className="address-list">
-                    {addresses.map((a) => {
+                  <div className="ck-addresses" role="radiogroup" aria-label="Shipping address">
+                    {visibleAddresses.map((a) => {
                       const selected = selectedAddressId === a.publicId;
                       const code = a.state?.trim().toUpperCase() || '';
                       const unshippable = Boolean(shippableCodes && code && !shippableCodes.has(code));
                       return (
                         <div
                           key={a.publicId}
-                          className={`address-option${selected ? ' selected' : ''}`}
+                          className={`ck-option ck-address${selected ? ' selected' : ''}`}
                           role="radio"
                           aria-checked={selected}
                           tabIndex={0}
@@ -779,17 +802,10 @@ function CheckoutPageInner() {
                             }
                           }}
                         >
-                          <input
-                            type="radio"
-                            name="delivery-address"
-                            checked={selected}
-                            onChange={() => setSelectedAddressId(a.publicId)}
-                            tabIndex={-1}
-                          />
-                          <span className="address-type-icon"><AddressTypeIcon size={17} type={a.addressType} /></span>
-                          <span className="address-body">
-                            <span className="address-top">
-                              <b>{a.fullName || 'Recipient'}</b>
+                          <span className={`ck-radio${selected ? ' is-on' : ''}`} aria-hidden="true">{selected && <Check size={12} />}</span>
+                          <div className="ck-address-body">
+                            <b>{a.fullName || 'Recipient'}</b>
+                            <span className="ck-badges">
                               {a.defaultAddress && <span className="badge green">Default</span>}
                               {a.addressType && <span className="badge gray">{addressTypeLabel(a.addressType)}</span>}
                               <AddressVerificationBadge status={a.verificationStatus} />
@@ -797,99 +813,156 @@ function CheckoutPageInner() {
                             </span>
                             <span>{[a.line1, a.line2].filter(Boolean).join(', ')}</span>
                             <span>{[a.city, a.state].filter(Boolean).join(', ')} {a.zip}</span>
-                            {a.phone && <span className="address-phone"><Phone size={12} /> {a.phone}</span>}
-                          </span>
-                          <span className="address-option-side">
-                            <span className={`address-check${selected ? '' : ' unselected'}`} aria-hidden>
-                              {selected && <Check size={14} />}
-                            </span>
-                            <span
-                              className="address-option-actions"
-                              onClick={(e) => e.stopPropagation()}
-                              onKeyDown={(e) => e.stopPropagation()}
-                            >
-                              <button
-                                type="button"
-                                className="address-action"
-                                onClick={() => openEditAddress(a)}
+                            <div className="ck-address-foot">
+                              <span>{a.phone}</span>
+                              <span
+                                className="ck-address-actions"
+                                onClick={(e) => e.stopPropagation()}
+                                onKeyDown={(e) => e.stopPropagation()}
                               >
-                                <Pencil size={12} /> Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="address-action danger"
-                                onClick={() => openDeleteAddress(a)}
-                              >
-                                <Trash2 size={12} /> Delete
-                              </button>
-                            </span>
-                          </span>
+                                <button type="button" onClick={() => openEditAddress(a)}>
+                                  <Pencil size={12} /> Edit
+                                </button>
+                                <button type="button" className="danger" onClick={() => openDeleteAddress(a)}>
+                                  <Trash2 size={12} /> Delete
+                                </button>
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       );
                     })}
                   </div>
+                  {(showAllAddresses ? addresses.length > ADDRESS_PREVIEW_COUNT : visibleAddresses.length < addresses.length) && (
+                    <button type="button" className="ck-link" aria-expanded={showAllAddresses} onClick={() => setShowAllAddresses((all) => !all)}>
+                      {showAllAddresses ? 'Show fewer addresses' : `Show all ${addresses.length} addresses`}
+                    </button>
+                  )}
                 </>
               )}
             </section>
 
-            {/* Delivery options */}
             <section className="checkout-card">
-              <div className="checkout-card-head">
-                <div className="checkout-card-title">
-                  <span className="checkout-step-icon"><Truck size={18} /></span>
-                  <div>
-                    <h2>Delivery options</h2>
-                    <p>Choose how fast you&apos;d like your order delivered.</p>
-                  </div>
-                </div>
-              </div>
-              {!serviceLevel && (
-                <p className="checkout-note" style={{ marginTop: 0, marginBottom: 14 }}>
-                  <Truck size={15} /> {selectedAddressId ? 'Select a delivery option below to continue.' : 'Choose a delivery address first, then select your delivery option.'}
-                </p>
-              )}
-              <div className="delivery-options">
+              <CheckoutSectionHead
+                step={3}
+                title="Delivery options"
+                hint={serviceLevel ? undefined : selectedAddressId ? 'Select a delivery option to continue.' : 'Prices and dates appear once an address is selected.'}
+              />
+              <div className="ck-delivery" role="radiogroup" aria-label="Delivery options">
                 {SERVICE_OPTIONS.map((opt) => {
                   const ship = preview?.shippingOptions?.find((o) => o.serviceLevel === opt.value);
                   const active = serviceLevel === opt.value;
                   const Icon = opt.icon;
+                  const estimate = ship?.deliveryEstimate?.label || (active ? deliveryEstimate : undefined);
                   return (
                     <button
                       type="button"
                       key={opt.value}
-                      className={`delivery-option${active ? ' selected' : ''}`}
+                      role="radio"
+                      aria-checked={active}
+                      className={`ck-option${active ? ' selected' : ''}`}
                       onClick={() => setServiceLevel(opt.value)}
                     >
-                      <span className="delivery-icon"><Icon size={18} /></span>
-                      <span className="delivery-body">
-                        <b>{opt.title}</b>
-                        <small>{ship?.deliveryEstimate?.label || opt.description}</small>
+                      <span className={`ck-radio${active ? ' is-on' : ''}`} aria-hidden="true">{active && <Check size={12} />}</span>
+                      <span className="ck-delivery-body">
+                        <b><Icon size={15} aria-hidden="true" /> {opt.title}</b>
+                        <small>{estimate ? `Est. delivery: ${estimate}` : opt.description}</small>
                       </span>
-                      <span className="delivery-price">{ship?.fee ? formatMoney(ship.fee) : '—'}</span>
-                      <span className="delivery-radio">{active && <Check size={13} />}</span>
+                      <span className="ck-delivery-price">
+                        {ship?.fee ? (moneyAmount(ship.fee) === 0 ? 'Free' : formatMoney(ship.fee)) : '—'}
+                      </span>
                     </button>
                   );
                 })}
               </div>
-              {deliveryEstimate && (
-                <p className="checkout-note"><Clock size={16} /> Estimated delivery: <b>{deliveryEstimate}</b></p>
-              )}
             </section>
 
-            {/* Coupon */}
+            <CheckoutGiftOptions
+              value={giftOptions}
+              disabled={placing}
+              error={giftError}
+              onChange={(next) => { setGiftOptions(next); setGiftError(''); }}
+            />
+
             <section className="checkout-card">
-              <div className="checkout-card-head">
-                <div className="checkout-card-title">
-                  <span className="checkout-step-icon"><Tag size={18} /></span>
-                  <div>
-                    <h2>Have a coupon?</h2>
-                    <p>Apply a promo code to unlock extra savings.</p>
-                  </div>
-                </div>
+              <CheckoutSectionHead step={5} title="Payment method" />
+              <CheckoutPaymentMethod />
+              <div className="ck-pay-extras">
+                {/* Loyalty points and store credit, from preview.rewards */}
+                {rewards && (
+                  <CheckoutRewards
+                    rewards={rewards}
+                    pricing={pricing}
+                    redeemPoints={rewardChoice.redeemPoints}
+                    useStoreCredit={rewardChoice.useStoreCredit}
+                    draftPoints={draftPoints}
+                    busy={loadingPreview}
+                    couponBusy={applyingCoupon}
+                    error={rewardError}
+                    onSlide={slidePoints}
+                    onPoints={(points) => applyRewardChoice({ ...rewardChoiceRef.current, redeemPoints: points })}
+                    onStoreCredit={toggleStoreCredit}
+                  />
+                )}
+                <CheckoutGiftCard
+                  disabled={placing || updatingTotals}
+                  onBusyChange={setGiftCardBusy}
+                  onRedeemed={() => void afterGiftCardRef.current()}
+                />
               </div>
+            </section>
+          </div>
+
+          <aside className="checkout-summary" aria-label="Order summary">
+            <div className="checkout-summary-head">
+              <h2>Order summary</h2>
+              <span className="ck-count">{itemCount} item{itemCount === 1 ? '' : 's'}</span>
+            </div>
+
+            <ul className="ck-items" tabIndex={summaryItems.length > 3 ? 0 : undefined} aria-label="Order items">
+              {summaryItems.map((it) => {
+                const image = imageFor(it.id);
+                const shipsOn = preorderShipsOn(it.id);
+                return (
+                  <li key={it.id}>
+                    {image
+                      ? <img className="ck-thumb" src={image} alt="" />
+                      : <span className="ck-thumb" aria-hidden="true"><Package size={18} /></span>}
+                    <div className="ck-item-body">
+                      <b>{it.name}</b>
+                      <small>{[it.variant, it.quantity ? `Qty ${it.quantity}` : ''].filter(Boolean).join(' · ')}</small>
+                      {shipsOn !== null && (
+                        <small className="checkout-item-preorder">
+                          Pre-order{shipsOn ? ` · ships around ${formatShipsAround(shipsOn)}` : ''}
+                        </small>
+                      )}
+                    </div>
+                    <span className="ck-price">{formatMoney(it.price)}</span>
+                  </li>
+                );
+              })}
+            </ul>
+
+            {/* Combo offers found in the cart; their saving is pricing.comboDiscount below. */}
+            {combos.length > 0 && (
+              <ul className="ck-combos" aria-label="Combo offers">
+                {combos.map((combo, index) => (
+                  <li key={combo.comboId || combo.slug || `${combo.name}-${index}`}>
+                    <Gift size={13} aria-hidden="true" />
+                    <span>
+                      {combo.name || 'Combo offer'}
+                      {typeof combo.sets === 'number' && combo.sets > 0 && ` · ${combo.sets} ${combo.sets === 1 ? 'set' : 'sets'}`}
+                    </span>
+                    {combo.saving && moneyAmount(combo.saving) > 0 && <b>Saves {formatMoney(absMoney(combo.saving))}</b>}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="ck-coupon">
               <div className="coupon-row">
                 <div className="coupon-input">
-                  <Tag size={16} />
+                  <Tag size={15} aria-hidden="true" />
                   <input
                     value={couponInput}
                     onChange={(e) => {
@@ -902,24 +975,21 @@ function CheckoutPageInner() {
                         void applyCoupon();
                       }
                     }}
-                    placeholder="Enter coupon code"
+                    placeholder="Coupon code"
                     aria-label="Coupon code"
+                    aria-invalid={Boolean(couponError)}
                   />
                 </div>
                 <button
                   type="button"
-                  className="btn dark small"
+                  className="btn ghost small"
                   onClick={() => void applyCoupon()}
                   disabled={!couponInput.trim() || loadingPreview || applyingCoupon || draftPoints !== null}
                 >
                   {applyingCoupon ? 'Applying...' : 'Apply'}
                 </button>
               </div>
-              {couponError && (
-                <div className="checkout-error" style={{ marginTop: 12 }}>
-                  <AlertCircle size={15} /> {couponError}
-                </div>
-              )}
+              {couponError && <p className="ck-field-error" role="alert"><AlertCircle size={14} /> <span>{couponError}</span></p>}
               {appliedCoupon && (
                 <div className="coupon-applied">
                   <span><CheckCircle2 size={15} /> {appliedCoupon} applied</span>
@@ -928,126 +998,23 @@ function CheckoutPageInner() {
                   </button>
                 </div>
               )}
-            </section>
-
-            {/* Rewards: loyalty points and store credit, from preview.rewards */}
-            {rewards && (
-              <CheckoutRewards
-                rewards={rewards}
-                pricing={pricing}
-                redeemPoints={rewardChoice.redeemPoints}
-                useStoreCredit={rewardChoice.useStoreCredit}
-                draftPoints={draftPoints}
-                busy={loadingPreview}
-                couponBusy={applyingCoupon}
-                error={rewardError}
-                onSlide={slidePoints}
-                onPoints={(points) => applyRewardChoice({ ...rewardChoiceRef.current, redeemPoints: points })}
-                onStoreCredit={toggleStoreCredit}
-              />
-            )}
-
-            <CheckoutGiftCard
-              disabled={placing || updatingTotals}
-              onBusyChange={setGiftCardBusy}
-              onRedeemed={() => void afterGiftCardRef.current()}
-            />
-
-            <CheckoutGiftOptions
-              value={giftOptions}
-              disabled={placing}
-              error={giftError}
-              onChange={(next) => { setGiftOptions(next); setGiftError(''); }}
-            />
-
-            {/* Combo offers found in the cart, from preview.combos; their saving is pricing.comboDiscount */}
-            {combos.length > 0 && (
-              <section className="checkout-card checkout-combos">
-                <div className="checkout-card-head">
-                  <div className="checkout-card-title">
-                    <span className="checkout-step-icon"><Gift size={18} /></span>
-                    <div>
-                      <h2>Combo offers</h2>
-                      <p>Buy-together deals applied to your cart.</p>
-                    </div>
-                  </div>
-                </div>
-                <ul className="checkout-combo-list">
-                  {combos.map((combo, index) => (
-                    <li key={combo.comboId || combo.slug || `${combo.name}-${index}`}>
-                      <span className="checkout-combo-name">
-                        <b>{combo.name || 'Combo offer'}</b>
-                        {typeof combo.sets === 'number' && combo.sets > 0 && (
-                          <small>{combo.sets} {combo.sets === 1 ? 'set' : 'sets'} in your cart</small>
-                        )}
-                      </span>
-                      {combo.saving && moneyAmount(combo.saving) > 0 && (
-                        <span className="checkout-combo-saving">{formatDiscount(combo.saving)}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                {moneyAmount(pricing?.comboDiscount) > 0 && (
-                  <p className="checkout-reward-hint">Combo discount {formatDiscount(pricing?.comboDiscount)} is included in your total.</p>
-                )}
-              </section>
-            )}
-
-            {/* Items */}
-            <section className="checkout-card">
-              <div className="checkout-card-head">
-                <div className="checkout-card-title">
-                  <span className="checkout-step-icon"><Package size={18} /></span>
-                  <div>
-                    <h2>Order items</h2>
-                    <p>Review the products in your order.</p>
-                  </div>
-                </div>
-                <span className="checkout-count">{itemCount} item{itemCount === 1 ? '' : 's'}</span>
-              </div>
-              <div className="checkout-items">
-                {preview?.items?.map((it) => (
-                  <div key={it.variantId} className="checkout-item">
-                    <span className="checkout-item-thumb"><Package size={18} /></span>
-                    <span className="checkout-item-body">
-                      <b>{it.productName}</b>
-                      <small>{it.variantName}{it.quantity ? ` · Qty ${it.quantity}` : ''}</small>
-                      {preorderShipsOn(it.variantId) !== null && (
-                        <small className="checkout-item-preorder">
-                          Pre-order{preorderShipsOn(it.variantId) ? ` · ships around ${formatShipsAround(preorderShipsOn(it.variantId))}` : ''}
-                        </small>
-                      )}
-                    </span>
-                    <span className="checkout-item-price">{formatMoney(it.netAmount || it.unitPrice)}</span>
-                  </div>
-                ))}
-                {!preview?.items?.length && (
-                  <p className="muted">
-                    {selectedAddressId ? 'Preview items will appear here.' : 'Select a delivery address to preview your order items.'}
-                  </p>
-                )}
-              </div>
-            </section>
-          </div>
-
-          {/* Summary */}
-          <aside className="checkout-summary">
-            <div className="checkout-summary-head">
-              <h2>Order summary</h2>
-              <span className="checkout-count">{itemCount} item{itemCount === 1 ? '' : 's'}</span>
             </div>
-            {(!selectedAddressId || !serviceLevel) && !loadingPreview && (
-              <p className="checkout-note" style={{ marginTop: 0 }}>
-                <MapPin size={15} /> {!selectedAddressId
-                  ? 'Choose a delivery address to see shipping and order total.'
-                  : 'Select a delivery option to see shipping and final total.'}
-              </p>
-            )}
+
             {loadingPreview && !pricing && (
-              <div className="checkout-skeletons" style={{ marginBottom: 16 }}>
-                <span className="skeleton" style={{ height: 18, width: '100%' }} />
-                <span className="skeleton" style={{ height: 18, width: '80%' }} />
-                <span className="skeleton" style={{ height: 18, width: '90%' }} />
+              <div className="checkout-skeletons">
+                <span className="skeleton" style={{ height: 16, width: '100%' }} />
+                <span className="skeleton" style={{ height: 16, width: '80%' }} />
+                <span className="skeleton" style={{ height: 16, width: '90%' }} />
+              </div>
+            )}
+            {!pricing && !loadingPreview && (
+              <div className="checkout-summary-rows">
+                {cartSubtotal && <div className="checkout-summary-row"><span>Subtotal</span><span>{formatMoney(cartSubtotal)}</span></div>}
+                <p className="ck-hint">
+                  {!selectedAddressId
+                    ? 'Choose a shipping address to see shipping and your order total.'
+                    : 'Select a delivery option to see shipping and your final total.'}
+                </p>
               </div>
             )}
             {pricing && (
@@ -1063,11 +1030,14 @@ function CheckoutPageInner() {
                   <div className="checkout-summary-row discount"><span>Combo discount</span><span>{formatDiscount(pricing.comboDiscount)}</span></div>
                 )}
                 <div className="checkout-summary-row">
-                  <span>Shipping {pricing.freeShippingApplied && <span className="badge green" style={{ marginLeft: 6 }}>Free</span>}</span>
-                  <span>{formatMoney(pricing.shippingFee)}</span>
+                  <span>Shipping</span>
+                  <span>{pricing.freeShippingApplied && moneyAmount(pricing.shippingFee) === 0 ? 'Free' : formatMoney(pricing.shippingFee)}</span>
                 </div>
                 {moneyAmount(pricing.packagingFee) > 0 && (
                   <div className="checkout-summary-row"><span>Packaging</span><span>{formatMoney(pricing.packagingFee)}</span></div>
+                )}
+                {giftOptions.isGift && giftOptions.wrap && (
+                  <div className="checkout-summary-row"><span>Gift wrap</span><span>Free</span></div>
                 )}
                 {moneyAmount(pricing.importDuties) > 0 && (
                   <div className="checkout-summary-row"><span>Estimated US duties</span><span>{formatMoney(pricing.importDuties)}</span></div>
@@ -1094,19 +1064,14 @@ function CheckoutPageInner() {
                 )}
               </div>
             )}
-            {pricing && rewards?.pointsEnabled && (rewards.pointsToEarn ?? 0) > 0 && (
-              <p className="checkout-earn-note">
-                <Gift size={14} /> <span>You’ll earn <b>{(rewards.pointsToEarn ?? 0).toLocaleString('en-US')} reward points</b> on this order! Added once it is delivered.</span>
-              </p>
-            )}
             {payPalBlocked && (
               <div className="checkout-error checkout-price-notice" role="alert">
-                <AlertCircle size={15} /> {PAYPAL_MIN_MESSAGE} Use fewer points or turn off store credit to continue.
+                <AlertCircle size={15} /> <span>{PAYPAL_MIN_MESSAGE} Use fewer points or turn off store credit to continue.</span>
               </div>
             )}
             {priceNotice && (
               <div className="checkout-error checkout-price-notice" role="status">
-                <AlertCircle size={15} /> {priceNotice}
+                <AlertCircle size={15} /> <span>{priceNotice}</span>
               </div>
             )}
             <button
@@ -1116,46 +1081,50 @@ function CheckoutPageInner() {
             >
               {placing ? 'Preparing payment...' : <><Lock size={16} /> Proceed to payment</>}
             </button>
-            <Link className="checkout-back" href="/cart"><ArrowLeft size={15} /> Back to cart</Link>
-            <div className="checkout-trust">
+            {pricing && rewards?.pointsEnabled && (rewards.pointsToEarn ?? 0) > 0 && (
+              <p className="ck-earn">
+                <Gift size={14} aria-hidden="true" /> <span>Earn <b>{(rewards.pointsToEarn ?? 0).toLocaleString('en-US')} reward points</b> once delivered</span>
+              </p>
+            )}
+            <div className="ck-summary-foot">
+              <Link href="/cart"><ArrowLeft size={14} /> Back to cart</Link>
               <span><ShieldCheck size={14} /> Secure payment</span>
-              <span><Truck size={14} /> Reliable delivery</span>
             </div>
           </aside>
-
-          <AddressFormModal
-            address={addressForm.address}
-            loadError={addressForm.loadError}
-            loadingAddress={addressForm.loading}
-            mode={addressForm.mode}
-            onClose={closeAddressForm}
-            onRetryLoad={retryAddressForm}
-            onSubmit={(values) => void submitAddressForm(values)}
-            open={addressForm.open}
-            submitError={addressForm.submitError}
-        submitFieldErrors={addressForm.submitFieldErrors}
-            submitting={addressForm.submitting}
-          />
-
-          {deleteTarget && (
-            <DeleteAddressDialog
-              address={deleteTarget}
-              deleting={deletingAddress}
-              error={deleteAddressError}
-              onClose={closeDeleteAddress}
-              onConfirm={() => void confirmDeleteAddress()}
-            />
-          )}
-
-          {toast && (
-            <div className={`toast ${toast.type}`} role="status">
-              {toast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
-              <span>{toast.message}</span>
-            </div>
-          )}
         </div>
       </div>
     </main>
+
+    <AddressFormModal
+      address={addressForm.address}
+      loadError={addressForm.loadError}
+      loadingAddress={addressForm.loading}
+      mode={addressForm.mode}
+      onClose={closeAddressForm}
+      onRetryLoad={retryAddressForm}
+      onSubmit={(values) => void submitAddressForm(values)}
+      open={addressForm.open}
+      submitError={addressForm.submitError}
+      submitFieldErrors={addressForm.submitFieldErrors}
+      submitting={addressForm.submitting}
+    />
+
+    {deleteTarget && (
+      <DeleteAddressDialog
+        address={deleteTarget}
+        deleting={deletingAddress}
+        error={deleteAddressError}
+        onClose={closeDeleteAddress}
+        onConfirm={() => void confirmDeleteAddress()}
+      />
+    )}
+
+    {toast && (
+      <div className={`toast ${toast.type}`} role="status">
+        {toast.type === 'success' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
+        <span>{toast.message}</span>
+      </div>
+    )}
     </>
   );
 }
@@ -1166,7 +1135,7 @@ function GuestCheckoutStep() {
   return (
     <>
       <StoreHeader />
-      <main className="checkout-page">
+      <main className="checkout-page ck">
         <div className="wrap">
           <div className="checkout-head">
             <div>

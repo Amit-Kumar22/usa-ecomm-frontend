@@ -13,12 +13,13 @@ interface ProductSliderProps {
   /** null while loading. Shown in the order given. */
   products: ProductSummary[] | null;
   showDescription?: boolean;
+  showViewLink?: boolean;
   /** Shown beside the arrows, e.g. a "View all" link. */
   action?: React.ReactNode;
 }
 
 /** Product page row of cards that scrolls sideways. */
-export default function ProductSlider({ id, title, subtitle, products, showDescription = false, action }: ProductSliderProps) {
+export default function ProductSlider({ id, title, subtitle, products, showDescription = false, showViewLink = false, action }: ProductSliderProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [canPrev, setCanPrev] = useState(false);
   const [canNext, setCanNext] = useState(false);
@@ -85,7 +86,7 @@ export default function ProductSlider({ id, title, subtitle, products, showDescr
         <div ref={trackRef} className="bought-together-track" role="list">
           {products.map((product) => (
             <div key={product.publicId || product.slug} className="bought-together-slide" role="listitem">
-              <ProductCard product={product} showDescription={showDescription} showStock />
+              <ProductCard product={product} showDescription={showDescription} showViewLink={showViewLink} showStock />
             </div>
           ))}
         </div>

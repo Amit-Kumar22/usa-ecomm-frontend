@@ -1,0 +1,54 @@
+/* My Questions. Font sizes are !important because the site-wide ones for text are. */
+.storefront-theme .questions-page .reviews-page-heading { align-items: flex-start; margin-bottom: 18px; }
+.storefront-theme .questions-page .orders-eyebrow { margin: 0 0 3px; font-size: 12px !important; letter-spacing: .08em; }
+.storefront-theme .questions-page .reviews-page-heading h1 { font-size: 24px !important; line-height: 1.25; }
+.storefront-theme .questions-page .reviews-page-heading .muted { margin-top: 3px; font-size: 14.5px !important; line-height: 1.45; }
+
+/* Refresh, paging and dialog buttons */
+.storefront-theme .questions-page .btn.outline { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 7px 14px; border: 1px solid #CFDDD3; border-radius: 9px; background: #fff; color: #123D2B; font-size: 14px !important; font-weight: 600; transition: background-color .16s, border-color .16s; }
+.storefront-theme .questions-page .btn.outline:hover:not(:disabled) { border-color: #4D9C72; background: #F1F7F3; }
+.storefront-theme .questions-page .btn.outline:disabled { opacity: .55; }
+.questions-page button:focus-visible, .my-question-product a:focus-visible { outline: 2px solid #4D9C72; outline-offset: 2px; }
+
+.my-question-list { display: grid; gap: 14px; transition: opacity .15s; }
+.my-question-list.is-refreshing { opacity: .55; }
+.my-question-card { min-width: 0; overflow: hidden; border: 1px solid #E6E2D6; border-radius: 12px; background: #fff; }
+.my-question-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 13px 18px; border-bottom: 1px solid #EEEBE1; background: #FCFAF4; }
+.my-question-product { min-width: 0; }
+.storefront-theme .my-question-product :is(a, span) { color: #123D2B; font-size: 15.5px !important; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.my-question-product a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.storefront-theme .my-question-head .badge { flex: 0 0 auto; padding: 4px 11px; font-size: 13px !important; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+
+.my-question-card .question-row { gap: 12px; padding: 16px 18px 0; }
+.my-question-card .question-row.is-answer { margin: 14px 18px 0; padding: 13px 14px; border: 0; border-radius: 10px; background: #F1F7F3; }
+.storefront-theme .my-question-card .question-tag { display: grid; flex: 0 0 auto; place-items: center; width: 26px; height: 26px; border-radius: 7px; font-size: 13.5px !important; font-weight: 700; line-height: 1; }
+.my-question-card .question-tag.is-a { background: #123D2B; color: #fff; }
+.storefront-theme .my-question-card :is(.question-text, .question-answer) { padding-top: 1px; font-size: 15.5px !important; line-height: 1.55; }
+.my-question-card .question-text { flex: 1; min-width: 0; }
+.storefront-theme .my-question-card .question-meta { margin-top: 4px; color: #5F6B64; font-size: 13px !important; }
+.storefront-theme .my-question-note { margin: 14px 18px 0; padding: 10px 14px; border-radius: 10px; background: #FBF5E6; color: #6B5836; font-size: 14px !important; line-height: 1.5; overflow-wrap: anywhere; }
+.storefront-theme .my-question-note.is-rejected { background: #FDF1EE; color: #8F3426; }
+
+.my-question-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 9px 18px; }
+.storefront-theme .my-question-foot > span { color: #66716B; font-size: 13px !important; }
+.storefront-theme .my-question-delete { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: #9C3D32; cursor: pointer; font-family: inherit; font-size: 14px !important; font-weight: 600; transition: background-color .16s; }
+.my-question-delete:hover { background: #FDF1EE; }
+
+.questions-page .my-questions-empty { gap: 12px; padding: 34px 16px; }
+.storefront-theme .questions-page .my-questions-empty p { font-size: 15.5px !important; }
+.questions-page .review-pagination { margin-top: 16px; }
+
+@media (max-width: 560px) {
+  .storefront-theme .questions-page { padding: 14px; }
+  .storefront-theme .questions-page .reviews-page-heading { gap: 10px; }
+  .storefront-theme .questions-page .reviews-page-heading h1 { font-size: 21px !important; }
+  .my-question-head { padding: 11px 14px; }
+  .my-question-card .question-row { gap: 10px; padding: 14px 14px 0; }
+  .my-question-card .question-row.is-answer { margin: 12px 10px 0; padding: 12px; }
+  .storefront-theme .my-question-note { margin: 12px 10px 0; padding: 10px 12px; }
+  .my-question-foot { padding: 6px 6px 7px 14px; }
+  .storefront-theme .my-question-delete { min-height: 42px; }
+}
+@media (max-width: 400px) {
+  .my-question-head { flex-direction: column; align-items: flex-start; }
+}

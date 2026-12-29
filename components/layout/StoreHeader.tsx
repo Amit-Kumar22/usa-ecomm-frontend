@@ -81,6 +81,7 @@ function StoreHeaderContent({
         <div className="actions">
           <Link className="nav-shop-all" href="/shop">Shop All</Link>
           {hasSubscriptions && <Link className="nav-shop-all nav-subscriptions" href={SUBSCRIPTIONS_PATH}>Subscription Boxes</Link>}
+          <Link className="nav-shop-all nav-blog" href="/blog">Blog &amp; Recipes</Link>
           <CurrencySelector />
           <button type="button" className="action-icon" aria-label="Wishlist" onClick={() => requireAuth(() => router.push('/account/wishlist'))}>
             <Heart size={18} />

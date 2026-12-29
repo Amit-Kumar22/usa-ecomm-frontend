@@ -1,5 +1,5 @@
 import PageNotFound from '../../../components/common/PageNotFound';
 
 export default function DynamicPageNotFound() {
-  return <PageNotFound />;
+  return <PageNotFound showHeader={false} />;
 }

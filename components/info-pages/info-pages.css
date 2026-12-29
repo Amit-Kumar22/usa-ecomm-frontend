@@ -1,0 +1,179 @@
+/* The information pages: FAQ, Size Guide, Returns & Exchanges, Contact and the policies. Font sizes are !important because the site-wide ones for text are. */
+.storefront-theme .policy-page.info-page { min-height: 0; background: #FBF8F0; color: #2B332F; }
+.info-wrap { width: 100%; max-width: 1088px; margin: 0 auto; padding: 0 24px 50px; }
+.info-page [id] { scroll-margin-top: 150px; }
+.info-page :is(a, summary, [tabindex]):focus-visible { border-radius: 5px; outline: 3px solid rgba(77, 156, 114, .5); outline-offset: 2px; }
+
+/* The header rules for these pages are written for a header inside .policy-page; no box, so it stays sticky. */
+.storefront-theme .policy-page.info-area-header { display: contents; }
+
+/* Tabs between the pages */
+.info-area { background: #FBF8F0; }
+.page-tabs { width: 100%; max-width: 1088px; margin: 0 auto; padding: 24px 24px 0; }
+.page-tabs-scroll { position: relative; display: flex; align-items: stretch; gap: 2px; border-bottom: 1px solid #DEDDCC; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; white-space: nowrap; -webkit-overflow-scrolling: touch; --before: #000; --after: #000; -webkit-mask-image: linear-gradient(90deg, var(--before), #000 36px calc(100% - 36px), var(--after)); mask-image: linear-gradient(90deg, var(--before), #000 36px calc(100% - 36px), var(--after)); }
+.page-tabs-scroll::-webkit-scrollbar { display: none; }
+.page-tabs-scroll.more-before { --before: transparent; }
+.page-tabs-scroll.more-after { --after: transparent; }
+.storefront-theme .page-tabs-scroll > * { flex: 0 0 auto; font-size: 14.5px !important; line-height: 1.4; }
+.storefront-theme .page-tabs-label { align-self: center; margin-right: 7px; padding-right: 14px; border-right: 1px solid #DEDDCC; color: #66716B; }
+.storefront-theme .page-tabs-message { align-self: center; padding: 0 9px; color: #66716B; }
+.storefront-theme .page-tabs a { position: relative; display: block; padding: 11px 9px 12px; border-radius: 9px 9px 0 0; color: #46524C; font-weight: 400; text-align: center; text-decoration: none; transition: color .18s, background-color .18s; }
+/* Holds the width of the bold title, so tabs do not shift when another becomes active. */
+.page-tabs a::after { display: block; height: 0; overflow: hidden; visibility: hidden; font-weight: 600; content: attr(data-title); }
+.page-tabs a::before { position: absolute; right: 9px; bottom: 0; left: 9px; height: 3px; border-radius: 3px 3px 0 0; background: #4D9C72; content: ''; opacity: 0; transform: scaleX(.4); transition: opacity .18s, transform .18s; }
+@media (hover: hover) {
+  .storefront-theme .page-tabs a:hover { background: #F2F6EF; color: #123D2B; }
+  .page-tabs a:hover::before { opacity: .45; transform: none; }
+}
+.storefront-theme .page-tabs a[aria-current] { background: #E8F1EA; color: #123D2B; font-weight: 600; }
+.page-tabs a[aria-current]::before { right: 0; left: 0; border-radius: 0; opacity: 1; transform: none; }
+.storefront-theme .page-tabs a:focus-visible { outline: 3px solid rgba(77, 156, 114, .6); outline-offset: -3px; }
+
+/* Heading */
+.info-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 24px; margin-bottom: 24px; padding: 26px 0 18px; border-bottom: 1px solid #E3E2D3; }
+.storefront-theme .info-page .info-head h1 { margin: 0; color: #123D2B; font-family: var(--font-sans); font-size: clamp(26px, 3.4vw, 34px) !important; font-weight: 600; letter-spacing: 0; line-height: 1.2; }
+.storefront-theme .info-page .info-intro { flex: 0 0 100%; box-sizing: border-box; margin-top: 3px; }
+.info-intro > * { max-width: 700px !important; }
+.storefront-theme .info-page .info-intro h2 { margin: 0 0 3px; color: #2F7350; font-family: var(--font-sans); font-size: 17px !important; font-weight: 600; line-height: 1.35; }
+.storefront-theme .info-page .info-intro p { margin: 0; color: #46524C; font-size: 16px !important; line-height: 1.55; }
+.storefront-theme .info-page .info-updated { margin: 0; color: #66716B; font-size: 13px !important; line-height: 1.4; }
+
+/* Text typed by the admin */
+.storefront-theme .policy-page.info-page .markdown-body { max-width: none; margin: 0; padding: 0; color: inherit; font-size: 15.5px !important; line-height: 1.62; overflow-wrap: anywhere; }
+.storefront-theme .policy-page.info-page .markdown-body :is(p, li) { color: inherit; font-size: 15.5px !important; line-height: 1.62; }
+.storefront-theme .policy-page.info-page .markdown-body :is(strong, em, a, span, del) { font-size: inherit !important; }
+.storefront-theme .policy-page.info-page .info-intro .markdown-body p { color: #46524C; font-size: 16px !important; }
+.storefront-theme .policy-page.info-page .markdown-body p { margin: 0 0 .7em; }
+.storefront-theme .policy-page.info-page .markdown-body :is(ul, ol) { margin: 0 0 .7em; padding-left: 1.35em; }
+.storefront-theme .policy-page.info-page .markdown-body li { margin: 0 0 .4em; padding-left: .2em; }
+.storefront-theme .policy-page.info-page .markdown-body li::marker { color: #4D9C72; }
+.storefront-theme .policy-page.info-page .markdown-body > :last-child,
+.storefront-theme .policy-page.info-page .markdown-body :is(li:last-child, li > p) { margin-bottom: 0; }
+.storefront-theme .policy-page.info-page .markdown-body :is(h1, h2, h3, h4) { margin: 1.1em 0 .4em; color: #123D2B; font-size: 17px !important; font-weight: 600; line-height: 1.3; }
+.storefront-theme .policy-page.info-page .markdown-body a { color: #2F7350; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.storefront-theme .info-page section > h2 { margin: 0 0 10px; color: #123D2B; font-family: var(--font-sans); font-size: 19px !important; font-weight: 600; letter-spacing: 0; line-height: 1.3; }
+
+/* Shipping, refund, privacy, terms */
+.storefront-theme .policy-page.info-page.is-policy .markdown-body { max-width: 760px; }
+
+/* Side list of sections (FAQ categories, returns policy) */
+.info-toc { position: sticky; top: 146px; display: grid; gap: 2px; }
+.storefront-theme .info-toc a { display: flex; gap: 9px; padding: 7px 10px; border-radius: 7px; color: #46524C; font-size: 14px !important; line-height: 1.4; text-decoration: none; transition: background-color .16s, color .16s; }
+.storefront-theme .info-toc a:hover { background: #EAF2EC; color: #123D2B; }
+.storefront-theme .info-toc b { min-width: 9px; color: #2F7350; font-size: inherit !important; font-weight: 600; }
+
+/* FAQ */
+.faq-layout.has-topics { display: grid; grid-template-columns: 210px minmax(0, 1fr); align-items: start; gap: 40px; }
+.faq-groups { display: grid; gap: 28px; min-width: 0; }
+.faq-group > .markdown-body { margin-bottom: 10px !important; }
+.faq-list { overflow: hidden; border: 1px solid #DFE5DA; border-radius: 12px; background: #fff; }
+.faq-item + .faq-item { border-top: 1px solid #E6EAE1; }
+.faq-item summary, .faq-item.is-unanswered { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 54px; padding: 14px 18px; }
+.faq-item summary { cursor: pointer; list-style: none; transition: background-color .16s; }
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary:hover { background: #F5F9F5; }
+.info-page .faq-item summary:focus-visible { outline-offset: -3px; }
+.storefront-theme .faq-item summary > span, .storefront-theme .faq-item.is-unanswered > span { min-width: 0; color: #123D2B; font-size: 16px !important; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.faq-item summary svg { flex: 0 0 auto; color: #4D9C72; transition: transform .2s; }
+.faq-item[open] summary svg { transform: rotate(180deg); }
+.faq-answer { max-width: 680px; padding: 0 18px 17px; }
+
+/* Size guide */
+.size-topics { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+.storefront-theme .size-topics a { padding: 8px 14px; border: 1px solid #CFDDD3; border-radius: 8px; background: #fff; color: #123D2B; font-size: 14px !important; font-weight: 600; line-height: 1.2; text-decoration: none; }
+.storefront-theme .size-topics a:hover { border-color: #4D9C72; background: #EDF5F0; }
+.size-section + .size-section { margin-top: 30px; }
+.size-chart { display: grid; grid-template-columns: minmax(0, 1fr); align-items: stretch; gap: 24px; }
+.size-chart:has(.size-diagram) { grid-template-columns: minmax(0, 1fr) 300px; }
+.size-chart + .markdown-body, .markdown-body + .size-chart { margin-top: 14px !important; }
+.size-table-scroll { align-self: start; min-width: 0; overflow-x: auto; border: 1px solid #D5E0D6; border-radius: 12px; background: #fff; }
+.size-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.size-table :is(th, td) { padding: 13px 18px; font-size: 15.5px; line-height: 1.35; text-align: center; white-space: nowrap; }
+.size-table thead th { background: #123D2B; color: #fff; font-size: 14.5px; font-weight: 600; }
+.storefront-theme .size-table thead small { color: #BFD8C8; font-size: 13px !important; font-weight: 400; }
+.size-table tbody tr + tr > * { border-top: 1px solid #E6EBE3; }
+.size-table tbody tr:hover > * { background: #F3F8F4; }
+.size-table tbody th { background: #F6F3E7; color: #123D2B; font-weight: 600; }
+.storefront-theme .size-table tbody th span { font-size: 15.5px !important; }
+.size-table :is(thead, tbody) th:first-child { position: sticky; left: 0; z-index: 1; width: 1%; min-width: 92px; }
+.size-diagram { display: block; align-self: stretch; box-sizing: border-box; width: 100%; height: 100%; min-height: 230px; padding: 16px 18px; border-radius: 12px; background: #F1F3E8; }
+.size-diagram text { fill: #123D2B; font-family: var(--font-sans); font-size: 13px; font-weight: 600; }
+.size-section.is-measuring { padding: 20px 22px; border-radius: 12px; background: #EAF2EC; }
+
+/* Returns & exchanges */
+.returns-layout.has-toc { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: start; gap: 40px; }
+.returns-sections { min-width: 0; padding: 4px 26px; border: 1px solid #E3E2D3; border-radius: 14px; background: #fff; }
+.returns-section { padding: 21px 0; }
+.returns-section + .returns-section { border-top: 1px solid #E9E8DC; }
+.storefront-theme .info-page .returns-section > h2 { display: flex; align-items: center; gap: 11px; }
+.storefront-theme .returns-number { display: grid; flex: 0 0 auto; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: #E1EEE5; color: #123D2B; font-size: 14px !important; font-weight: 600; line-height: 1; }
+.returns-section > h2:has(.returns-number) + .markdown-body { padding-left: 38px !important; }
+.returns-section.is-key { margin: 0 -26px; padding-right: 26px; padding-left: 26px; background: #F8F1DD; }
+.returns-section.is-key:first-child { margin-top: -4px; border-radius: 13px 13px 0 0; }
+.returns-section.is-key .returns-number { background: #123D2B; color: #fff; }
+.storefront-theme .info-page :is(.is-eligible, .is-excluded) .markdown-body > ul { padding-left: 0; list-style: none; }
+.storefront-theme .info-page :is(.is-eligible, .is-excluded) .markdown-body > ul > li { position: relative; padding-left: 27px; }
+.info-page :is(.is-eligible, .is-excluded) .markdown-body > ul > li::before { position: absolute; top: .3em; left: 0; width: 17px; height: 17px; background: #3F8A62; content: ''; mask: var(--info-mark) center / contain no-repeat; -webkit-mask: var(--info-mark) center / contain no-repeat; }
+.info-page .is-eligible { --info-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E"); }
+.info-page .is-excluded { --info-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E"); }
+.info-page .is-excluded .markdown-body > ul > li::before { background: #A33A2B; }
+.storefront-theme .info-page .is-steps .markdown-body > ol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 26px; margin-top: 4px; padding: 0; counter-reset: step; list-style: none; }
+.storefront-theme .info-page .is-steps .markdown-body > ol > li { position: relative; margin: 0; padding: 12px 0 0 42px; border-top: 2px solid #CFE2D6; counter-increment: step; }
+.info-page .is-steps .markdown-body > ol > li::before { position: absolute; top: 9px; left: 0; color: #3F8A62; content: counter(step); font-size: 25px; font-weight: 600; line-height: 1.2; }
+
+/* Contact: the ways to reach the store in one band, everything else in columns below it */
+.contact-main { padding: 22px 28px 26px; border-radius: 14px; background: #123D2B; color: #DCEAE1; }
+.storefront-theme .info-page .contact-main > h2 { margin-bottom: 16px; color: #fff; }
+.contact-details { display: grid; gap: 11px; margin: 0; }
+.contact-details > div { min-width: 0; }
+.contact-details svg { display: none; }
+.contact-details dt { color: #123D2B; font-size: 15px; font-weight: 600; line-height: 1.45; }
+.contact-details dd { min-width: 0; margin: 1px 0 0; }
+.contact-main .contact-details { grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 18px 28px; }
+.contact-main .contact-details > div { display: grid; grid-template-columns: 19px minmax(0, 1fr); align-content: start; column-gap: 12px; }
+.contact-main .contact-details > div + div { padding-left: 28px; border-left: 1px solid rgba(255, 255, 255, .16); }
+.contact-main .contact-details svg { display: block; grid-row: 1 / 3; margin-top: 2px; color: #8CCBA6; }
+.contact-main .contact-details dt { color: #fff; }
+.storefront-theme .policy-page.info-page .contact-main .markdown-body a { color: #fff; }
+.contact-more { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr)); gap: 28px; }
+.contact-main + .contact-more { margin-top: 30px; }
+.contact-more section { min-width: 0; }
+.contact-more section + section { padding-left: 28px; border-left: 1px solid #E0DFD0; }
+.storefront-theme .info-page .contact-more section > h2 { display: flex; align-items: center; gap: 10px; margin-bottom: 9px; font-size: 18px !important; }
+.contact-more h2 svg { flex: 0 0 auto; color: #3F8A62; }
+
+@media (max-width: 860px) {
+  .info-wrap { padding: 0 20px 40px; }
+  .page-tabs { padding: 20px 20px 0; }
+  .info-head { margin-bottom: 20px; padding: 22px 0 16px; }
+  .faq-layout.has-topics, .returns-layout.has-toc { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .info-toc { position: static; display: flex; gap: 7px; overflow-x: auto; margin: 0 -20px; padding: 0 20px; scrollbar-width: none; }
+  .info-toc::-webkit-scrollbar { display: none; }
+  .storefront-theme .info-toc a { flex: 0 0 auto; border: 1px solid #D5DFD6; background: #fff; white-space: nowrap; }
+  .size-chart:has(.size-diagram) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .size-diagram { height: 250px; }
+  .contact-main .contact-details, .contact-more { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .contact-main .contact-details > div + div { margin-top: 15px; padding: 15px 0 0; border-top: 1px solid rgba(255, 255, 255, .16); border-left: 0; }
+  .contact-main + .contact-more { margin-top: 22px; }
+  .contact-more section + section { margin-top: 18px; padding: 18px 0 0; border-top: 1px solid #E0DFD0; border-left: 0; }
+}
+@media (max-width: 560px) {
+  .info-wrap { padding-right: 16px; padding-left: 16px; }
+  .page-tabs { padding: 16px 0 0; }
+  .page-tabs-scroll { padding: 0 16px; }
+  .info-head > * { flex-basis: 100%; }
+  .info-toc { margin: 0 -16px; padding: 0 16px; }
+  .size-table :is(th, td) { padding: 12px 13px; }
+  .size-table :is(thead, tbody) th:first-child { min-width: 66px; }
+  .returns-sections { padding: 4px 16px; }
+  .returns-section { padding: 18px 0; }
+  .returns-section > h2:has(.returns-number) + .markdown-body { padding-left: 0 !important; }
+  .returns-section.is-key { margin: 0 -16px; padding-right: 16px; padding-left: 16px; }
+  .storefront-theme .info-page .is-steps .markdown-body > ol { grid-template-columns: minmax(0, 1fr); gap: 11px; }
+  .contact-main { padding: 19px 18px 21px; }
+  .faq-item summary, .faq-item.is-unanswered { padding: 13px 15px; }
+  .faq-answer { padding: 0 15px 15px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq-item summary svg, .page-tabs a, .page-tabs a::before { transition: none; }
+}

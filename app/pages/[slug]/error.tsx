@@ -1,7 +1,6 @@
 'use client';
 
 import Link from 'next/link';
-import StoreHeader from '../../../components/layout/StoreHeader';
 
 export default function PolicyPageError({
   reset,
@@ -11,7 +10,6 @@ export default function PolicyPageError({
 }) {
   return (
     <main className="policy-page">
-      <StoreHeader showSubNav />
       <section className="policy-error wrap" role="alert">
         <h1>Page temporarily unavailable</h1>
         <p>We couldn&apos;t load this page right now. Please try again.</p>

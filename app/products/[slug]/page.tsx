@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
+import { Suspense } from 'react';
 import { notFound } from 'next/navigation';
 import { publicProductService } from '../../../services/public/public-product.service';
 import ProductDetailClient from '../../../components/catalog/ProductDetailClient';
+import ProductBlogPosts from '../../../components/blog/ProductBlogPosts';
+import { ProductBlogSkeleton } from '../../../components/blog/ProductBlogSection';
 import JsonLd from '../../../components/seo/JsonLd';
 import { metaDescription, pageMetadata } from '../../../lib/seo';
 import { publicSeoService } from '../../../services/public/public-seo.service';
@@ -44,7 +47,15 @@ export default async function ProductPage({ params }: { params: { slug: string }
   return (
     <>
       <JsonLd json={structuredData} />
-      <ProductDetailClient product={product} related={related} />
+      <ProductDetailClient
+        product={product}
+        related={related}
+        blogPosts={(
+          <Suspense fallback={<ProductBlogSkeleton />}>
+            <ProductBlogPosts slug={product.slug || params.slug} />
+          </Suspense>
+        )}
+      />
     </>
   );
 }

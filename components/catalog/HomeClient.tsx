@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, Sparkles, Truck, UtensilsCrossed } from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
+import HomeBlog from '../blog/HomeBlog';
 import ProductGrid from './ProductGrid';
 import { HomeComboOffers } from '../combos/ComboOffers';
 import HomeSales from '../sales/HomeSales';
@@ -321,6 +322,8 @@ export default function HomeClient() {
       <HomeSubscriptions />
 
       <HomeComboOffers />
+
+      <HomeBlog />
 
       <section className="home-benefits" id="shipping-steps">
         <span id="story" className="home-story-anchor" aria-hidden />

@@ -181,9 +181,12 @@ function ApparelSection({ apparel }: { apparel: NonNullable<ProductDetail['appar
 export default function ProductDetailClient({
   product,
   related,
+  blogPosts,
 }: {
   product: ProductDetail;
   related: ProductSummary[];
+  /** Recipes and articles that use this product. */
+  blogPosts?: React.ReactNode;
 }) {
   const router = useRouter();
   const { items } = useCart();
@@ -791,6 +794,8 @@ export default function ProductDetailClient({
 
       {/* Hidden when empty or failed; "You May Also Like" below stays as the fallback. */}
       <BoughtTogetherSection slug={product.slug} />
+
+      {blogPosts}
 
       <ProductReviewsSection product={product} />
 

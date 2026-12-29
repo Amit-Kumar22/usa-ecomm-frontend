@@ -3,6 +3,7 @@ import {
   BarChart3,
   CalendarClock,
   Bell,
+  BookOpen,
   Boxes,
   ClipboardList,
   CreditCard,
@@ -113,6 +114,7 @@ export const adminSections: AdminNavSection[] = [
       { href: '/admin/banners', label: 'Banners', icon: ImageIcon },
       { href: '/admin/media', label: 'Media library', icon: Images },
       { href: '/admin/pages', label: 'Content pages', icon: FileText },
+      { href: '/admin/blog', label: 'Blog management', icon: BookOpen },
     ],
   },
   {
@@ -162,7 +164,7 @@ const ALL_ITEMS: AdminNavItem[] = [
 ];
 
 /* Routes whose child segment is a record id/slug rather than a named page. */
-const DETAIL_PARENTS = ['/admin/orders', '/admin/warehouse/orders', '/admin/pages'];
+const DETAIL_PARENTS = ['/admin/orders', '/admin/warehouse/orders', '/admin/pages', '/admin/blog'];
 
 const humanize = (segment: string) => {
   const text = decodeURIComponent(segment).replace(/[-_]+/g, ' ').trim();
@@ -185,6 +187,6 @@ export function getAdminBreadcrumb(pathname: string | null): string[] {
 
   const rest = clean.slice(match.href.length).split('/').filter(Boolean);
   if (!rest.length) return [match.label];
-  if (DETAIL_PARENTS.includes(match.href)) return [match.label, 'Details'];
+  if (DETAIL_PARENTS.includes(match.href) && rest[0] !== 'new') return [match.label, 'Details'];
   return [match.label, ...rest.map(humanize)];
 }
