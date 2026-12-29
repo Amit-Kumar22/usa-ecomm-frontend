@@ -488,7 +488,7 @@ function AdjustmentApprovalsInner() {
       )}
 
       {requestConfirmOpen && selectedBatch && (
-        <div className="modal-backdrop" onClick={() => !requesting && setRequestConfirmOpen(false)} style={{ zIndex: 130 }}>
+        <div className="modal-backdrop" onClick={() => !requesting && setRequestConfirmOpen(false)} style={{ zIndex: 1200 }}>
           <section className="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-adjustment-title" onClick={(event) => event.stopPropagation()} style={{ maxWidth: 440 }}>
             <h3 id="confirm-adjustment-title">Confirm stock adjustment</h3>
             <p>Apply a quantity change of <strong>{quantityDelta}</strong> to batch <strong>{selectedBatch.batchNo}</strong>?</p>

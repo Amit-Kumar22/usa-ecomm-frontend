@@ -47,7 +47,11 @@ export default function WarehousePickingCard({ order, notify, onUpdated }: Wareh
   const shipment = order.shipment;
   const progress = pickingProgress(shipment);
   const status = shipment?.status;
-  const canStart = mayStartPicking && !shipment && ['PAID', 'PROCESSING'].includes(order.orderStatus);
+  // A replacement (reship) parcel is created READY with no pick lines; start-picking builds them.
+  const awaitingPickList = Boolean(shipment && status === 'READY' && progress.required === 0);
+  const canStart = mayStartPicking && (shipment
+    ? awaitingPickList
+    : ['PAID', 'PROCESSING'].includes(order.orderStatus));
   const canScan = Boolean(shipment && ['READY', 'PICKING'].includes(status ?? '') && !progress.complete);
   const [code, setCode] = useState('');
   const [batchNo, setBatchNo] = useState('');
@@ -121,9 +125,11 @@ export default function WarehousePickingCard({ order, notify, onUpdated }: Wareh
         </span>
       </div>
 
-      {!shipment && (
+      {(!shipment || awaitingPickList) && (
         <div className="warehouse-empty-action">
-          <p>Start picking to generate the first-expiry-first-out pick list and move the order to processing.</p>
+          <p>{shipment
+            ? 'Start picking to generate the first-expiry-first-out pick list for this replacement parcel.'
+            : 'Start picking to generate the first-expiry-first-out pick list and move the order to processing.'}</p>
           <button type="button" className="btn primary small" onClick={startPicking} disabled={!canStart || busy}>
             {busy ? <Loader2 size={14} className="spin" /> : <ScanLine size={14} />}
             {busy ? 'Starting…' : 'Start Picking'}
@@ -131,7 +137,7 @@ export default function WarehousePickingCard({ order, notify, onUpdated }: Wareh
         </div>
       )}
 
-      {shipment && (
+      {shipment && !awaitingPickList && (
         <>
           <div className="warehouse-progress warehouse-progress-large">
             <div><span style={{ width: `${progress.percent}%` }} /></div>
