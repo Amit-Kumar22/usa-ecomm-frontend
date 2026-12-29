@@ -1,0 +1,44 @@
+/* Builds on the shared admin table, filter and drawer classes in app/globals.css.
+   Selectors are doubled where they must win over those. */
+.filters.filters { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.actions.actions { grid-column: 1 / -1; justify-content: flex-end; }
+
+.truncated { display: inline-block; max-width: 116px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; font-size: 11.5px; }
+.wide { max-width: 230px; }
+/* The theme's green badge has maroon text; CREATE needs to read as green. */
+.create.create { background: #e6f4ea; color: #1f7a45; }
+.entity { color: var(--ink); font-weight: 600; }
+.changes { display: inline-block; max-width: 210px; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+
+/* The details button stays in view while the wide table scrolls sideways. */
+:global(.admin-content) :global(.data-table) .sticky.sticky { position: sticky; right: 0; z-index: 1; background: #fffdf9; box-shadow: -1px 0 0 var(--line); }
+:global(.admin-content) :global(.data-table) th.sticky.sticky { background: #fff6e9; }
+.sticky svg { flex: none; }
+
+/* Centred in the visible part of the table, not in its full scroll width. */
+:global(.admin-content) :global(.data-table) .emptyCell.emptyCell { max-width: none; white-space: normal; }
+.empty { position: sticky; left: 0; width: 100%; max-width: min(100%, calc(100vw - 60px)); }
+
+.diff { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 12.5px; }
+.diff th, .diff td { padding: 8px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+.diff thead th { background: var(--cream); color: var(--muted); font-size: 10px; letter-spacing: .05em; text-transform: uppercase; }
+.diff th:first-child { width: 28%; }
+.diff tbody th { color: var(--ink); font-weight: 600; overflow-wrap: anywhere; }
+.diff pre, .raw { margin: 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.before { background: #fdf0ef; color: #9f2018; }
+.after { background: #edf7f0; color: #1b6a3c; }
+
+@media (max-width: 1200px) {
+  .filters.filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .filters.filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sticky.sticky button { padding-inline: 8px; }
+  .diff, .diff tbody, .diff tr, .diff tbody th, .diff td { display: block; width: auto; }
+  .diff thead { display: none; }
+  .diff tr + tr { margin-top: 12px; }
+  .diff tbody th:first-child { width: auto; background: var(--cream); }
+  .diff tbody th, .diff td { border-bottom-width: 0; }
+  .diff td:last-child { border-bottom-width: 1px; }
+  .diff td::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; }
+}

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import { ChevronLeft, ChevronRight, Edit3, Image as ImageIcon, Trash2 } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import type { AdminBanner } from '../../../types/banner.types';
@@ -125,7 +126,7 @@ export default function BannerTable({
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, flexWrap: 'wrap', fontSize: 13, color: 'var(--muted)' }}>
-        <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+        <div><PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <select value={size} onChange={(e) => onSizeChange(Number(e.target.value))} aria-label="Rows per page" style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '6px 10px' }}>
             <option value={10}>10 / page</option>

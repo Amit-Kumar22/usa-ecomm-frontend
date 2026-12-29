@@ -1,9 +1,11 @@
+import OpenAtTop from '../../../components/common/OpenAtTop';
 import StoreHeader from '../../../components/layout/StoreHeader';
 import { ProductSkeleton } from '../../../components/catalog/ProductGrid';
 
 export default function SaleLoading() {
   return (
     <main className="sales-page sale-detail-page" aria-busy="true">
+      <OpenAtTop loading />
       <StoreHeader showSubNav />
       <section className="wrap sales-page-body">
         <div className="sale-hero has-banner">

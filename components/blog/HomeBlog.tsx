@@ -1,8 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { ArrowRight, RotateCw } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
+import HomeSectionHead from '../catalog/HomeSectionHead';
 import BlogCard, { BlogCardSkeletons } from './BlogCard';
 import { BLOG_PATH } from '../../lib/blog';
 import { publicBlogService } from '../../services/public/public-blog.service';
@@ -28,19 +28,19 @@ export default function HomeBlog() {
   return (
     <section className="section home-blog" aria-labelledby="home-blog-title" aria-busy={!posts && !failed}>
       <div className="wrap">
-        <div className="home-blog-head">
-          <div>
-            <p className="blog-label">FROM OUR KITCHEN</p>
-            <h2 id="home-blog-title">Stories, Recipes &amp; Traditions</h2>
-            <p>Discover authentic Bihari recipes, food stories, and traditions.</p>
-          </div>
-          <Link className="blog-button" href={BLOG_PATH}>View All Blogs <ArrowRight size={14} aria-hidden="true" /></Link>
-        </div>
+        <HomeSectionHead
+          id="home-blog-title"
+          eyebrow="From our kitchen"
+          title="Stories, Recipes &amp; Traditions"
+          subtitle="Discover authentic Bihari recipes, food stories, and traditions."
+          href={BLOG_PATH}
+          linkLabel="View All Blogs"
+        />
         {posts?.length === 1 ? (
           // One small card would leave the row empty.
           <BlogCard post={posts[0]} variant="lead" />
         ) : posts ? (
-          <div className="blog-grid is-compact">
+          <div className="blog-grid is-compact" data-count={posts.length}>
             {posts.map((post) => <BlogCard key={post.slug} post={post} variant="compact" />)}
           </div>
         ) : failed ? (

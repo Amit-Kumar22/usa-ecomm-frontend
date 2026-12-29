@@ -494,7 +494,7 @@ export default function ProductDetailClient({
               <a className="detail-rating" href="#product-reviews-title">
                 <Star size={13} fill="#D4A853" stroke="#D4A853" aria-hidden="true" />
                 {product.rating.average.toFixed(1)}
-                <span>({product.rating.count} review{product.rating.count === 1 ? '' : 's'})</span>
+                <span>(<b>{product.rating.count}</b> review{product.rating.count === 1 ? '' : 's'})</span>
               </a>
             )}
             {product.veg !== undefined && isFood && (

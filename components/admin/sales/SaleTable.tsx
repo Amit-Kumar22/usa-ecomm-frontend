@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import { ChevronLeft, ChevronRight, Edit3, ExternalLink, OctagonX } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import type { Sale } from '../../../types/sale.types';
@@ -92,7 +93,7 @@ export default function SaleTable({
 
       <div className="combo-pager">
         <div>
-          Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)
+          <PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary>
         </div>
         <div className="combo-pager-controls">
           <select value={size} onChange={(e) => onSizeChange(Number(e.target.value))} aria-label="Rows per page">

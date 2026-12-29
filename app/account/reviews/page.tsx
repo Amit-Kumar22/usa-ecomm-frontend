@@ -385,7 +385,9 @@ export default function MyReviewsPage() {
   const closeForm = useCallback(() => {
     setSelectedProduct(null);
     setEditingReview(null);
-    queryHandled.current = '';
+    // The product in the link is dealt with. Left set, the next list refresh would check its
+    // eligibility again and report the review just submitted as "already exists".
+    setQueryProductId('');
     router.replace('/account/reviews', { scroll: false });
   }, [router]);
 
@@ -409,14 +411,14 @@ export default function MyReviewsPage() {
   };
 
   const onFormSuccess = async (updated: boolean) => {
-    setSelectedProduct(null);
-    setEditingReview(null);
-    queryHandled.current = '';
-    router.replace('/account/reviews', { scroll: false });
+    closeForm();
     showToast('success', updated
       ? 'Your review was updated and is pending approval again. It will be hidden publicly until approved.'
       : 'Your review was submitted and is waiting for approval.');
-    await Promise.all([loadReviews(), loadReviewableProducts()]);
+    // A new review is listed first; changing the page loads it.
+    const showFirstPage = !updated && page > 0;
+    if (showFirstPage) setPage(0);
+    await Promise.all([showFirstPage ? undefined : loadReviews(), loadReviewableProducts()]);
   };
 
   const handleDelete = async () => {

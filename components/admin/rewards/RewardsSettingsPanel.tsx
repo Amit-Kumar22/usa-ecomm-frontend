@@ -14,6 +14,7 @@ import {
 } from '../../../lib/admin-rewards';
 import { formatCharge } from '../../../lib/currency';
 import { formatReturnDate } from '../../../lib/returns';
+import StaffName from '../StaffName';
 import type { RewardsSettingsRequest, RewardsSettingsView } from '../../../types/admin-rewards.types';
 
 interface Props {
@@ -155,7 +156,7 @@ export default function RewardsSettingsPanel({ token, canEdit, onToast }: Props)
           </section>
         </div>
         <p className="combo-hint adm-rw-foot-note">
-          <Info size={12} /> Last updated {formatReturnDate(settings.updatedAt, true) || '—'}{settings.updatedBy ? ` by ${settings.updatedBy}` : ''}. Changes apply to new checkouts.
+          <Info size={12} /> Last updated {formatReturnDate(settings.updatedAt, true) || '—'}{settings.updatedBy ? <> by <StaffName id={settings.updatedBy} /></> : ''}. Changes apply to new checkouts.
           {!canEdit && ' View only: only ADMIN and SUPER_ADMIN can change these.'}
         </p>
       </div>

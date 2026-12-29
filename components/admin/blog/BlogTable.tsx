@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import PageSummary from '../PageSummary';
 import { ChevronLeft, ChevronRight, Edit3, ImageOff, Trash2 } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import { formatCmsDate } from '../pages/cmsShared';
@@ -86,7 +87,7 @@ export default function BlogTable({
       </div>
 
       <div className="combo-pager">
-        <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+        <div><PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary></div>
         <div className="combo-pager-controls">
           <select value={size} onChange={(e) => onSizeChange(Number(e.target.value))} aria-label="Rows per page">
             {[10, 20, 50].map((n) => <option key={n} value={n}>{n} / page</option>)}

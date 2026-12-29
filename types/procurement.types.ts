@@ -53,10 +53,6 @@ export interface PurchaseOrder {
   warehouseCode?: string | null;
   notes?: string | null;
   total?: Money | null;
-  totalItems?: number | null;
-  orderedQuantity?: number | null;
-  receivedQuantity?: number | null;
-  remainingQuantity?: number | null;
   items?: PurchaseOrderItem[];
   receipts?: PurchaseOrderReceipt[];
   sentAt?: string | null;

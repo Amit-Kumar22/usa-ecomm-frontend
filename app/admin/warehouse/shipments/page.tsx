@@ -70,7 +70,7 @@ function WarehouseShipmentsInner() {
       <div className="panel">
         <div className="panel-head">
           <h3><Truck size={17} style={{ verticalAlign: '-3px', marginRight: 6 }} /> Open Parcels</h3>
-          <span className="muted" style={{ fontSize: 13 }}>{list.data.totalElements} total</span>
+          <span className="muted" style={{ fontSize: 13 }}>{list.loading && !list.data.totalElements ? 'Loading…' : list.error ? '' : `${list.data.totalElements} total`}</span>
         </div>
 
         <form
@@ -132,6 +132,7 @@ function WarehouseShipmentsInner() {
         <WarehouseShipmentsTable
           data={list.data}
           loading={list.loading}
+          error={list.error}
           onPageChange={setPage}
           onSizeChange={changeSize}
           onOpen={openRow}

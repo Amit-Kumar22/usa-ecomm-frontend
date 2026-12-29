@@ -25,6 +25,7 @@ import { formatShipsOn } from '../../../../hooks/use-preorders';
 import { useOrderReturns } from '../../../../hooks/use-order-returns';
 import { issueReportingWindow } from '../../../../lib/issues';
 import { moneyMinorUnits } from '../../../../lib/currency';
+import { orderRefund, type OrderRefund } from '../../../../lib/order-refunds';
 import { customerOrderStatusLabel, humanizeOrderStatus, isOrderVerifying, paymentStatusTone, safeTrackingUrl } from '../../../../lib/orders';
 import { useCurrency } from '../../../../context/CurrencyContext';
 import { checkoutErrorCode } from '../../../../services/checkout.service';
@@ -166,10 +167,14 @@ function PricingBreakdown({
   pricing,
   total,
   totalLabel,
+  refund,
+  refundLoading,
 }: {
   pricing?: OrderPricingBreakdown | null;
   total?: Money | null;
   totalLabel: string;
+  refund: OrderRefund | null;
+  refundLoading: boolean;
 }) {
   const { formatCharge, isConverted, option } = useCurrency();
   // Backend formula: total = itemsSubtotal - itemDiscount - comboDiscount - couponDiscount
@@ -201,6 +206,14 @@ function PricingBreakdown({
         </div>
       )}
       <AmountRow label={totalLabel} value={grandTotal} total />
+      {refund?.amount && <AmountRow label={refund.kind === 'full' ? 'Refunded' : 'Refunded for returns'} value={refund.amount} />}
+      {refund?.kind === 'partial' && !refundLoading && (
+        <p className="currency-charge-note">
+          {refund.amount
+            ? 'Any other refunds on this order are not included in this amount.'
+            : 'Part of this payment was refunded. The exact amount isn’t available here.'}
+        </p>
+      )}
       {isConverted && grandTotal && (
         <p className="currency-charge-note">
           Order amount: <b>{formatCharge(grandTotal)}</b>. Amounts in {option.code} are estimates at today&apos;s rate.
@@ -293,6 +306,7 @@ export default function OrderDetailsPage() {
   const orderId = Array.isArray(params.orderId) ? params.orderId[0] : params.orderId;
   const issueSubmitted = searchParams.get('issueSubmitted') === 'true';
   const { accessToken, logout } = useAuth();
+  const { format } = useCurrency();
   const [detail, setDetail] = useState<OrderDetailsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -586,6 +600,11 @@ export default function OrderDetailsPage() {
     );
   }
 
+  const refund = orderRefund(order, returnsState.returns);
+  const refundAmount = refund?.amount ? format(refund.amount) : '';
+  const paymentLabel = !refund ? humanizeOrderStatus(order.paymentStatus)
+    : refund.kind === 'full' ? `Fully Refunded${refundAmount && ` – ${refundAmount} Refunded`}`
+      : `Partially Refunded${refundAmount && ` – ${refundAmount} Refunded for returns`}`;
   const address = order.shippingAddress;
   const addressLines = Array.from(new Set([
     address?.line1,
@@ -622,8 +641,8 @@ export default function OrderDetailsPage() {
             </p>
             <div className="orders-detail-status-badges">
               <CustomerOrderStatusBadge status={order.status} prefix="Order: " title="Order status: where your order is" />
-              <span className={`badge ${paymentStatusTone(order.paymentStatus)}`} title="Payment status: how much was paid or refunded">
-                Payment: {humanizeOrderStatus(order.paymentStatus)}
+              <span className={`badge ${paymentStatusTone(order.paymentStatus)}${refund ? ' orders-refund-badge' : ''}`} title="Payment status: how much was paid or refunded">
+                Payment: {paymentLabel}
               </span>
             </div>
           </div>
@@ -753,6 +772,8 @@ export default function OrderDetailsPage() {
             pricing={order.pricing}
             total={order.payment?.amount}
             totalLabel={paymentStatus === 'PAID' ? 'Total paid' : 'Total'}
+            refund={refund}
+            refundLoading={returnsState.loading}
           />
         </section>
 

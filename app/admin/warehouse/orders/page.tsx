@@ -61,7 +61,7 @@ function WarehouseQueueInner() {
       <div className="panel">
         <div className="panel-head">
           <h3><Warehouse size={17} style={{ verticalAlign: '-3px', marginRight: 6 }} /> Orders to Fulfill</h3>
-          <span className="muted" style={{ fontSize: 13 }}>{list.data.totalElements} total</span>
+          <span className="muted" style={{ fontSize: 13 }}>{list.loading && !list.data.totalElements ? 'Loading…' : list.error ? '' : `${list.data.totalElements} total`}</span>
         </div>
 
         <WarehouseFilters
@@ -75,6 +75,7 @@ function WarehouseQueueInner() {
         <WarehouseQueueTable
           data={list.data}
           loading={list.loading}
+          error={list.error}
           onPageChange={setPage}
           onSizeChange={changeSize}
         />

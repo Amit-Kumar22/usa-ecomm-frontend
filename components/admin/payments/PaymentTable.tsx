@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import { AlertTriangle, ChevronLeft, ChevronRight, Undo2, Wallet } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import type { AdminPayment } from '../../../types/payment.types';
@@ -162,7 +163,7 @@ export default function PaymentTable({
 
       <div className="payment-pagination">
         <div>
-          Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total payment{totalElements === 1 ? '' : 's'})
+          <PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total payment{totalElements === 1 ? '' : 's'})</PageSummary>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <select value={size} onChange={(e) => onSizeChange(Number(e.target.value))} aria-label="Rows per page">

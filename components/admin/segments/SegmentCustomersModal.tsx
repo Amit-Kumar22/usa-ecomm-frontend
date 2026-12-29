@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import PageSummary from '../PageSummary';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { adminSegmentService } from '../../../services/admin/admin-segment.service';
 import { adminSegmentError, countText } from '../../../lib/admin-segments';
@@ -56,7 +57,7 @@ export default function SegmentCustomersModal({ segment, canExport, token, onToa
             <>
               <SegmentCustomersTable rows={data?.content ?? []} loading={loading} emptyText="No customers match this segment now." />
               <div className="combo-pager">
-                <div>Showing page <b>{pages === 0 ? 0 : query.page + 1}</b> of <b>{pages}</b></div>
+                <div><PageSummary loading={loading} total={data?.totalElements ?? 0}>Showing page <b>{pages === 0 ? 0 : query.page + 1}</b> of <b>{pages}</b></PageSummary></div>
                 <div className="combo-pager-controls">
                   <select value={query.size} onChange={(e) => setQuery({ page: 0, size: Number(e.target.value) })} aria-label="Rows per page">
                     {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n} / page</option>)}

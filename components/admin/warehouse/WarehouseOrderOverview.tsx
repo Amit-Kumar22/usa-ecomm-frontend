@@ -15,10 +15,12 @@ import {
   shipmentStatusLabel,
   shipmentStatusTone,
 } from '../../../lib/warehouse';
+import { useWarehouseOrderDate } from '../../../hooks/use-warehouse-order-date';
 import type { WarehouseOrder } from '../../../types/warehouse.types';
 
 export default function WarehouseOrderOverview({ order }: { order: WarehouseOrder }) {
   const shipment = order.shipment;
+  const orderDate = useWarehouseOrderDate(order);
   const progress = pickingProgress(shipment);
   const trackingUrl = safeTrackingUrl(shipment?.trackingUrl);
 
@@ -30,7 +32,7 @@ export default function WarehouseOrderOverview({ order }: { order: WarehouseOrde
             <span className="warehouse-eyebrow">Fulfillment order</span>
             <h1>{order.orderNumber || 'Order'}</h1>
             <span className="mono warehouse-order-id">{order.orderId}</span>
-            <small className="warehouse-order-id">Order date: {formatDateTime(order.createdAt || order.paidAt)}</small>
+            <small className="warehouse-order-id">Order date: {orderDate.date ? formatDateTime(orderDate.date) : orderDate.loading ? 'Loading…' : 'Not available'}</small>
           </div>
           <div className="warehouse-overview-badges">
             <OrderStatusBadge value={order.orderStatus} kind="order" />

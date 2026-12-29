@@ -8,6 +8,7 @@ import {
   ClipboardList,
   CreditCard,
   FileText,
+  History,
   Image as ImageIcon,
   Images,
   LayoutDashboard,
@@ -122,6 +123,7 @@ export const adminSections: AdminNavSection[] = [
     items: [
       { href: '/admin/warehouse', label: 'Warehouse app', icon: Warehouse },
       { href: '/admin/notifications', label: 'Notifications', icon: Bell },
+      { href: '/admin/audit-logs', label: 'Audit Logs', icon: History },
       { href: '/admin/settings', label: 'Settings', icon: Settings },
     ],
   },

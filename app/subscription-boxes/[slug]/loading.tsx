@@ -1,8 +1,10 @@
+import OpenAtTop from '../../../components/common/OpenAtTop';
 import StoreHeader from '../../../components/layout/StoreHeader';
 
 export default function PlanLoading() {
   return (
     <main className="sbx-page" aria-busy="true">
+      <OpenAtTop loading />
       <StoreHeader showSubNav />
       <div className="wrap sbx-page-body">
         <div className="sbx-hero">

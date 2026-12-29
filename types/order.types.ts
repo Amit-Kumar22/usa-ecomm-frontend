@@ -31,6 +31,8 @@ export interface OrderItem {
   dutyRatePercent?: number | null;
   hsCode?: string | null;
   importDuty?: Money | null;
+  /** The order line's id, which returns refer to; not listed in Swagger. */
+  itemId?: string | null;
   netAmount?: Money | null;
   productId?: string | null;
   productName?: string | null;

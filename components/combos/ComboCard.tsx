@@ -10,7 +10,7 @@ import type { Combo } from '../../types/combo.types';
 
 /**
  * Compact offer card: image (with discount badge), name, combo price with the original
- * struck through, saving, and a − / + sets control with a small Add button.
+ * struck through, saving, and Add to Cart (− sets + once it is in the cart).
  * Image and name open the combo page.
  */
 export default function ComboCard({ combo }: { combo: Combo }) {

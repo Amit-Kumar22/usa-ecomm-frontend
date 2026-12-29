@@ -6,6 +6,7 @@ import { AlertCircle, ExternalLink, MessageSquareReply, Pencil, RefreshCw, Trash
 import { adminQuestionService } from '../../../services/admin/admin-question.service';
 import { adminQuestionError, formatAdminQuestionDate, questionActions, statusClass } from '../../../lib/admin-questions';
 import type { AdminQuestion } from '../../../types/admin-question.types';
+import StaffName from '../StaffName';
 
 interface AdminQuestionDetailsDrawerProps {
   questionId: string | null;
@@ -120,7 +121,7 @@ export default function AdminQuestionDetailsDrawer({ questionId, token, refreshK
                   <h3>Answer</h3>
                   <div className="admin-review-detail-grid">
                     <Value label="Answered">{formatAdminQuestionDate(question.answeredAt)}</Value>
-                    <Value label="Answered by (staff ID)" mono>{question.answeredBy}</Value>
+                    <Value label="Answered by"><StaffName id={question.answeredBy} /></Value>
                   </div>
                   <p className="aq-detail-text is-answer">{question.answer}</p>
                 </section>

@@ -8,7 +8,7 @@ import { useAuth } from '../../../../context/AuthContext';
 import { useCurrency } from '../../../../context/CurrencyContext';
 import { returnService } from '../../../../services/return.service';
 import { errorStatus } from '../../../../lib/issues';
-import { findOrderItem, loadReturnOrder, type ReturnOrderInfo } from '../../../../lib/return-orders';
+import { loadReturnOrder, returnLineName, returnLineProduct, type ReturnOrderInfo } from '../../../../lib/return-orders';
 import {
   canCancelReturn,
   canMarkReturnShipped,
@@ -30,7 +30,7 @@ export default function ReturnDetailsPage() {
   const { accessToken, logout } = useAuth();
   const { format } = useCurrency();
   const [record, setRecord] = useState<ReturnRequestRecord | null>(null);
-  const [order, setOrder] = useState<ReturnOrderInfo | null>(null);
+  const [order, setOrder] = useState<ReturnOrderInfo | null | undefined>(undefined);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notFound, setNotFound] = useState(false);
@@ -192,14 +192,15 @@ export default function ReturnDetailsPage() {
           <div className="orders-section-heading"><Package size={15} /><h2>Returned products</h2></div>
           <ul className="returns-detail-items">
             {(record.items ?? []).map((line, index) => {
-              const item = findOrderItem(order, line.variantId);
-              const image = item?.productId ? order?.images[item.productId] : undefined;
+              const product = returnLineProduct(line, order?.items);
+              const loadingProduct = order === undefined && Boolean(record.orderId);
+              const image = product.imageUrl || (product.productId ? order?.images[product.productId] : undefined);
               return (
                 <li key={`${line.variantId || 'item'}-${index}`}>
                   <span className="orders-return-thumb" aria-hidden="true">{image ? <img src={image} alt="" /> : <Package size={16} />}</span>
                   <span className="orders-return-name">
-                    <strong>{item?.productName || 'Item'}</strong>
-                    <small>{[item?.variantName, item?.sku ? `SKU ${item.sku}` : ''].filter(Boolean).join(' · ') || '—'}</small>
+                    <strong>{returnLineName(product, loadingProduct)}</strong>
+                    <small>{[product.variant, product.sku ? `SKU ${product.sku}` : loadingProduct ? '' : 'SKU not available'].filter(Boolean).join(' · ')}</small>
                   </span>
                   <span className="returns-detail-qty">× {line.quantity ?? '—'}</span>
                 </li>

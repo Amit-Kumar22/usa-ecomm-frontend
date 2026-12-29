@@ -1,0 +1,83 @@
+/* Sale details page: the opening celebration and one-time entrances. Only transform and opacity move on the
+   celebration pieces; nothing here loops for ever. The layout is in globals.css ("Storefront: Flash sales"). */
+
+/* ---- Celebration (SaleCelebration.tsx) ---- */
+.sale-celebration { position: fixed; z-index: 5; inset: 0; overflow: hidden; pointer-events: none; }
+.sale-celebration i { position: absolute; width: 8px; height: 8px; background: currentColor; opacity: 0; will-change: transform, opacity; }
+.sale-celebration .is-strip { width: 6px; height: 13px; border-radius: 1px; }
+.sale-celebration .is-dot { border-radius: 50%; }
+.sale-celebration .is-spark { width: 16px; height: 16px; clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%); }
+.sale-celebration .is-petal { width: 11px; height: 15px; border-radius: 80% 10% 80% 10%; }
+.sale-celebration .is-ribbon { width: 5px; height: 24px; border-radius: 3px; }
+.sale-celebration .is-burst { animation: sale-burst 2.8s both; }
+.sale-celebration .is-fall { top: 84px; animation: sale-fall 3.6s linear both; }
+.sale-celebration .is-twinkle { animation: sale-twinkle 1.2s ease-in-out 2 both; }
+@keyframes sale-burst {
+  0% { opacity: 0; transform: translate3d(0, 0, 0) rotate3d(1, .5, .3, 0deg) scale(.4); animation-timing-function: cubic-bezier(.1, .75, .35, 1); }
+  6% { opacity: 1; }
+  38% { opacity: 1; transform: translate3d(var(--x), var(--up), 0) rotate3d(1, .5, .3, calc(var(--spin) * .45)); animation-timing-function: cubic-bezier(.45, .05, .8, .6); }
+  78% { opacity: .95; }
+  100% { opacity: 0; transform: translate3d(calc(var(--x) * 1.18), var(--fall), 0) rotate3d(1, .5, .3, var(--spin)); }
+}
+@keyframes sale-fall {
+  0% { opacity: 0; transform: translate3d(0, -20px, 0) rotate3d(.4, .8, .6, 0deg); }
+  10% { opacity: .95; }
+  35% { transform: translate3d(var(--x), 24vh, 0) rotate3d(.4, .8, .6, calc(var(--spin) * .35)); }
+  65% { opacity: .9; transform: translate3d(calc(var(--x) * -.4), 46vh, 0) rotate3d(.4, .8, .6, calc(var(--spin) * .7)); }
+  100% { opacity: 0; transform: translate3d(calc(var(--x) * .6), 74vh, 0) rotate3d(.4, .8, .6, var(--spin)); }
+}
+@keyframes sale-twinkle {
+  0%, 100% { opacity: 0; transform: scale(0) rotate(0deg); }
+  50% { opacity: 1; transform: scale(var(--size)) rotate(90deg); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* ---- Banner ---- */
+  .sale-hero:not(.is-ended) { position: relative; overflow: hidden; animation: sale-hero-in .6s cubic-bezier(.2, .8, .3, 1) backwards; }
+  .sale-hero:not(.is-ended)::after { content: ''; position: absolute; z-index: 2; top: -20%; bottom: -20%; left: 0; width: 26%; background: linear-gradient(90deg, transparent, rgba(255, 240, 205, .34), transparent); transform: translateX(-160%) skewX(-18deg); pointer-events: none; animation: sale-sweep 1.3s ease-in-out .7s 2; }
+  .sale-hero:not(.is-ended) .sale-hero-banner { animation: sale-zoom .7s cubic-bezier(.2, .8, .3, 1) .1s backwards; }
+  .sale-hero:not(.is-ended) .sale-hero-title { animation: sale-slide .55s cubic-bezier(.2, .8, .3, 1) .2s backwards; }
+  .sale-hero:not(.is-ended) .sale-hero-title ~ * { animation: sale-enter .5s ease-out .35s backwards; }
+  .sale-hero.is-new-year .sale-hero-name { background-size: 220% 100%; animation: sale-gold 1.8s ease-out .3s backwards; }
+  .sale-hero .sale-off.is-big { animation: sale-stamp .65s cubic-bezier(.2, 1.5, .4, 1) .5s backwards, sale-glow 1.2s ease-in-out 1.3s 2; }
+  .sale-hero .sale-countdown-label { animation: sale-enter .4s ease-out .6s backwards; }
+  .sale-hero .sale-countdown-boxes > span { animation: sale-flip .5s cubic-bezier(.2, .9, .3, 1.2) .65s backwards; }
+  .sale-hero .sale-countdown-boxes > :nth-child(2) { animation-delay: .75s; }
+  .sale-hero .sale-countdown-boxes > :nth-child(3) { animation-delay: .85s; }
+  .sale-hero .sale-countdown-boxes > :nth-child(4) { animation-delay: .95s; }
+
+  /* ---- Products ---- */
+  .sale-detail-page .sale-products-head { animation: sale-enter .5s ease-out .45s backwards; }
+  body .storefront-theme .sale-product-grid > .product.product-card-template.pc { animation: sale-card-in .5s cubic-bezier(.2, .8, .3, 1) backwards; transition: border-color .2s, box-shadow .2s, transform .2s; }
+  .sale-product-grid > .product:nth-child(6n+2) { --step: 1; }
+  .sale-product-grid > .product:nth-child(6n+3) { --step: 2; }
+  .sale-product-grid > .product:nth-child(6n+4) { --step: 3; }
+  .sale-product-grid > .product:nth-child(6n+5) { --step: 4; }
+  .sale-product-grid > .product:nth-child(6n) { --step: 5; }
+  body .storefront-theme .sale-product-grid > .product.product-card-template.pc { animation-delay: calc(var(--step, 0) * 70ms); }
+  /* The discount badge pops in after its card, then a light crosses it twice, and again on hover. */
+  body .storefront-theme .sale-product-grid .product-card-template.pc .product-badges .product-badge.is-sale { position: relative; inset: auto; overflow: hidden; animation: sale-pop .45s cubic-bezier(.2, 1.6, .4, 1) calc(var(--step, 0) * 70ms + .35s) backwards; }
+  .sale-product-grid .product-badge.is-sale::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); transform: translateX(-130%) skewX(-18deg); animation: sale-shine 1.1s ease-in-out calc(var(--step, 0) * 70ms + 1.2s) 2; }
+
+  body .storefront-theme .sale-product-grid .product-card-template.pc .product-bottom .add { transition: background-color .2s, border-color .2s, box-shadow .2s, transform .2s; }
+  body .storefront-theme .sale-product-grid .product-card-template.pc .product-bottom .add:active { transform: scale(.96); }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  body .storefront-theme .sale-product-grid > .product.product-card-template.pc:hover { border-color: #F6B550; box-shadow: 0 12px 26px rgba(194, 65, 12, .14); transform: translateY(-4px); }
+  .sale-product-grid .product:hover .product-badge.is-sale::after { animation: sale-shine-hover .8s ease-in-out; }
+  body .storefront-theme .sale-product-grid .product-card-template.pc .product-bottom .add:hover:not(:disabled):not(.is-disabled) { box-shadow: 0 5px 12px rgba(143, 25, 48, .28); transform: translateY(-1px); }
+  .sale-more .btn { transition: background-color .2s, box-shadow .2s, transform .2s; }
+  .sale-more .btn:hover:not(:disabled) { box-shadow: 0 6px 14px rgba(18, 61, 43, .12); transform: translateY(-2px); }
+}
+
+@keyframes sale-hero-in { from { opacity: 0; transform: translateY(-12px) scale(.985); } }
+@keyframes sale-zoom { from { opacity: 0; transform: scale(.86); } }
+@keyframes sale-slide { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes sale-gold { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes sale-stamp { from { opacity: 0; transform: scale(1.7) rotate(-6deg); } }
+@keyframes sale-glow { 50% { text-shadow: 0 0 18px rgba(246, 181, 80, .75); transform: scale(1.05); } }
+@keyframes sale-flip { from { opacity: 0; transform: translateY(12px) scale(.8); } }
+@keyframes sale-card-in { from { opacity: 0; transform: translateY(20px) scale(.97); } }
+@keyframes sale-sweep { to { transform: translateX(480%) skewX(-18deg); } }
+@keyframes sale-shine { to { transform: translateX(330%) skewX(-18deg); } }
+@keyframes sale-shine-hover { from { transform: translateX(-130%) skewX(-18deg); } to { transform: translateX(330%) skewX(-18deg); } }

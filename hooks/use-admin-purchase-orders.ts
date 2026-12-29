@@ -92,7 +92,10 @@ export function useAdminPurchaseOrders(initialSize = 20): UseAdminPurchaseOrders
         controller.signal,
       )
       .then((response) => {
-        if (active) setResult(response);
+        if (!active) return;
+        // This page no longer exists: go to the last one.
+        if (response.totalPages > 0 && page >= response.totalPages) setPageState(response.totalPages - 1);
+        else setResult(response);
       })
       .catch((cause: unknown) => {
         if (!active || controller.signal.aborted) return;

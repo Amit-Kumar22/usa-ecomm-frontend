@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import {
   Check,
   ChevronLeft,
@@ -141,7 +142,7 @@ export default function AdminReviewsTable({
           <button type="button" className="btn ghost small" onClick={() => onPageChange(page - 1)} disabled={page <= 0 || loading}>
             <ChevronLeft size={13} /> Prev
           </button>
-          <span>Page {totalPages === 0 ? 0 : page + 1} of {totalPages}</span>
+          <span><PageSummary loading={loading} total={totalElements}>Page {page + 1} of {totalPages}</PageSummary></span>
           <button type="button" className="btn ghost small" onClick={() => onPageChange(page + 1)} disabled={page + 1 >= totalPages || loading}>
             Next <ChevronRight size={13} />
           </button>

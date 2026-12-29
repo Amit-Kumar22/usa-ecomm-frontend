@@ -196,6 +196,10 @@ export function useWarehouseOrders(
       })()
       : warehouseService
         .listOrders({ status: serverStatus, page, size }, accessToken, controller.signal)
+        // Orders leave the queue as they ship: if this page no longer exists, show the last one.
+        .then((response) => (response.totalPages > 0 && page >= response.totalPages
+          ? warehouseService.listOrders({ status: serverStatus, page: response.totalPages - 1, size }, accessToken, controller.signal)
+          : response))
         .then(async (response) => ({
           content: await enrichRows(response.content, accessToken, controller.signal),
           limited: false,

@@ -1,10 +1,11 @@
 import { orderService } from '../services/order.service';
 import { publicProductService } from '../services/public/public-product.service';
 import type { OrderItem } from '../types/order.types';
+import type { ReturnItem } from '../types/return.types';
 
 /**
- * A return lists only {variantId, quantity} per line, so product names, variants, prices and images
- * come from the order it belongs to. Orders are read once per page visit and shared.
+ * What a return line does not say about its product (name, variant, SKU, image) comes from the order
+ * it belongs to. Orders are read once per page visit and shared.
  */
 export interface ReturnOrderInfo {
   orderNumber?: string | null;
@@ -52,7 +53,38 @@ export function loadReturnOrder(orderId: string, token: string): Promise<ReturnO
   return pending;
 }
 
-export function findOrderItem(info: ReturnOrderInfo | null | undefined, variantId?: string | null): OrderItem | undefined {
-  if (!info || !variantId) return undefined;
-  return info.items.find((item) => item.variantId === variantId);
+/**
+ * The order line a return line is about: by order line id, else by variant, else by SKU. With none of
+ * them to compare, an order of one line leaves only one answer. Undefined rather than a guess.
+ */
+function findOrderItem(items: OrderItem[], line: ReturnItem): OrderItem | undefined {
+  const by = (key: 'itemId' | 'variantId' | 'sku') => (line[key] ? items.find((item) => item[key] === line[key]) : undefined);
+  return by('itemId') ?? by('variantId') ?? by('sku')
+    ?? (items.length === 1 && !line.variantId && !line.sku && !line.productName ? items[0] : undefined);
+}
+
+export interface ReturnLineProduct {
+  /** Empty when it is not known. */
+  name: string;
+  variant: string;
+  sku: string;
+  productId?: string;
+  imageUrl?: string;
+}
+
+/** The product of a return line: what the return says itself, completed from its order. */
+export function returnLineProduct(line: ReturnItem, orderItems: OrderItem[] | null | undefined): ReturnLineProduct {
+  const item = findOrderItem(orderItems ?? [], line);
+  return {
+    name: line.productName || item?.productName || '',
+    variant: line.variantName || item?.variantName || '',
+    sku: line.sku || item?.sku || '',
+    productId: line.productId || item?.productId || undefined,
+    imageUrl: line.imageUrl || undefined,
+  };
+}
+
+/** The name to show, or why there is none. */
+export function returnLineName(product: ReturnLineProduct, loading = false): string {
+  return product.name || (loading ? 'Loading product…' : 'Product details unavailable');
 }

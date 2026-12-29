@@ -16,6 +16,7 @@ import { formatDateTime, errorMessage, errorStatus } from '../../../lib/issues';
 import { adminReviewService } from '../../../services/admin/admin-review.service';
 import type { AdminReview } from '../../../types/review.types';
 import AdminReviewPhotoGallery from './AdminReviewPhotoGallery';
+import StaffName from '../StaffName';
 
 function requestError(cause: unknown): string {
   const status = errorStatus(cause);
@@ -159,7 +160,7 @@ export default function AdminReviewDetailsDrawer({
                   </Value>
                   <Value label="Submitted">{formatDateTime(review.submittedAt)}</Value>
                   <Value label="Moderated">{formatDateTime(review.moderatedAt)}</Value>
-                  <Value label="Moderated by">{review.moderatedBy}</Value>
+                  <Value label="Moderated by"><StaffName id={review.moderatedBy} /></Value>
                 </div>
                 <div className="admin-review-detail-body">
                   <b>{review.title || 'Untitled review'}</b>

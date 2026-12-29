@@ -16,6 +16,7 @@ import {
   refundStatusTone,
   remainingRefundableMinor,
 } from '../../../lib/payments';
+import StaffName from '../StaffName';
 
 interface PaymentDetailsDrawerProps {
   payment: AdminPayment | null;
@@ -175,7 +176,7 @@ export default function PaymentDetailsDrawer({ payment, onClose, onRefund }: Pay
                         <td style={{ fontWeight: 600 }}>{formatMoney(r.amount)}</td>
                         <td>{r.amount?.currency || currency}</td>
                         <td style={{ maxWidth: 180 }}>{r.reason || '—'}</td>
-                        <td>{r.requestedBy || '—'}</td>
+                        <td><StaffName id={r.requestedBy} showDetail /></td>
                         <td><Badge tone={refundStatusTone(r.status)}>{humanizeStatus(r.status)}</Badge></td>
                         <td style={{ fontSize: 12 }}>{formatDateTime(r.createdAt)}</td>
                         <td style={{ maxWidth: 180 }}>{r.failureReason || '—'}</td>

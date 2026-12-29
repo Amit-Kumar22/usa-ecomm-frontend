@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import {
   Ban, LockOpen,
   CheckCircle2,
@@ -265,8 +266,8 @@ export default function UsersTable({
 
       <div className="payment-pagination users-pagination">
         <div>
-          Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b>
-          {' '}({totalElements} total user{totalElements === 1 ? '' : 's'})
+          <PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b>
+          {' '}({totalElements} total user{totalElements === 1 ? '' : 's'})</PageSummary>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <select value={size} onChange={(event) => onSizeChange(Number(event.target.value))} aria-label="Rows per page">

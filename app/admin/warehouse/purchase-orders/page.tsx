@@ -6,14 +6,10 @@ import { AlertCircle, Eye, RefreshCw, Search } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import { getWarehousePurchaseOrderById, getWarehousePurchaseOrders } from '../../../../services/warehouse.service';
 import { useAuth } from '../../../../context/AuthContext';
-import { PURCHASE_ORDER_STATUS_OPTIONS, purchaseOrderStatusTone } from '../../../../lib/procurement';
+import PageSummary from '../../../../components/admin/PageSummary';
+import { formatDateTime } from '../../../../lib/payments';
+import { PURCHASE_ORDER_STATUS_OPTIONS, formatDateOnly, purchaseOrderQuantities, purchaseOrderStatusTone } from '../../../../lib/procurement';
 import type { PurchaseOrder, PurchaseOrderSortField, PurchaseOrderStatus, SortDirection } from '../../../../types/procurement.types';
-
-function formatDate(value?: string | null): string {
-  if (!value) return '—';
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleString();
-}
 
 function formatMoney(order: PurchaseOrder): string {
   if (!order.total) return '—';
@@ -59,6 +55,8 @@ function PurchaseOrdersInner() {
     }, accessToken, controller.signal)
       .then((result) => {
         if (!active) return;
+        // This page no longer exists: go to the last one.
+        if (result.totalPages > 0 && page >= result.totalPages) { setPage(result.totalPages - 1); return; }
         setRows(result.content);
         setMeta({ totalElements: result.totalElements, totalPages: result.totalPages });
         setPage(result.page);
@@ -92,7 +90,10 @@ function PurchaseOrdersInner() {
     setDetailError('');
     getWarehousePurchaseOrderById(selectedId, accessToken, controller.signal)
       .then((result) => {
-        if (active) setDetail(result);
+        if (!active) return;
+        setDetail(result);
+        // Keep the row in step with the newer figures, e.g. after a goods receipt.
+        setRows((current) => current.map((row) => (row.publicId === result.publicId ? { ...row, ...result } : row)));
       })
       .catch((cause: unknown) => {
         if (active && !controller.signal.aborted) {
@@ -143,7 +144,7 @@ function PurchaseOrdersInner() {
       <section className="panel">
         <div className="panel-head">
           <h3>Purchase Orders</h3>
-          <span className="muted">{meta.totalElements} total</span>
+          <span className="muted">{loading && !meta.totalElements ? 'Loading…' : error ? '' : `${meta.totalElements} total`}</span>
         </div>
         <form onSubmit={applyFilters} className="warehouse-filters">
           <label className="warehouse-filter-search">
@@ -186,31 +187,35 @@ function PurchaseOrdersInner() {
             </tr></thead>
             <tbody>
               {loading ? <tr><td colSpan={14} className="muted" style={{ textAlign: 'center', padding: 28 }}>Loading purchase orders…</td></tr>
+                : error && rows.length === 0 ? <tr><td colSpan={14} className="muted" style={{ textAlign: 'center', padding: 32 }}>Purchase orders could not be loaded.</td></tr>
                 : rows.length === 0 ? <tr><td colSpan={14} className="muted" style={{ textAlign: 'center', padding: 32 }}>No purchase orders found.</td></tr>
-                  : rows.map((order) => (
+                  : rows.map((order) => {
+                    const qty = purchaseOrderQuantities(order);
+                    return (
                     <tr key={order.publicId}>
                       <td style={{ fontFamily: 'monospace' }}>{order.poNumber || '—'}</td>
                       <td>{order.supplierName || order.supplier?.name || '—'}</td>
                       <td style={{ fontFamily: 'monospace' }}>{order.supplierId || '—'}</td>
                       <td>{order.warehouseCode || '—'}</td>
-                      <td>{formatDate(order.expectedDate)}</td>
-                      <td>{formatDate(order.createdAt)}</td>
-                      <td>{formatDate(order.sentAt)}</td>
+                      <td>{formatDateOnly(order.expectedDate)}</td>
+                      <td>{formatDateTime(order.createdAt)}</td>
+                      <td>{formatDateTime(order.sentAt)}</td>
                       <td>{formatMoney(order)}</td>
                       <td><span className={`badge ${purchaseOrderStatusTone(order.status)}`}>{order.status}</span></td>
-                      <td>{order.totalItems ?? order.items?.length ?? '—'}</td>
-                      <td>{order.orderedQuantity ?? '—'}</td>
-                      <td>{order.receivedQuantity ?? '—'}</td>
-                      <td>{order.remainingQuantity ?? '—'}</td>
+                      <td>{order.items?.length ?? '—'}</td>
+                      <td>{qty?.ordered ?? '—'}</td>
+                      <td>{qty?.received ?? '—'}</td>
+                      <td>{qty?.remaining ?? '—'}</td>
                       <td><button type="button" className="icon-btn" onClick={() => setSelectedId(order.publicId)}><Eye size={14} /> Details</button></td>
                     </tr>
-                  ))}
+                    );
+                  })}
             </tbody>
           </table>
         </div>
 
         <div className="warehouse-pagination">
-          <span>Page {meta.totalPages ? page + 1 : 0} of {meta.totalPages} · {meta.totalElements} total</span>
+          <span><PageSummary loading={loading} total={meta.totalElements} error={error}>Page {page + 1} of {meta.totalPages} · {meta.totalElements} total</PageSummary></span>
           <div>
             <select aria-label="Rows per page" value={size} onChange={(event) => { setSize(Number(event.target.value)); setPage(0); }}>
               {[10, 20, 50].map((value) => <option key={value} value={value}>{value} / page</option>)}
@@ -235,12 +240,12 @@ function PurchaseOrdersInner() {
                       'Supplier ID': detail.supplierId,
                       'Warehouse Code': detail.warehouseCode,
                       'Status': detail.status,
-                      'Expected Date': formatDate(detail.expectedDate),
-                      'Created Date': formatDate(detail.createdAt),
-                      'Updated Date': formatDate(detail.updatedAt),
-                      'Sent Date': formatDate(detail.sentAt),
+                      'Expected Date': formatDateOnly(detail.expectedDate),
+                      'Created Date': formatDateTime(detail.createdAt),
+                      'Updated Date': formatDateTime(detail.updatedAt),
+                      'Sent Date': formatDateTime(detail.sentAt),
                       'Cancellation Reason': detail.cancelReason,
-                      'Cancellation Date': formatDate(detail.cancelledAt),
+                      'Cancellation Date': formatDateTime(detail.cancelledAt),
                       'Total Amount': formatMoney(detail),
                       'Notes': detail.notes,
                     }).map(([label, value]) => <div className="field" key={label}><span style={{ fontSize: 12, color: 'var(--muted)' }}>{label}</span><div>{value || '—'}</div></div>)}
@@ -259,7 +264,7 @@ function PurchaseOrdersInner() {
                   <div className="table-wrap"><table className="data-table">
                     <thead><tr><th>GRN Number</th><th>Receipt ID</th><th>Received Date</th></tr></thead>
                     <tbody>{detail.receipts?.length ? detail.receipts.map((receipt) => <tr key={receipt.publicId || receipt.grnNumber}>
-                      <td>{receipt.grnNumber || '—'}</td><td>{receipt.publicId || '—'}</td><td>{formatDate(receipt.receivedAt)}</td>
+                      <td>{receipt.grnNumber || '—'}</td><td>{receipt.publicId || '—'}</td><td>{formatDateTime(receipt.receivedAt)}</td>
                     </tr>) : <tr><td colSpan={3} className="muted">No receipts recorded.</td></tr>}</tbody>
                   </table></div>
                 </>}

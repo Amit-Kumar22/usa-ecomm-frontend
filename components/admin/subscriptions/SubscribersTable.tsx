@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import { ChevronLeft, ChevronRight, Users } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import { latestBoxInfo } from '../../../lib/admin-subscriptions';
@@ -58,7 +59,7 @@ export default function SubscribersTable({ list, loading, filtered, page, size, 
         </table>
       </div>
       <div className="combo-pager adm-sub-pager">
-        <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({list?.totalElements ?? 0} total)</div>
+        <div><PageSummary loading={loading} total={list?.totalElements ?? 0}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({list?.totalElements ?? 0} total)</PageSummary></div>
         <div className="combo-pager-controls">
           <select value={size} onChange={(e) => onSizeChange(Number(e.target.value))} aria-label="Rows per page">{[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n} / page</option>)}</select>
           <button type="button" className="btn ghost small" disabled={page <= 0 || loading} onClick={() => onPageChange(page - 1)}><ChevronLeft size={14} /> Prev</button>

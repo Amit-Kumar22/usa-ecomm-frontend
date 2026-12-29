@@ -59,6 +59,8 @@ export default function ReviewForm({
   })));
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
+  /** Blocks a second submit before the disabled button has rendered. */
+  const submittingRef = useRef(false);
   const [previewUrl, setPreviewUrl] = useState('');
   const photosRef = useRef(photos);
   const nextId = useRef(0);
@@ -189,6 +191,7 @@ export default function ReviewForm({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (submittingRef.current) return;
     setFormError('');
     if (!accessToken) {
       setFormError('Please sign in again before submitting your review.');
@@ -210,6 +213,7 @@ export default function ReviewForm({
       setFormError('Wait for each photo to finish uploading, or remove any failed photo.');
       return;
     }
+    submittingRef.current = true;
     setSaving(true);
     try {
       const payload = {
@@ -226,6 +230,7 @@ export default function ReviewForm({
       if (errorStatus(cause) === 401) setFormError('Your session expired. Please sign in again.');
       else setFormError(errorMessage(cause, 'Unable to submit your review.'));
     } finally {
+      submittingRef.current = false;
       setSaving(false);
     }
   };

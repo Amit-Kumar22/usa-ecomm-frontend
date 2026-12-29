@@ -199,14 +199,8 @@ function normalizeSummary(raw: any): WarehouseOrderSummary {
 }
 
 function normalizePage(raw: unknown): WarehouseOrderSummaryPage {
-  const source = unwrap(raw) as any;
-  return {
-    content: Array.isArray(source?.content) ? source.content.map(normalizeSummary) : [],
-    page: typeof source?.page === 'number' ? source.page : 0,
-    size: typeof source?.size === 'number' ? source.size : 20,
-    totalElements: typeof source?.totalElements === 'number' ? source.totalElements : 0,
-    totalPages: typeof source?.totalPages === 'number' ? source.totalPages : 0,
-  };
+  const page = unwrapPagePayload<any>(raw);
+  return { ...page, content: page.content.map(normalizeSummary) };
 }
 
 function normalizeDocuments(raw: unknown): OrderDocument[] {
@@ -278,6 +272,20 @@ export const warehouseService = {
       token,
     );
     return normalizeOrder(raw);
+  },
+
+  /** When an order was paid, read from the queue; null once the order has left it. */
+  async findOrderPaidAt(
+    orderId: string,
+    token?: string | null,
+    signal?: AbortSignal,
+  ): Promise<string | null> {
+    for (let page = 0; ; page += 1) {
+      const result = await warehouseService.listOrders({ page, size: 100 }, token, signal);
+      const match = result.content.find((summary) => summary.orderId === orderId);
+      if (match) return match.paidAt ?? null;
+      if (!result.content.length || page + 1 >= result.totalPages) return null;
+    }
   },
 
   startPicking(orderId: string, token?: string | null) {

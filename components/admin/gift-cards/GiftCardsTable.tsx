@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import { Ban, ChevronLeft, ChevronRight, Gift, Undo2 } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import { adminCardStatusInfo, canDisableCard, canRefundCard, maskedCode, sourceText } from '../../../lib/admin-gift-cards';
@@ -78,7 +79,7 @@ export default function GiftCardsTable({ rows, loading, filtered, canManage, pag
         </table>
       </div>
       <div className="combo-pager">
-        <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+        <div><PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary></div>
         <div className="combo-pager-controls">
           <select value={size} onChange={(e) => onSizeChange(Number(e.target.value))} aria-label="Rows per page">
             {[10, 20, 50, 100].map((n) => <option key={n} value={n}>{n} / page</option>)}

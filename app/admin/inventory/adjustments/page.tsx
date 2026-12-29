@@ -1,9 +1,11 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import PageSummary from '../../../../components/admin/PageSummary';
 
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import AdminRowActions from '../../../../components/admin/AdminRowActions';
+import StaffName from '../../../../components/admin/StaffName';
 import { useAuth } from '../../../../context/AuthContext';
 import { formatMoney } from '../../../../lib/payments';
 import { adjustmentService } from '../../../../services/inventory/adjustment.service';
@@ -316,11 +318,11 @@ function AdjustmentApprovalsInner() {
                       <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{a.batchId || '—'}</td>
                       <td>{a.quantityDelta ?? '—'}</td>
                       <td style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.reason || '—'}</td>
-                      <td>{a.requestedBy || '—'}</td>
+                      <td><StaffName id={a.requestedBy} showDetail /></td>
                       <td style={{ fontSize: 12 }}>{formatDate(a.createdAt)}</td>
                       <td>{formatAdjustmentValue(a.value)}</td>
                       <td>{statusBadge(a.status || '')}</td>
-                      <td>{a.decidedBy || '—'}</td>
+                      <td><StaffName id={a.decidedBy} showDetail /></td>
                       <td style={{ fontSize: 12 }}>{formatDate(a.decidedAt)}</td>
                       <td style={{ maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{a.decisionNote || '—'}</td>
                       <td>
@@ -356,7 +358,7 @@ function AdjustmentApprovalsInner() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, flexWrap: 'wrap', fontSize: 13, color: 'var(--muted)' }}>
-          <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+          <div><PageSummary loading={loading} total={totalElements} error={error}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary></div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '6px 10px' }}>
               <option value={10}>10 / page</option>
@@ -381,17 +383,17 @@ function AdjustmentApprovalsInner() {
                 'Batch No': viewTarget.batchNo,
                 'Qty Delta': viewTarget.quantityDelta,
                 'Reason': viewTarget.reason,
-                'Requester': viewTarget.requestedBy,
+                'Requester': <StaffName id={viewTarget.requestedBy} showDetail />,
                 'Status': viewTarget.status,
                 'Adjustment Value': formatAdjustmentValue(viewTarget.value),
                 'Requested Date': formatDate(viewTarget.createdAt),
                 'Decision Date': formatDate(viewTarget.decidedAt),
-                'Decided By': viewTarget.decidedBy,
+                'Decided By': <StaffName id={viewTarget.decidedBy} showDetail />,
                 'Decision Note': viewTarget.decisionNote,
               }).map(([k, v]) => (
                 <div key={k} className="field">
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>{k}</span>
-                  <div style={{ fontWeight: 500 }}>{v === undefined || v === null || v === '' ? '—' : String(v)}</div>
+                  <div style={{ fontWeight: 500 }}>{v === undefined || v === null || v === '' ? '—' : React.isValidElement(v) ? v : String(v)}</div>
                 </div>
               ))}
             </div>

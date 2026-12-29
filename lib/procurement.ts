@@ -152,12 +152,14 @@ export function unwrapPagePayload<T>(raw: unknown): PaginatedResponse<T> {
         ? source.result
         : source))) as Record<string, unknown>;
   const content = Array.isArray(page.content) ? (page.content as T[]) : [];
+  const size = toFiniteNumber(page.size, content.length);
+  const totalElements = toFiniteNumber(page.totalElements, content.length);
   return {
     content,
     page: toFiniteNumber(page.page, 0),
-    size: toFiniteNumber(page.size, content.length),
-    totalElements: toFiniteNumber(page.totalElements, content.length),
-    totalPages: toFiniteNumber(page.totalPages, 0),
+    size,
+    totalElements,
+    totalPages: toFiniteNumber(page.totalPages, size > 0 ? Math.ceil(totalElements / size) : 0),
   };
 }
 
@@ -208,6 +210,22 @@ export function buildSupplierQuery(params: SupplierListQuery = {}): string {
 /* ------------------------------------------------------------------ */
 /* Purchase order helpers                                              */
 /* ------------------------------------------------------------------ */
+
+/** Units on a purchase order. The API gives quantities per item only; null when it sent no items. */
+export function purchaseOrderQuantities(
+  order: Pick<PurchaseOrder, 'items'>,
+): { ordered: number; received: number; remaining: number } | null {
+  if (!order.items?.length) return null;
+  return order.items.reduce((sum, item) => {
+    const ordered = item.qtyOrdered ?? 0;
+    const received = item.qtyReceived ?? 0;
+    return {
+      ordered: sum.ordered + ordered,
+      received: sum.received + received,
+      remaining: sum.remaining + (item.qtyRemaining ?? Math.max(0, ordered - received)),
+    };
+  }, { ordered: 0, received: 0, remaining: 0 });
+}
 
 export function canSendPurchaseOrder(order?: Pick<PurchaseOrder, 'status'> | null): boolean {
   return order?.status === 'DRAFT';

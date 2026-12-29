@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import PageSummary from '../../../../components/admin/PageSummary';
 import { Download } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
+import StaffName from '../../../../components/admin/StaffName';
 import { useAuth } from '../../../../context/AuthContext';
 import { movementService } from '../../../../services/inventory/movement.service';
 import type { InventoryMovement } from '../../../../types/inventory.types';
@@ -184,6 +186,8 @@ function LedgerInner() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={13} className="muted" style={{ textAlign: 'center', padding: 28 }}>Loading movements...</td></tr>
+              ) : error && rows.length === 0 ? (
+                <tr><td colSpan={13} className="muted" style={{ textAlign: 'center', padding: 32 }}>Movements could not be loaded.</td></tr>
               ) : rows.length === 0 ? (
                 <tr><td colSpan={13} className="muted" style={{ textAlign: 'center', padding: 32 }}>No movements found.</td></tr>
               ) : (
@@ -200,7 +204,7 @@ function LedgerInner() {
                     <td>{m.availableAfter ?? '—'}</td>
                     <td>{m.reservedAfter ?? '—'}</td>
                     <td style={{ fontSize: 12 }}>{m.referenceType || '—'}{m.referenceId ? `: ${m.referenceId}` : ''}</td>
-                    <td style={{ fontSize: 12 }}>{m.actor || '—'}</td>
+                    <td style={{ fontSize: 12 }}><StaffName id={m.actor} fallback="Unknown user" /></td>
                     <td>
                       <div className="row-actions" style={{ justifyContent: 'flex-end' }}>
                         <button type="button" className="icon-btn" onClick={() => setViewTarget(m)}>View</button>
@@ -214,7 +218,7 @@ function LedgerInner() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, flexWrap: 'wrap', fontSize: 13, color: 'var(--muted)' }}>
-          <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+          <div><PageSummary loading={loading} total={totalElements} error={error}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary></div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '6px 10px' }}>
               <option value={10}>10 / page</option>
@@ -248,12 +252,12 @@ function LedgerInner() {
                 'Reference Type': viewTarget.referenceType,
                 'Reference ID': viewTarget.referenceId,
                 'Reason': viewTarget.reason,
-                'Actor': viewTarget.actor,
+                'Actor': <StaffName id={viewTarget.actor} fallback="Unknown user" showDetail />,
                 'Warehouse': viewTarget.warehouseCode,
               }).map(([k, v]) => (
                 <div key={k} className="field">
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>{k}</span>
-                  <div style={{ fontWeight: 500 }}>{v === undefined || v === null || v === '' ? '—' : String(v)}</div>
+                  <div style={{ fontWeight: 500 }}>{v === undefined || v === null || v === '' ? '—' : React.isValidElement(v) ? v : String(v)}</div>
                 </div>
               ))}
             </div>

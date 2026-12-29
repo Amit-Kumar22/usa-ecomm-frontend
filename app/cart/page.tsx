@@ -236,7 +236,7 @@ export default function CartPage() {
           <span className="summary-item-count">{count} {count === 1 ? 'item' : 'items'}</span>
         </div>
         <FreeShippingProgress freeShipping={cart?.freeShipping} updating={loading} />
-        <div className="summary-line"><span>Subtotal ({count} items)</span><b>{formatMoney(subtotal)}</b></div>
+        <div className="summary-line"><span>Subtotal ({count} {count === 1 ? 'item' : 'items'})</span><b>{formatMoney(subtotal)}</b></div>
         {comboMinor > 0 && (
           <div className="summary-line cart-combo-line"><span>Combo savings</span><b>−{formatMoney(fromMinor(comboMinor, comboDiscount?.currency))}</b></div>
         )}

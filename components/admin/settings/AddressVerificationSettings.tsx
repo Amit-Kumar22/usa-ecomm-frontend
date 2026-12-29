@@ -8,6 +8,7 @@ import type {
   AddressVerificationSettings as Settings,
   AddressVerificationTestResult,
 } from '../../../types/address-verification.types';
+import StaffName from '../StaffName';
 import ToggleSwitch from '../duties/ToggleSwitch';
 import { formatCmsDate, getApiMessage, getApiStatus, useCmsToast, useLoginRedirect } from '../pages/cmsShared';
 import styles from './StoreSettingsForm.module.css';
@@ -298,7 +299,7 @@ export default function AddressVerificationSettings() {
               </div>
               <div>
                 <dt>Updated by</dt>
-                <dd>{settings.updatedBy || '—'}</dd>
+                <dd><StaffName id={settings.updatedBy} /></dd>
               </div>
             </dl>
             <div>

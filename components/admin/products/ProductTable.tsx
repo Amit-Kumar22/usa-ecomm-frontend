@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import {
   Archive,
   CheckCircle2,
@@ -218,7 +219,7 @@ export default function ProductTable({
         }}
       >
         <div>
-          Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)
+          <PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <select

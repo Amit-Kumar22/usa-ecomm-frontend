@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, BadgePercent, CalendarCheck, CalendarClock, PackageOpen, ShieldCheck, ShoppingBag, SlidersHorizontal, TicketPercent, Truck } from 'lucide-react';
+import OpenAtTop from '../common/OpenAtTop';
 import StoreHeader from '../layout/StoreHeader';
 import { PlanBadges, PlanImage, PlanPrice } from './PlanParts';
 import { SUBSCRIBE_PARAM, useSubscribe } from './useSubscribe';
@@ -96,6 +97,7 @@ export default function PlanDetailClient({ plan }: { plan: SubscriptionPlan }) {
 
   return (
     <main className="sbx-page">
+      <OpenAtTop />
       <StoreHeader showSubNav />
       <div className="wrap sbx-page-body">
         <Link className="sbx-back" href={SUBSCRIPTIONS_PATH}><ArrowLeft size={13} aria-hidden="true" /> Back to Subscription Plans</Link>

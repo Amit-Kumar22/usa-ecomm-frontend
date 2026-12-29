@@ -32,7 +32,7 @@ function doneMessage(action: SubscriptionAction, sub: Subscription): string {
 
 export default function MySubscriptions() {
   const { accessToken } = useAuth();
-  const { notify, refresh: refreshCart } = useCart();
+  const { cart, loading: cartLoading, error: cartError, notify, refresh: refreshCart } = useCart();
   const { plans, loading: plansLoading, error: plansError } = useSubscriptionPlans();
   const [list, setList] = useState<Subscription[] | null>(null);
   const [loading, setLoading] = useState(true);
@@ -163,6 +163,7 @@ export default function MySubscriptions() {
               key={sub.subscriptionId}
               subscription={sub}
               plan={plans.find((plan) => plan.planId === sub.planId)}
+              cartItems={cartLoading || cartError ? null : cart?.items ?? null}
               busy={busyId === sub.subscriptionId}
               onAction={(action) => onAction(sub, action)}
               onCopy={(code) => void onCopy(code)}

@@ -3,14 +3,19 @@
 import React from 'react';
 import Link from 'next/link';
 import { Copy, Gift, PauseCircle, PlayCircle, SkipForward, XCircle } from 'lucide-react';
+import BoxItemsNotice from './BoxItemsNotice';
 import { PlanImage } from './PlanParts';
+import { boxItemsReport, type BoxItemsReport } from '../../lib/subscription-box-items';
 import { boxState, formatDay, intervalLabel, planHref, subscriptionStatusInfo } from '../../lib/subscriptions';
+import type { CartItem } from '../../types/cart.types';
 import type { Subscription, SubscriptionAction, SubscriptionBox, SubscriptionPlan } from '../../types/subscription.types';
 
 interface Props {
   subscription: Subscription;
   /** The plan as offered now, when it is. */
   plan?: SubscriptionPlan;
+  /** Null while the cart is loading or could not be read. */
+  cartItems: CartItem[] | null;
   busy: boolean;
   onAction: (action: SubscriptionAction) => void;
   onCopy: (code: string) => void;
@@ -21,13 +26,8 @@ function boxTitle(box: SubscriptionBox): string {
   return [box.number ? `Box ${box.number}` : 'Box', due && `due ${due}`].filter(Boolean).join(' · ');
 }
 
-function MissingItems({ box }: { box: SubscriptionBox }) {
-  const missing = box.itemsMissing ?? 0;
-  return missing > 0 ? <small className="sbx-missing">{missing} {missing === 1 ? 'item' : 'items'} could not be added to your cart.</small> : null;
-}
-
 /** A box whose coupon can still be used. */
-function ReadyBox({ box, onCopy }: { box: SubscriptionBox; onCopy: (code: string) => void }) {
+function ReadyBox({ box, report, onCopy }: { box: SubscriptionBox; report: BoxItemsReport | null; onCopy: (code: string) => void }) {
   const until = formatDay(box.couponValidUntil);
   return (
     <div className="sbx-ready">
@@ -38,26 +38,26 @@ function ReadyBox({ box, onCopy }: { box: SubscriptionBox; onCopy: (code: string
         <button type="button" className="btn ghost small" onClick={() => onCopy(box.couponCode as string)}><Copy size={13} /> Copy Coupon</button>
       </div>
       {until && <small>Use this coupon before: <b>{until}</b></small>}
-      <small>Your box’s items are in your cart. Enter this code under “Have a coupon?” at checkout.</small>
-      <MissingItems box={box} />
+      <small>{!report ? 'Your box’s items are in your cart. ' : report.noneAdded ? '' : 'The other items were added to your cart. '}Enter this code under “Have a coupon?” at checkout.</small>
+      {report && <BoxItemsNotice report={report} />}
       <Link className="btn primary small" href="/cart">Go to cart</Link>
     </div>
   );
 }
 
-function BoxLine({ box }: { box: SubscriptionBox }) {
+function BoxLine({ box, report }: { box: SubscriptionBox; report: BoxItemsReport | null }) {
   const state = boxState(box);
   return (
     <li>
-      <span>{boxTitle(box)}<MissingItems box={box} /></span>
+      <div>{boxTitle(box)}{report && <BoxItemsNotice report={report} />}</div>
       {state === 'ordered' ? <span className="sbx-line-state"><em className="badge green">Ordered</em> {box.orderNumber}</span>
         : state === 'expired' ? <span className="sbx-line-state"><em className="badge red">Coupon expired</em> {formatDay(box.couponValidUntil)}</span>
-          : <span className="sbx-line-state"><em className="badge gray">Added to cart</em></span>}
+          : <span className="sbx-line-state"><em className="badge gray">{report?.noneAdded ? 'Not added' : report ? 'Partly added' : 'Added to cart'}</em></span>}
     </li>
   );
 }
 
-export default function SubscriptionCard({ subscription: sub, plan, busy, onAction, onCopy }: Props) {
+export default function SubscriptionCard({ subscription: sub, plan, cartItems, busy, onAction, onCopy }: Props) {
   const status = subscriptionStatusInfo(sub.status);
   const active = sub.status === 'ACTIVE';
   const paused = sub.status === 'PAUSED';
@@ -67,6 +67,7 @@ export default function SubscriptionCard({ subscription: sub, plan, busy, onActi
   // The latest box is always visible; earlier ones are folded away.
   const latest = rest.length > 0 && rest[0] === boxes[0] ? rest[0] : null;
   const history = latest ? rest.slice(1) : rest;
+  const reportFor = (box: SubscriptionBox) => boxItemsReport(box, plan, cartItems, box === boxes[0]);
   const name = sub.planName || 'Subscription box';
 
   return (
@@ -88,12 +89,12 @@ export default function SubscriptionCard({ subscription: sub, plan, busy, onActi
         {typeof sub.boxes === 'number' && <div><dt>Boxes so far</dt><dd>{sub.boxes}</dd></div>}
       </dl>
 
-      {ready.map((box) => <ReadyBox key={box.boxId} box={box} onCopy={onCopy} />)}
-      {latest && <ul className="sbx-lines"><BoxLine box={latest} /></ul>}
+      {ready.map((box) => <ReadyBox key={box.boxId} box={box} report={reportFor(box)} onCopy={onCopy} />)}
+      {latest && <ul className="sbx-lines"><BoxLine box={latest} report={reportFor(latest)} /></ul>}
       {history.length > 0 && (
         <details className="sbx-history">
           <summary>Earlier boxes ({history.length})</summary>
-          <ul className="sbx-lines">{history.map((box) => <BoxLine key={box.boxId} box={box} />)}</ul>
+          <ul className="sbx-lines">{history.map((box) => <BoxLine key={box.boxId} box={box} report={reportFor(box)} />)}</ul>
         </details>
       )}
 

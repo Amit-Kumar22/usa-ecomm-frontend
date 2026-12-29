@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import {
   Building2,
   ChevronDown,
@@ -171,8 +172,8 @@ export default function SupplierTable({
 
       <div className="payment-pagination">
         <div>
-          Showing page <b>{meta.totalPages === 0 ? 0 : meta.page + 1}</b> of <b>{meta.totalPages}</b>{' '}
-          ({meta.totalElements} total supplier{meta.totalElements === 1 ? '' : 's'})
+          <PageSummary loading={loading} total={meta.totalElements}>Showing page <b>{meta.totalPages === 0 ? 0 : meta.page + 1}</b> of <b>{meta.totalPages}</b>{' '}
+          ({meta.totalElements} total supplier{meta.totalElements === 1 ? '' : 's'})</PageSummary>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <select

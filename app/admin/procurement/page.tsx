@@ -7,7 +7,10 @@ import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { useAdminSuppliers, useSupplierOptions } from '../../../hooks/use-admin-suppliers';
 import { useAdminPurchaseOrders } from '../../../hooks/use-admin-purchase-orders';
+import { formatDateTime } from '../../../lib/payments';
+import { formatDateOnly, purchaseOrderQuantities } from '../../../lib/procurement';
 import { adminSupplierService } from '../../../services/admin/admin-supplier.service';
+import PageSummary from '../../../components/admin/PageSummary';
 import SupplierForm from '../../../components/admin/procurement/SupplierForm';
 import DeleteSupplierDialog from '../../../components/admin/procurement/DeleteSupplierDialog';
 import PurchaseOrderForm from '../../../components/admin/procurement/PurchaseOrderForm';
@@ -163,32 +166,54 @@ function ProcurementInner() {
                   <th>PO</th>
                   <th>Supplier</th>
                   <th>Status</th>
+                  <th>Created</th>
                   <th>Expected</th>
                   <th>Warehouse</th>
+                  <th>Ordered</th>
+                  <th>Received</th>
                   <th>Total</th>
                   <th className="text-right">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {purchaseOrders.loading ? (
-                  <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 32 }}>Loading purchase orders...</td></tr>
+                  <tr><td colSpan={10} className="muted" style={{ textAlign: 'center', padding: 32 }}>Loading purchase orders...</td></tr>
+                ) : purchaseOrders.error ? (
+                  <tr><td colSpan={10} style={{ textAlign: 'center', padding: 32 }}><span className="auth-error" role="alert">{purchaseOrders.error}</span></td></tr>
                 ) : purchaseOrders.orders.length === 0 ? (
-                  <tr><td colSpan={7} className="muted" style={{ textAlign: 'center', padding: 32 }}>No purchase orders found.</td></tr>
-                ) : purchaseOrders.orders.map((order) => (
+                  <tr><td colSpan={10} className="muted" style={{ textAlign: 'center', padding: 32 }}>No purchase orders found.</td></tr>
+                ) : purchaseOrders.orders.map((order) => {
+                  const qty = purchaseOrderQuantities(order);
+                  return (
                   <tr key={order.publicId}>
                     <td className="mono">{order.poNumber}</td>
                     <td>{order.supplierName || order.supplier?.name || '—'}</td>
                     <td><span className="badge saffron">{order.status}</span></td>
-                    <td>{order.expectedDate ? new Date(order.expectedDate).toLocaleDateString() : '—'}</td>
+                    <td>{formatDateTime(order.createdAt)}</td>
+                    <td>{formatDateOnly(order.expectedDate)}</td>
                     <td>{order.warehouseCode || '—'}</td>
+                    <td>{qty?.ordered ?? '—'}</td>
+                    <td>{qty?.received ?? '—'}</td>
                     <td>{order.total?.amount ? `$${Number(order.total.amount).toFixed(2)}` : '—'}</td>
                     <td className="text-right">
                       <button type="button" className="icon-btn" onClick={() => setSelectedPoId(order.publicId)}>View</button>
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
+          </div>
+          <div className="payment-pagination">
+            <div>
+              <PageSummary loading={purchaseOrders.loading} total={purchaseOrders.meta.totalElements} error={purchaseOrders.error}>
+                Showing page <b>{purchaseOrders.meta.page + 1}</b> of <b>{purchaseOrders.meta.totalPages}</b> ({purchaseOrders.meta.totalElements} total)
+              </PageSummary>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button type="button" className="btn ghost small" disabled={purchaseOrders.meta.page <= 0 || purchaseOrders.loading} onClick={() => purchaseOrders.setPage(purchaseOrders.meta.page - 1)}>Prev</button>
+              <button type="button" className="btn ghost small" disabled={purchaseOrders.meta.page + 1 >= purchaseOrders.meta.totalPages || purchaseOrders.loading} onClick={() => purchaseOrders.setPage(purchaseOrders.meta.page + 1)}>Next</button>
+            </div>
           </div>
           <button type="button" className="procurement-refresh" onClick={() => purchaseOrders.refresh()} disabled={purchaseOrders.loading}>
             <RefreshCw size={13} className={purchaseOrders.loading ? 'spin' : undefined} /> Refresh

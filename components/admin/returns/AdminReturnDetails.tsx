@@ -9,6 +9,7 @@ import { formatCharge } from '../../../lib/currency';
 import type { AdminOrder } from '../../../types/admin-orders.types';
 import type { AdminReturn } from '../../../types/admin-return.types';
 import { useBodyScrollLock } from '../../../hooks/use-body-scroll-lock';
+import StaffName from '../StaffName';
 
 export type AdminReturnModalKind = 'approve' | 'reject' | 'receive' | 'label' | 'refund';
 
@@ -89,7 +90,7 @@ export default function AdminReturnDetails({ record, order, canManage, loading, 
                 <div><dt>Reason</dt><dd>{reasonLabel(record.reason) || '—'}</dd></div>
                 <div><dt>Refund method</dt><dd>{refundMethodLabel(record.refundMethod) || '—'}</dd></div>
                 {record.comment && <div className="adm-ret-wide"><dt>Customer comment</dt><dd className="adm-ret-pre">{record.comment}</dd></div>}
-                {record.staffNote && <div className="adm-ret-wide"><dt>Staff note (shown to customer)</dt><dd className="adm-ret-pre">{record.staffNote}{record.decidedBy && <small className="adm-ret-block">by {record.decidedBy}</small>}</dd></div>}
+                {record.staffNote && <div className="adm-ret-wide"><dt>Staff note (shown to customer)</dt><dd className="adm-ret-pre">{record.staffNote}{record.decidedBy && <small className="adm-ret-block">by <StaffName id={record.decidedBy} /></small>}</dd></div>}
               </dl>
 
               <h4 className="combo-details-subhead">Returned products</h4>

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { balanceAfterText, kindLabel, reasonText, transactionAmountText } from '../../../lib/admin-rewards';
 import { formatCharge } from '../../../lib/currency';
@@ -57,7 +58,7 @@ export default function RewardsHistoryTable({ rows, loading, page, size, totalEl
         </table>
       </div>
       <div className="combo-pager">
-        <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+        <div><PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary></div>
         <div className="combo-pager-controls">
           <select value={size} onChange={(e) => onSizeChange(Number(e.target.value))} aria-label="Rows per page">
             <option value={10}>10 / page</option><option value={20}>20 / page</option><option value={50}>50 / page</option><option value={100}>100 / page</option>

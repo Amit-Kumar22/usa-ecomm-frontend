@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Eye, Package } from 'lucide-react';
 import OrderStatusBadge from '../../orders/OrderStatusBadge';
@@ -16,6 +17,8 @@ import type { WarehouseOrderPage } from '../../../types/warehouse.types';
 interface WarehouseQueueTableProps {
   data: WarehouseOrderPage;
   loading: boolean;
+  /** Shown in place of the empty state when the list could not be loaded. */
+  error?: string;
   onPageChange: (page: number) => void;
   onSizeChange: (size: number) => void;
 }
@@ -23,6 +26,7 @@ interface WarehouseQueueTableProps {
 export default function WarehouseQueueTable({
   data,
   loading,
+  error,
   onPageChange,
   onSizeChange,
 }: WarehouseQueueTableProps) {
@@ -59,6 +63,8 @@ export default function WarehouseQueueTable({
                   ))}
                 </tr>
               ))
+            ) : error && data.content.length === 0 ? (
+              <tr><td colSpan={9} className="muted" style={{ textAlign: 'center', padding: 32 }}>Orders could not be loaded.</td></tr>
             ) : data.content.length === 0 ? (
               <tr>
                 <td colSpan={9}>
@@ -142,7 +148,7 @@ export default function WarehouseQueueTable({
 
       <div className="payment-pagination">
         <div>
-          Showing page <b>{data.totalPages === 0 ? 0 : data.page + 1}</b> of <b>{data.totalPages}</b> ({data.totalElements} total order{data.totalElements === 1 ? '' : 's'})
+          <PageSummary loading={loading} total={data.totalElements} error={error}>Showing page <b>{data.totalPages === 0 ? 0 : data.page + 1}</b> of <b>{data.totalPages}</b> ({data.totalElements} total order{data.totalElements === 1 ? '' : 's'})</PageSummary>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <select

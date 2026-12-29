@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import PageSummary from '../PageSummary';
 import { ChevronLeft, ChevronRight, ClipboardCheck, Download, FileUp, PackageCheck, Wallet, XCircle } from 'lucide-react';
 import AdminRowActions from '../AdminRowActions';
 import { adminReturnActions, returnLineName } from '../../../lib/admin-returns';
@@ -107,7 +108,7 @@ export default function AdminReturnsTable({
       </div>
 
       <div className="combo-pager">
-        <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+        <div><PageSummary loading={loading} total={totalElements}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary></div>
         <div className="combo-pager-controls">
           <select value={size} onChange={(e) => onSizeChange(Number(e.target.value))} aria-label="Rows per page">
             <option value={10}>10 / page</option>

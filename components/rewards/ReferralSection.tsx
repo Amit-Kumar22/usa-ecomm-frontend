@@ -4,6 +4,7 @@ import React, { useRef, useState } from 'react';
 import { Check, Copy, Gift, LoaderCircle, UserPlus } from 'lucide-react';
 import { useCurrency } from '../../context/CurrencyContext';
 import { canApplyReferral, copyText, normalizeReferralCode, pointsText, REFERRAL_CODE_MAX, referralErrorMessage, validateReferralCode } from '../../lib/rewards';
+import { useHasSuccessfulOrder } from '../../hooks/use-has-successful-order';
 import { errorStatus } from '../../lib/issues';
 import type { MyRewards } from '../../types/rewards.types';
 
@@ -20,6 +21,12 @@ export default function ReferralSection({ rewards, onApply, onToast, onUnauthori
   const { formatCharge } = useCurrency();
   const referral = rewards.referral ?? {};
   const code = referral.code?.trim() || '';
+  // A friend's code only works before the first successful order. If the history can't be read, the API still decides.
+  const canApply = canApplyReferral(rewards);
+  const ordered = useHasSuccessfulOrder(canApply);
+  const showForm = canApply && (ordered === 'no' || ordered === 'unknown');
+  const showFriendCode = referral.referred === true || showForm;
+
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -71,7 +78,7 @@ export default function ReferralSection({ rewards, onApply, onToast, onUnauthori
   };
 
   return (
-    <section className="rw-section rw-referral" aria-labelledby="rw-referral-title">
+    <section className={`rw-section rw-referral${showFriendCode ? '' : ' is-own-only'}`} aria-labelledby="rw-referral-title">
       <div className="rw-referral-own">
         <h2 id="rw-referral-title"><Gift size={15} aria-hidden="true" /> Refer a friend</h2>
         {code ? (
@@ -96,13 +103,13 @@ export default function ReferralSection({ rewards, onApply, onToast, onUnauthori
         <p className="rw-muted">{deliveredRule}</p>
       </div>
 
-      <div className="rw-referral-apply">
+      {showFriendCode && <div className="rw-referral-apply">
         <h3><UserPlus size={15} aria-hidden="true" /> Have a friend’s referral code?</h3>
         {referral.referred === true ? (
           <p className="rw-muted">
             You joined with a friend’s code.{refereePoints > 0 ? <> Your {pointsText(refereePoints)}</> : ' Your welcome points'} will be added once your first qualifying order is delivered.
           </p>
-        ) : canApplyReferral(rewards) ? (
+        ) : (
           <form className="rw-apply-form" onSubmit={(e) => void submit(e)} noValidate>
             <p className="rw-muted">Use it before your first order. You and your friend both get points once that order is delivered.</p>
             <div className="rw-apply-row">
@@ -127,8 +134,8 @@ export default function ReferralSection({ rewards, onApply, onToast, onUnauthori
             </div>
             {inputError && <p className="rw-field-error" id="rw-referral-error" role="alert">{inputError}</p>}
           </form>
-        ) : null}
-      </div>
+        )}
+      </div>}
     </section>
   );
 }

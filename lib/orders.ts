@@ -63,6 +63,16 @@ export function customerOrderStatusTone(value?: string | null): string {
   return isOrderVerifying(value) ? 'gray' : orderStatusTone(value);
 }
 
+const PAID_STATUSES = new Set(['PAID', 'PARTIALLY_REFUNDED', 'REFUNDED']);
+/** Orders in these states never went ahead, unless the payment status says money was received. */
+const NOT_COMPLETED_STATUSES = new Set(['', 'PENDING_PAYMENT', 'PAYMENT_PENDING_REVIEW', 'EXPIRED', 'CANCELLED']);
+
+/** True once an order was paid for, even if refunded later; an abandoned or expired checkout is not one. */
+export function isSuccessfulOrder(order: { status?: string | null; paymentStatus?: string | null }): boolean {
+  return PAID_STATUSES.has((order.paymentStatus || '').toUpperCase())
+    || !NOT_COMPLETED_STATUSES.has((order.status || '').toUpperCase());
+}
+
 export function paymentStatusTone(value?: string | null): string {
   const status = (value || '').toUpperCase();
   if (status === 'PAID') return 'green';

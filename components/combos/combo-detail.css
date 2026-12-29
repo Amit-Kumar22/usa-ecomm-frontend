@@ -1,0 +1,73 @@
+/* Combo details page: one compact panel, then the included products as cards of the same size and style as
+   the combo cards on /combos. Sizes marked !important replace the storefront-wide 12px rule in globals.css. */
+.cmb-detail-page .cmb-detail-body { padding-top: 12px; padding-bottom: 36px; }
+.cmb-detail-page .cmb-detail-grid { grid-template-columns: 340px minmax(0, 1fr); gap: 24px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 2px 12px rgba(90, 26, 34, .05); }
+.cmb-detail-page .cmb-detail-media { gap: 8px; }
+.cmb-detail-page :is(.cmb-detail-main-image, .cmb-detail-skel-media) { aspect-ratio: 5 / 4; border-radius: 10px; }
+.cmb-detail-page .cmb-detail-main-image img { position: absolute; inset: 0; object-fit: cover; }
+/* A product photo picked from the thumbnails is shown whole. */
+.cmb-detail-page .cmb-detail-main-image img.is-whole { object-fit: contain; }
+.storefront-theme .cmb-detail-page .cmb-detail-main-image .cmb-card-off { top: 10px; left: 10px; padding: 2px 10px; font-size: 12px !important; }
+.cmb-detail-page .cmb-detail-thumbs button { flex-basis: 48px; width: 48px; height: 48px; border-radius: 8px; }
+
+.cmb-detail-page .cmb-detail-info { align-self: center; gap: 8px; }
+.storefront-theme .cmb-detail-page .cmb-detail-info h1 { font-size: 24px; }
+.storefront-theme .cmb-detail-page .cmb-detail-desc { max-width: 78ch; font-size: 13.5px !important; line-height: 1.5; }
+.cmb-detail-page .cmb-detail-price { align-items: center; gap: 4px 9px; }
+.storefront-theme .cmb-detail-page .cmb-detail-price b { font-size: 24px !important; }
+.storefront-theme .cmb-detail-page .cmb-detail-price del { font-size: 15px !important; }
+.storefront-theme .cmb-detail-page .cmb-detail-save { padding: 2px 10px; border-radius: 999px; background: #E3F0E4; color: #1d6b45; font-size: 12.5px !important; font-weight: 600; }
+
+/* Facts: label over value, in one row */
+.cmb-detail-page .cmb-detail-facts { display: flex; flex-wrap: wrap; gap: 1px; background: var(--line); }
+.cmb-detail-page .cmb-detail-facts > div, .cmb-detail-page .cmb-detail-facts > div:nth-child(odd) { flex: 1 1 112px; flex-direction: column; justify-content: flex-start; gap: 1px; padding: 7px 11px; border: 0; background: #FFFDF8; }
+.cmb-detail-page .cmb-detail-facts dt { font-size: 11.5px; }
+.cmb-detail-page .cmb-detail-facts dd { font-size: 13.5px; line-height: 1.35; text-align: left; }
+
+/* Sets control and button on one line */
+.cmb-detail-page .cmb-detail-info .cmb-buy { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 2px; }
+.cmb-detail-page .cmb-detail-info :is(.cmb-buy-error, .cmb-buy-note) { flex: 1 0 100%; }
+.cmb-detail-page .cmb-stepper button { width: 34px; min-height: 38px; }
+.cmb-detail-page .cmb-stepper input { width: 42px; }
+.storefront-theme .cmb-detail-page .cmb-buy-btn { min-height: 40px; padding: 0 22px; border-radius: 8px; font-size: 14px !important; }
+
+/* Included products: the .cmb-card look and the .cmb-grid columns */
+.cmb-detail-page .cmb-items { margin-top: 22px; }
+.storefront-theme .cmb-detail-page .cmb-items h2 { font-size: 18px; }
+.cmb-detail-page .cmb-items-list { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.cmb-detail-page .cmb-item { display: flex; flex-direction: column; align-items: stretch; gap: 0; min-width: 0; padding: 0; overflow: hidden; border-radius: 10px; transition: box-shadow .2s, transform .2s; }
+.cmb-detail-page .cmb-item:hover { box-shadow: 0 8px 20px rgba(90, 26, 34, .10); transform: translateY(-2px); }
+.cmb-detail-page .cmb-item-image { position: relative; width: 100%; height: auto; aspect-ratio: 5 / 4; border-radius: 0; }
+.cmb-detail-page .cmb-item-image img { position: absolute; inset: 0; object-fit: cover; object-position: center 20%; }
+.cmb-detail-page .cmb-item.is-out .cmb-item-image img { filter: grayscale(.5); opacity: .8; }
+.storefront-theme .cmb-detail-page .cmb-item-qty { position: absolute; top: 7px; left: 7px; padding: 2px 9px; background: var(--green); color: #fff; font-size: 11.5px !important; line-height: 1.5; }
+.cmb-detail-page .cmb-item-main { display: flex; flex: 1; flex-direction: column; gap: 3px; padding: 8px 9px 9px; }
+.storefront-theme .cmb-detail-page .cmb-item-main h3 { display: -webkit-box; overflow: hidden; font-size: 13.5px; font-weight: 600; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.cmb-detail-page .cmb-item-price { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-start; gap: 2px 6px; text-align: left; }
+.storefront-theme .cmb-detail-page .cmb-item-price b { color: var(--green-dark); font-size: 15px !important; }
+.cmb-detail-page .cmb-item-stock { margin-top: auto; padding-top: 3px; }
+
+@media (max-width: 1100px) {
+  .cmb-detail-page .cmb-items-list { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cmb-detail-page .cmb-detail-grid { grid-template-columns: 300px minmax(0, 1fr); gap: 20px; }
+}
+@media (max-width: 860px) {
+  .cmb-detail-page .cmb-items-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .cmb-detail-page .cmb-detail-grid { grid-template-columns: 250px minmax(0, 1fr); gap: 16px; padding: 14px; }
+}
+@media (max-width: 680px) {
+  .cmb-detail-page .cmb-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; }
+  .cmb-detail-page .cmb-detail-media { width: 100%; max-width: 300px; justify-self: center; }
+  .cmb-detail-page .cmb-detail-facts > div, .cmb-detail-page .cmb-detail-facts > div:nth-child(odd) { flex-basis: 40%; }
+  .storefront-theme .cmb-detail-page .cmb-detail-info h1 { font-size: 21px; }
+  .cmb-detail-page .cmb-stepper button { width: 42px; min-height: 42px; }
+  .cmb-detail-page .cmb-sets { flex: 1 0 100%; }
+  .storefront-theme .cmb-detail-page .cmb-buy-btn { flex: 1 0 100%; min-height: 44px; }
+}
+@media (max-width: 560px) {
+  .cmb-detail-page .cmb-items-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cmb-detail-page .cmb-item { transition: none; }
+  .cmb-detail-page .cmb-item:hover { transform: none; }
+}

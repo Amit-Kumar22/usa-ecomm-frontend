@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { useAuth } from './AuthContext';
 import { cartService } from '../services/cart.service';
 import type { Cart, CartCombo, CartItem, Money } from '../types/cart.types';
+import type { Combo } from '../types/combo.types';
 import { getCartToken, setCartToken, clearCartToken } from '../lib/cartStorage';
 
 interface CartContextValue {
@@ -22,6 +23,8 @@ interface CartContextValue {
   addItem: (variantId: string, quantity?: number) => Promise<void>;
   /** Adds a whole combo (every item times sets) in one request; rejects with the API error. */
   addCombo: (comboId: string, sets?: number) => Promise<void>;
+  /** Takes one set of a combo out of the cart; rejects with the API error. */
+  removeComboSet: (combo: Combo) => Promise<void>;
   updateItem: (variantId: string, quantity: number) => Promise<void>;
   removeItem: (variantId: string) => Promise<void>;
   clear: () => Promise<void>;
@@ -78,6 +81,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   /** Who the cart belongs to. A refreshed access token keeps the same identity (and cart). */
   const identity = accessToken ? `user:${String(user?.id ?? user?.email ?? '')}` : 'guest';
   const [cart, setCart] = useState<Cart | null>(null);
+  /** The latest cart for queued work, which runs after the render that queued it. */
+  const cartRef = useRef<Cart | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [itemErrors, setItemErrors] = useState<Record<string, string>>({});
@@ -126,6 +131,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const applyCart = useCallback((data: unknown, session: number) => {
     if (session !== sessionRef.current) return;
     const next = normalizeCart(data);
+    cartRef.current = next;
     setCart(next);
     // Only guests get a token. Keep the stored one unless the server issues a new one.
     if (next.cartToken && !accessTokenRef.current) setCartToken(next.cartToken);
@@ -173,6 +179,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const session = sessionRef.current;
     fetchInFlightRef.current = null;
     // Never show one session's cart in another.
+    cartRef.current = null;
     setCart(null);
     setItemErrors({});
     setError('');
@@ -248,6 +255,39 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     // Re-read through the usual cart call so the count and lines match the server exactly.
     void fetchCart();
   }, [isStaff, run, applyCart, notify, guestToken, fetchCart]);
+
+  /**
+   * The API has no "remove combo" call, so each of its lines goes down by what one set holds. Units the
+   * customer added on top of the combo stay. The cart is shown once all lines are done.
+   */
+  const removeComboSet = useCallback(async (combo: Combo) => {
+    const session = sessionRef.current;
+    await run(async () => {
+      setError('');
+      let latest: unknown = null;
+      try {
+        for (const part of combo.items) {
+          const line = cartRef.current?.items.find((item) => item.variantId === part.variantId);
+          if (!line) continue;
+          const left = line.quantity - part.quantity;
+          latest = left >= MIN_QTY
+            ? await cartService.updateItem(part.variantId, { quantity: left }, accessTokenRef.current, guestToken())
+            : await cartService.removeItem(part.variantId, accessTokenRef.current, guestToken());
+          if (session !== sessionRef.current) return;
+          clearItemError(part.variantId);
+        }
+        if (latest) applyCart(latest, session);
+      } catch (err: unknown) {
+        // Some lines may have changed already: show the cart as the server has it.
+        try {
+          applyCart(await cartService.get(accessTokenRef.current, guestToken()), session);
+        } catch {
+          if (latest) applyCart(latest, session);
+        }
+        throw err;
+      }
+    });
+  }, [run, applyCart, guestToken, clearItemError]);
 
   const updateItem = useCallback(async (variantId: string, quantity: number) => {
     if (!Number.isFinite(quantity) || quantity < MIN_QTY) return;
@@ -353,6 +393,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         itemErrors,
         addItem,
         addCombo,
+        removeComboSet,
         updateItem,
         removeItem,
         clear,

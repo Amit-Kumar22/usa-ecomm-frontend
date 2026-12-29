@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { Loader2, MessageSquarePlus } from 'lucide-react';
 import { adminOrdersService } from '../../services/admin/admin-orders.service';
 import { errorMessage, formatDateTime } from '../../lib/admin-orders';
+import StaffName from '../admin/StaffName';
 import type { AdminOrder, OrderNote } from '../../types/admin-orders.types';
 
 interface OrderNotesProps {
@@ -61,7 +62,7 @@ export default function OrderNotes({ orderId, notes, token, canAddNote, onUpdate
             >
               <div style={{ whiteSpace: 'pre-wrap', fontSize: 13 }}>{entry.note || '—'}</div>
               <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
-                {formatDateTime(entry.createdAt)} · {entry.authorId || 'Staff'}
+                {formatDateTime(entry.createdAt)} · <StaffName id={entry.authorId} empty="Staff" />
               </div>
             </li>
           ))}

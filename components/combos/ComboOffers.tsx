@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Gift, RefreshCw } from 'lucide-react';
+import { Gift, RefreshCw } from 'lucide-react';
 import ComboCard from './ComboCard';
+import HomeSectionHead from '../catalog/HomeSectionHead';
 import { publicComboService } from '../../services/public/public-combo.service';
 import { errorMessage } from '../../lib/issues';
 import type { Combo } from '../../types/combo.types';
@@ -98,19 +99,20 @@ function EmptyState({ compact = false }: { compact?: boolean }) {
   );
 }
 
-/** Homepage "Combo offers" row: skeletons while loading, then cards, empty or error state. */
+/** Homepage "Combo Offers": skeletons while loading, then the cards, empty or error state. */
 export function HomeComboOffers({ limit = 5 }: { limit?: number }) {
   const { combos, loading, error, load } = useLiveCombos();
+  const shown = combos.slice(0, limit);
   return (
-    <section className="section cmb-offers-section" aria-labelledby="home-combos-title">
+    <section className="section home-combos" aria-labelledby="home-combos-title" aria-busy={loading}>
       <div className="wrap">
-        <div className="section-head">
-          <div>
-            <p className="eyebrow">Buy together &amp; save</p>
-            <h2 id="home-combos-title">Combo Offers</h2>
-          </div>
-          {!loading && combos.length > limit && <Link className="text-link section-link" href="/combos">View All <ArrowRight size={15} /></Link>}
-        </div>
+        <HomeSectionHead
+          id="home-combos-title"
+          eyebrow="More together, save more"
+          title="Combo Offers"
+          href="/combos"
+          linkLabel="Explore Combos"
+        />
         {loading ? (
           <SkeletonGrid count={limit} label="Loading combo offers" />
         ) : error ? (
@@ -118,7 +120,7 @@ export function HomeComboOffers({ limit = 5 }: { limit?: number }) {
         ) : combos.length === 0 ? (
           <EmptyState compact />
         ) : (
-          <div className="cmb-grid">{combos.slice(0, limit).map((c) => <ComboCard key={c.comboId} combo={c} />)}</div>
+          <div className="cmb-grid">{shown.map((c) => <ComboCard key={c.comboId} combo={c} />)}</div>
         )}
       </div>
     </section>

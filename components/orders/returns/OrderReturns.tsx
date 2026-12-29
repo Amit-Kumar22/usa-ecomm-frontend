@@ -6,6 +6,7 @@ import { AlertTriangle, CheckCircle2, ChevronRight, FileDown, Info, LoaderCircle
 import { useCurrency } from '../../../context/CurrencyContext';
 import { returnService } from '../../../services/return.service';
 import { errorStatus } from '../../../lib/issues';
+import { returnLineName, returnLineProduct } from '../../../lib/return-orders';
 import {
   RETURN_LIMITS,
   RETURN_REASONS,
@@ -336,10 +337,10 @@ function ReturnCard({
       {meta.hint && <p className="orders-return-hint">{meta.hint}</p>}
       <ul className="orders-return-items">
         {(record.items ?? []).map((line, index) => {
-          const item = items.find((entry) => entry.variantId && entry.variantId === line.variantId);
+          const product = returnLineProduct(line, items);
           return (
             <li key={`${line.variantId || 'item'}-${index}`}>
-              {item?.productName || 'Item'}{item?.variantName ? ` (${item.variantName})` : ''} × {line.quantity ?? '—'}
+              {returnLineName(product)}{product.variant ? ` (${product.variant})` : ''} × {line.quantity ?? '—'}
             </li>
           );
         })}

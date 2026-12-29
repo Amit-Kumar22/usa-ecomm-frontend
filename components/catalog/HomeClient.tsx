@@ -6,6 +6,7 @@ import { ArrowRight, Sparkles, Truck, UtensilsCrossed } from 'lucide-react';
 import StoreHeader from '../layout/StoreHeader';
 import HomeBlog from '../blog/HomeBlog';
 import ProductGrid from './ProductGrid';
+import HomeSectionHead from './HomeSectionHead';
 import { HomeComboOffers } from '../combos/ComboOffers';
 import HomeSales from '../sales/HomeSales';
 import HomeSubscriptions from '../subscriptions/HomeSubscriptions';
@@ -17,6 +18,8 @@ import { useStoreInfo } from '../../context/StoreInfoContext';
 import { useSales } from '../../context/SaleContext';
 import type { Banner, HomeCollection, HomeFeed } from '../../types/product.types';
 import type { CategoryNode } from '../../types/category.types';
+import './home.css';
+import './home-deals.css';
 
 const SKELETON_CATS = [0, 1, 2, 3, 4, 5];
 
@@ -130,6 +133,7 @@ export default function HomeClient() {
     return best?.money ?? null;
   }, [featuredCollection]);
   const promoCards = (stripBanners.length > 0 ? stripBanners : []).slice(0, 3);
+  const promoCount = promoCards.length || Math.min(collections.length, 3) || 1;
 
   useEffect(() => {
     if (heroes.length <= 1) return;
@@ -241,9 +245,11 @@ export default function HomeClient() {
         </div>
       </section>
 
+      <HomeComboOffers />
+
       <section className="section promo-collections-section">
         <div className="promo-collections-pattern" aria-hidden />
-        <div className="wrap promo-collections-layout">
+        <div className="wrap promo-collections-layout" data-count={promoCount}>
           <div className="promo-feature-card">
             <div className="promo-feature-media">
               {featuredCollection?.imageUrl ? (
@@ -297,13 +303,7 @@ export default function HomeClient() {
 
       <section className="section products-section home-products" id="products">
         <div className="wrap">
-          <div className="section-head">
-            <div>
-              <p className="eyebrow">Our Most Loved</p>
-              <h2>Bestsellers</h2>
-            </div>
-            <Link className="text-link section-link" href="/shop?sort=popular">View All <ArrowRight size={15} /></Link>
-          </div>
+          <HomeSectionHead eyebrow="Our Most Loved" title="Bestsellers" href="/shop?sort=popular" />
           <ProductGrid
             products={bestSellers}
             gridClassName="product-grid"
@@ -314,14 +314,14 @@ export default function HomeClient() {
         </div>
       </section>
 
+      <div className="wrap deal-panels">
+        <HomeSubscriptions />
+      </div>
+
       {/* The slider's compact cards are styled for the product page. */}
       <div className="wrap product-page home-recently-viewed">
         <RecentlyViewedSection />
       </div>
-
-      <HomeSubscriptions />
-
-      <HomeComboOffers />
 
       <HomeBlog />
 
@@ -346,7 +346,11 @@ export default function HomeClient() {
       </section>
 
       {collections.map((collection, index) => (
-        <section className="section wrap home-collection" key={collection.slug}>
+        <section
+          className="section wrap home-collection"
+          key={collection.slug}
+          style={{ '--cards': Math.min(collection.products?.length ?? 0, 4) } as React.CSSProperties}
+        >
           <div className={`home-collection-head${collection.imageUrl && index > 0 ? ' has-image' : ''}`}>
             {collection.imageUrl && index > 0 && (
               <Link href={collectionHref(collection.slug)} className="home-collection-image">

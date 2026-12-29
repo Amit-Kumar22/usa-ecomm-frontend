@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import PageSummary from '../../../../components/admin/PageSummary';
 import { Download, Edit3, Search } from 'lucide-react';
 import AdminLayout from '../../../../components/admin/AdminLayout';
 import AdminRowActions from '../../../../components/admin/AdminRowActions';
@@ -179,6 +180,8 @@ function StockOverviewInner() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={11} className="muted" style={{ textAlign: 'center', padding: 28 }}>Loading stock...</td></tr>
+              ) : error && rows.length === 0 ? (
+                <tr><td colSpan={11} className="muted" style={{ textAlign: 'center', padding: 32 }}>Stock could not be loaded.</td></tr>
               ) : rows.length === 0 ? (
                 <tr><td colSpan={11} className="muted" style={{ textAlign: 'center', padding: 32 }}>No stock records.</td></tr>
               ) : (
@@ -210,7 +213,7 @@ function StockOverviewInner() {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 16, flexWrap: 'wrap', fontSize: 13, color: 'var(--muted)' }}>
-          <div>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</div>
+          <div><PageSummary loading={loading} total={totalElements} error={error}>Showing page <b>{totalPages === 0 ? 0 : page + 1}</b> of <b>{totalPages}</b> ({totalElements} total)</PageSummary></div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(0); }} style={{ border: '1px solid var(--line)', borderRadius: 8, padding: '6px 10px' }}>
               <option value={10}>10 / page</option>

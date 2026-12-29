@@ -74,9 +74,20 @@ export interface CreateReturnRequest {
   refundMethod?: ReturnRefundMethod;
 }
 
+/**
+ * One line of a return. Swagger lists only variantId and quantity, but its "Item" schema is shared by
+ * several responses and is known to leave fields out, so the rest are read when the API sends them.
+ */
 export interface ReturnItem {
   variantId?: string | null;
   quantity?: number | null;
+  /** The order line, as in CreateReturnRequest. */
+  itemId?: string | null;
+  productId?: string | null;
+  productName?: string | null;
+  variantName?: string | null;
+  sku?: string | null;
+  imageUrl?: string | null;
 }
 
 export interface ReturnRequestRecord {

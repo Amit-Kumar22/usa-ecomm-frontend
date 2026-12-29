@@ -1,0 +1,79 @@
+/* Homepage deals: the subscription panel below the bestsellers, and the combos below the categories.
+   Sizes and fonts marked !important replace the storefront-wide 12px sans rule in globals.css. */
+.home-page {
+  --deal-dark: #123D2B;
+  --deal-green: #4D9C72;
+  /* The storefront's .btn.primary colours */
+  --deal-btn: #6B1F2B;
+  --deal-btn-hover: #7C2A37;
+  --deal-btn-text: #FAF4EA;
+  --deal-ink: #1F1A17;
+  --deal-line: #CFE3D6;
+  --deal-serif: 'DM Serif Display', Georgia, 'Times New Roman', serif;
+}
+
+/* ---- Plans ---- */
+.storefront-theme .home-page .deal-panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 14px; padding-top: 8px; padding-bottom: 22px; }
+.deal-panels > :only-child { grid-column: 1 / -1; }
+body .storefront-theme .home-page .deal-panel { display: flex; min-width: 0; min-height: 188px; padding: 0; border: 1px solid var(--deal-line); border-radius: 16px; background: #F1F7F2; }
+.deal-panel-head { display: flex; flex: 0 0 172px; flex-direction: column; align-items: flex-start; justify-content: center; gap: 5px; padding: 14px 16px; }
+body .storefront-theme .home-page .deal-panel-head h2 { margin: 0; color: var(--deal-ink); font-family: var(--deal-serif); font-size: 23px; font-weight: 400; line-height: 1.08; }
+.storefront-theme .deal-panel-head h2 em { display: block; color: var(--deal-green); font-family: var(--deal-serif) !important; font-size: 23px !important; font-style: normal; font-weight: 400; }
+.storefront-theme .deal-panel-head p { margin: 0; font-size: 13px !important; line-height: 1.35; }
+.storefront-theme .deal-panel-link { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; margin-top: 4px; padding: 0 13px; border-radius: 999px; background: var(--deal-btn); color: var(--deal-btn-text); font-size: 13px !important; font-weight: 600; white-space: nowrap; transition: background-color .2s; }
+.deal-panel-link:hover { background: var(--deal-btn-hover); }
+.deal-panel-icon { color: #E9A91F; }
+
+
+.deal-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; }
+.storefront-theme .deal-price b { color: var(--deal-dark); font-size: 20px !important; font-weight: 700; line-height: 1.35; }
+.storefront-theme .deal-price del { color: #7C716A; font-size: 13px !important; }
+
+body .storefront-theme .home-page .deal-panel.is-plans { background: linear-gradient(115deg, #F1F7F2, #DCEBE1); }
+.deal-plans { display: grid; flex: 1; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; align-items: stretch; gap: 9px; min-width: 0; padding: 14px 12px 12px 0; }
+.deal-plan { position: relative; display: grid; align-items: center; min-width: 0; container-type: inline-size; padding: 12px 10px 8px; border: 1px solid #DCEBE1; border-radius: 13px; background: #fff; text-align: center; transition: box-shadow .2s; }
+/* Picture above the details; beside them when the card is wide enough. The whole picture shows, uncropped. */
+.deal-plan-row { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.deal-plan-media { flex: 0 0 auto; width: 100%; max-width: 150px; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 10px; background: linear-gradient(160deg, #F8F5EC 35%, #E6F1EA); }
+.deal-plan-media img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.deal-plan-text { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; width: 100%; min-width: 0; }
+@container (min-width: 255px) {
+  .deal-plan-row { flex-direction: row; gap: 4%; }
+  .deal-plan-media { width: 42%; max-width: 186px; }
+  body .storefront-theme .home-page .deal-plan .deal-plan-text h3 { -webkit-line-clamp: 2; }
+  .deal-plan-text { flex: 1; }
+}
+.deal-plan:hover { box-shadow: 0 8px 18px rgba(18, 61, 43, .12); }
+.deal-plan.is-best { padding-top: 16px; border: 2px solid var(--deal-green); }
+.storefront-theme .deal-plan-flag { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 1px 11px; border-radius: 6px; background: var(--deal-dark); color: #fff; font-size: 12px !important; font-weight: 600; line-height: 1.45; white-space: nowrap; }
+body .storefront-theme .home-page .deal-plan h3 { display: -webkit-box; margin: 0; overflow: hidden; font-size: 14.5px; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 1; }
+.storefront-theme .deal-plan h3 a { color: var(--deal-ink); font-size: 14.5px !important; font-weight: 600; }
+.deal-plan .deal-price { justify-content: center; }
+.storefront-theme .deal-plan .deal-price b { font-size: 19px !important; line-height: 1.2; }
+.storefront-theme .deal-plan-interval { color: #5F564F; font-size: 12px !important; line-height: 1.3; }
+.storefront-theme .deal-save { padding: 2px 12px; border-radius: 999px; background: #DCEBE1; color: #123D2B; font-size: 12px !important; font-weight: 500; line-height: 1.45; }
+.storefront-theme .deal-plan-btn { width: 100%; max-width: 190px; min-height: 32px; margin-top: 3px; padding: 0 8px; border: 1px solid var(--deal-btn); border-radius: 999px; background: var(--deal-btn); color: var(--deal-btn-text); font-size: 13px !important; font-weight: 600; cursor: pointer; transition: background-color .2s, border-color .2s; }
+.storefront-theme .deal-plan-btn:hover { border-color: var(--deal-btn-hover); background: var(--deal-btn-hover); }
+.storefront-theme .deal-plan-more { color: #5F564F; font-size: 12px !important; line-height: 1.5; text-decoration: underline; text-underline-offset: 2px; }
+
+@media (max-width: 1099px) {
+  .storefront-theme .home-page .deal-panels { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 759px) {
+  body .storefront-theme .home-page .deal-panel { flex-direction: column; }
+  .storefront-theme .deal-panel-head { display: grid; flex: 0 0 auto; grid-template-columns: auto minmax(0, 1fr) auto; gap: 1px 10px; align-items: center; padding: 11px 13px; clip-path: none; }
+  .deal-panel-icon { grid-row: span 2; }
+  .storefront-theme .deal-panel-head h2 em { display: inline; font-size: 21px !important; }
+  body .storefront-theme .home-page .deal-panel-head h2 { font-size: 21px; }
+  .storefront-theme .deal-panel-head p { grid-row: 2; grid-column: 2; font-size: 12.5px !important; }
+  .storefront-theme .deal-panel-link { grid-row: 1 / span 2; grid-column: 3; margin: 0; padding: 0 11px; font-size: 12px !important; }
+  .deal-plans { gap: 8px; padding: 12px; }
+  .deal-plans:has(> :nth-child(3)) { grid-auto-columns: 44%; overflow-x: auto; scrollbar-width: none; }
+}
+
+/* ---- Combos: the shared .cmb-card (globals.css), as on /combos ---- */
+body .storefront-theme .home-page .home-combos { padding-top: 22px; padding-bottom: 26px; }
+/* Cards keep one compact size instead of stretching with the page. */
+@media (min-width: 561px) {
+  .home-combos .cmb-grid { grid-template-columns: repeat(auto-fill, 210px); gap: 12px; }
+}

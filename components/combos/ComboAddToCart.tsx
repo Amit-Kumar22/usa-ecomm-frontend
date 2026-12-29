@@ -10,7 +10,7 @@ import type { Combo } from '../../types/combo.types';
 
 interface Props {
   combo: Combo;
-  /** Card mode: a small − / + sets control beside a small Add button. */
+  /** Card mode: "Add to Cart", or − sets + once the combo is in the cart. */
   compact?: boolean;
   /** Called after a 404 so the page can show the ended state. */
   onGone?: () => void;
@@ -18,7 +18,7 @@ interface Props {
 
 /** Sets stepper + one POST /cart/combos/{comboId}?sets=n through the shared cart. */
 export default function ComboAddToCart({ combo, compact = false, onGone }: Props) {
-  const { addCombo } = useCart();
+  const { addCombo, removeComboSet, combos } = useCart();
   const { isStaff } = useAuth();
   const { format } = useCurrency();
   const [sets, setSets] = useState<number>(COMBO_SETS.min);
@@ -28,6 +28,8 @@ export default function ComboAddToCart({ combo, compact = false, onGone }: Props
 
   const purchasable = comboPurchasable(combo);
   const reason = comboUnavailableReason(combo);
+  /** Complete sets in the cart, as the cart API counts them. */
+  const inCart = combos.find((c) => c.comboId === combo.comboId)?.sets ?? 0;
   const total = hasMoney(combo.comboPrice) ? timesMoney(combo.comboPrice, sets) : null;
 
   const change = (next: number) => { setSets(clampSets(next)); setError(''); };
@@ -49,27 +51,47 @@ export default function ComboAddToCart({ combo, compact = false, onGone }: Props
     }
   };
 
+  /** Card: one set more or less in the cart itself. */
+  const changeInCart = async (more: boolean) => {
+    if (busyRef.current || (more && !purchasable)) return;
+    busyRef.current = true;
+    setBusy(true);
+    setError('');
+    try {
+      if (more) await addCombo(combo.comboId, 1);
+      else await removeComboSet(combo);
+    } catch (err) {
+      setError(more ? comboCartErrorMessage(err, 1) : 'We couldn’t update your cart. Please try again.');
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
   if (compact) {
     return (
       <div className="cmb-buy is-compact">
-        {purchasable ? (
+        {inCart > 0 ? (
           <div className="cmb-mini-row">
-            <div className="cmb-mini-stepper" role="group" aria-label={`Number of sets of ${combo.name}`}>
-              <button type="button" aria-label="Fewer sets" onClick={() => change(sets - 1)} disabled={busy || sets <= COMBO_SETS.min}><Minus size={13} /></button>
-              <span aria-live="polite" aria-atomic="true">{sets}</span>
-              <button type="button" aria-label="More sets" onClick={() => change(sets + 1)} disabled={busy || sets >= COMBO_SETS.max}><Plus size={13} /></button>
+            <div className="cmb-mini-stepper is-in-cart" role="group" aria-label={`Sets of ${combo.name} in your cart`} aria-busy={busy}>
+              <button type="button" aria-label={inCart === 1 ? 'Remove from cart' : 'Fewer sets'} onClick={() => void changeInCart(false)} disabled={busy}><Minus size={13} /></button>
+              <span aria-live="polite" aria-atomic="true">{busy ? <LoaderCircle size={14} className="orders-spinning" aria-label="Updating" /> : inCart}</span>
+              <button type="button" aria-label="More sets" onClick={() => void changeInCart(true)} disabled={busy || !purchasable || inCart >= COMBO_SETS.max}><Plus size={13} /></button>
             </div>
+          </div>
+        ) : purchasable ? (
+          <div className="cmb-mini-row">
             <button
               type="button"
               className="btn primary cmb-mini-add"
-              onClick={() => void add()}
+              onClick={() => void changeInCart(true)}
               disabled={busy || isStaff}
               aria-busy={busy}
-              aria-label={busy ? 'Adding to cart' : `Add ${sets === 1 ? '1 set' : `${sets} sets`} of ${combo.name} to cart`}
+              aria-label={busy ? 'Adding to cart' : `Add ${combo.name} to cart`}
               title={isStaff ? 'Staff accounts cannot shop. Sign in with a customer account.' : undefined}
             >
               {busy ? <LoaderCircle size={14} className="orders-spinning" aria-hidden="true" /> : <ShoppingBag size={14} aria-hidden="true" />}
-              <span>{busy ? 'Adding' : 'Add'}</span>
+              <span>{busy ? 'Adding…' : 'Add to Cart'}</span>
             </button>
           </div>
         ) : (

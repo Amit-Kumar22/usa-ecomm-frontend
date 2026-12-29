@@ -1,0 +1,65 @@
+/* Homepage sale section: compact sale cards in one row. Colours come from the sale rules in globals.css.
+   Sizes marked !important replace the storefront-wide 12px rule there. */
+.home-sale-stage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.home-sale-stage[data-count="1"] { grid-template-columns: minmax(0, 1fr); }
+.home-sale-stage[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.home-sale-stage[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.home-sale-cell { display: grid; min-width: 0; container: home-sale / inline-size; }
+
+/* Sale cards: image on top, details below */
+.storefront-theme .home-page .home-sales-section .sale-card { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(104px, 1fr) auto auto; border-radius: 14px; }
+.home-page .home-sales-section .sale-card .sale-card-media { grid-row: auto; min-height: 0; aspect-ratio: auto; }
+.home-page .home-sales-section .sale-card .sale-card-info { align-self: auto; gap: 2px; padding: 9px 13px 0; }
+.home-page .home-sales-section .sale-card .sale-card-action { align-items: stretch; align-self: auto; gap: 7px; padding: 6px 13px 12px; }
+.storefront-theme .home-page .home-sales-section .sale-card h3 { font-size: 16px; }
+.storefront-theme .home-page .home-sales-section .sale-card.is-featured h3 { font-size: 18px; }
+.home-page .home-sales-section .sale-card-desc { font-size: 12.5px; }
+.storefront-theme .home-page .home-sales-section .sale-badge { padding: 1px 9px; font-size: 11px !important; }
+.storefront-theme .home-page .home-sales-section .sale-card .sale-off.is-big { font-size: 24px !important; }
+.home-page .home-sales-section .sale-card .sale-countdown { flex-flow: row nowrap; align-items: center; justify-content: space-between; gap: 8px; }
+.home-page .home-sales-section .sale-card .sale-countdown > :first-child { white-space: nowrap; }
+.home-page .home-sales-section .sale-card .sale-countdown-boxes > span { min-width: 38px; padding: 3px 4px; }
+@container home-sale (max-width: 270px) {
+  .home-page .home-sales-section .sale-card .sale-countdown-boxes { gap: 4px; }
+  .home-page .home-sales-section .sale-card .sale-countdown-boxes > span { min-width: 34px; }
+}
+.storefront-theme .home-page .home-sales-section .sale-card .sale-countdown-boxes b { font-size: 15px !important; }
+.storefront-theme .home-page .home-sales-section .sale-card .sale-countdown-boxes small { font-size: 10px !important; }
+.home-page .home-sales-section .sale-card .sale-cta { min-height: 34px; }
+.home-page .home-sales-section .sale-dates { min-width: 0; text-wrap: balance; }
+.storefront-theme .home-page .home-sales-section .sale-dates > span { font-size: 11.5px !important; }
+
+/* Half the row (two sales): image left, details and button right */
+@container home-sale (min-width: 460px) {
+  .storefront-theme .home-page .home-sales-section .sale-card { grid-template-columns: 40% minmax(0, 1fr); grid-template-rows: 1fr auto; }
+  .home-page .home-sales-section .sale-card .sale-card-media { grid-row: 1 / -1; }
+  .home-page .home-sales-section .sale-card .sale-card-info { align-self: center; padding: 14px 18px 0; }
+  .home-page .home-sales-section .sale-card .sale-card-action { padding: 8px 18px 14px; }
+}
+/* The whole row (one sale): countdown and button in a third column */
+@container home-sale (min-width: 720px) {
+  .storefront-theme .home-page .home-sales-section .sale-card { grid-template-columns: 30% minmax(0, 1fr) auto; grid-template-rows: minmax(170px, auto); }
+  .home-page .home-sales-section .sale-card .sale-card-media { grid-row: auto; }
+  .home-page .home-sales-section .sale-card .sale-card-info { padding: 14px 24px; }
+  .home-page .home-sales-section .sale-card .sale-card-action { align-self: center; min-width: 280px; padding: 14px 24px 14px 0; }
+}
+
+@media (max-width: 1099px) {
+  .home-sale-stage { gap: 12px; }
+  .home-sale-stage[data-count="3"], .home-sale-stage[data-count="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home-sale-stage[data-count="3"] > :first-child { grid-column: 1 / -1; }
+}
+
+/* Phones: small image beside the details, countdown and button in a row below */
+@media (max-width: 759px) {
+  .home-sale-stage[data-count] { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .storefront-theme .home-page .home-sales-section .sale-card { grid-template-columns: 36% minmax(0, 1fr); grid-template-rows: auto auto; }
+  .home-page .home-sales-section .sale-card .sale-card-media { grid-row: 1; min-height: 128px; }
+  .home-page .home-sales-section .sale-card .sale-card-info { align-self: center; padding: 10px 12px; }
+  .home-page .home-sales-section .sale-card .sale-card-action { display: grid; grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; padding: 9px 12px 10px; border-top: 1px solid rgba(77, 156, 114, .25); }
+  .home-page .home-sales-section .sale-card .sale-countdown { justify-content: flex-start; }
+  .home-page .home-sales-section .sale-card .sale-countdown-boxes { gap: 4px; }
+  .home-page .home-sales-section .sale-card .sale-countdown-boxes > span { min-width: 34px; }
+  .home-page .home-sales-section .sale-card .sale-cta { grid-row: 1; grid-column: 2; min-height: 38px; padding: 0 12px; }
+  .home-page .home-sales-section .sale-card .sale-card-action > .sale-dates { grid-column: 1 / -1; }
+}

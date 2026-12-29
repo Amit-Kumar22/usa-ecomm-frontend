@@ -14,6 +14,7 @@ import {
 } from '../../lib/combos';
 import { errorMessage, errorStatus } from '../../lib/issues';
 import type { Combo } from '../../types/combo.types';
+import './combo-detail.css';
 
 type State =
   | { status: 'loading' }
@@ -126,7 +127,7 @@ export default function ComboDetailClient({ slug, initialCombo, initialGone = fa
             <div className="cmb-detail-main-image">
               {mainImage ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={mainImage} alt={combo.name} />
+                <img src={mainImage} alt={combo.name} className={mainImage === combo.imageUrl ? undefined : 'is-whole'} />
               ) : (
                 <span className="cmb-card-empty"><Gift size={40} aria-hidden="true" /></span>
               )}
@@ -165,6 +166,7 @@ export default function ComboDetailClient({ slug, initialCombo, initialGone = fa
               {hasMoney(combo.comboPrice) && <b>{format(combo.comboPrice)}</b>}
               {compareAt && <del>{format(compareAt)}</del>}
               <small>per set</small>
+              {hasMoney(combo.saving) && <span className="cmb-detail-save">Save {format(combo.saving)}</span>}
             </div>
             <dl className="cmb-detail-facts">
               {hasMoney(combo.regularPrice) && <div><dt>Regular price</dt><dd>{format(combo.regularPrice)}</dd></div>}
@@ -201,22 +203,22 @@ export default function ComboDetailClient({ slug, initialCombo, initialGone = fa
                       {item.imageUrl
                         // eslint-disable-next-line @next/next/no-img-element
                         ? <img src={item.imageUrl} alt={name} loading="lazy" />
-                        : <span><Package size={18} aria-hidden="true" /></span>}
+                        : <Package size={26} aria-hidden="true" />}
+                      <span className="cmb-item-qty" aria-label={`Quantity ${item.quantity}`}>× {item.quantity}</span>
                     </div>
                     <div className="cmb-item-main">
-                      <h3>{href ? <Link href={href}>{name}</Link> : name}</h3>
+                      <h3 title={name}>{href ? <Link href={href}>{name}</Link> : name}</h3>
                       {item.variantName && <span className="cmb-item-variant">{item.variantName}</span>}
+                      <div className="cmb-item-price">
+                        {hasMoney(item.unitPrice) && <b>{format(item.unitPrice)}<small> each</small></b>}
+                        {discounted && <del>{format(item.regularUnitPrice as NonNullable<typeof item.regularUnitPrice>)}</del>}
+                      </div>
+                      {(item.quantity ?? 1) > 1 && lineTotal && <small className="cmb-item-line">{format(lineTotal)} for {item.quantity}</small>}
                       <span className={`cmb-item-stock ${item.available === false ? 'is-out' : 'is-in'}`}>
                         {item.available === false
                           ? <><XCircle size={13} aria-hidden="true" /> Out of stock</>
                           : <><CheckCircle2 size={13} aria-hidden="true" /> In stock</>}
                       </span>
-                    </div>
-                    <div className="cmb-item-qty">× {item.quantity}</div>
-                    <div className="cmb-item-price">
-                      {hasMoney(item.unitPrice) && <b>{format(item.unitPrice)}<small> each</small></b>}
-                      {discounted && <del>{format(item.regularUnitPrice as NonNullable<typeof item.regularUnitPrice>)}</del>}
-                      {(item.quantity ?? 1) > 1 && lineTotal && <small className="cmb-item-line">{format(lineTotal)} for {item.quantity}</small>}
                     </div>
                   </li>
                 );

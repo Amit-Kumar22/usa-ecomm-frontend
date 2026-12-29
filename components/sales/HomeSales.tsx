@@ -6,12 +6,14 @@ import { ArrowRight } from 'lucide-react';
 import SaleCard, { SaleBadge, SaleCardSkeleton } from './SaleCard';
 import { salePhase } from '../../lib/sales';
 import type { Sale } from '../../types/sale.types';
+import './home-sales.css';
 
 const MORE_SHOWN = 3;
 
 /**
- * Homepage sales: the running sale that ends first as a wide banner, then other running and upcoming
- * sales as cards. Renders nothing when there are no sales or they could not be loaded.
+ * Homepage sales as compact cards in one row: running sales first (the one ending soonest leads), then
+ * upcoming ones. Each card opens the sale's page, which lists its products. Renders nothing when there are
+ * no sales or they could not be loaded.
  */
 export default function HomeSales({ sales, loading }: { sales: Sale[]; loading: boolean }) {
   const running = sales
@@ -20,6 +22,7 @@ export default function HomeSales({ sales, loading }: { sales: Sale[]; loading: 
   const upcoming = sales.filter((s) => salePhase(s) === 'upcoming');
   const [featured, ...others] = [...running, ...upcoming];
   const shown = Boolean(featured) || loading;
+  const more = others.slice(0, MORE_SHOWN);
 
   // Plays the entrance once, when the section first scrolls into view.
   const ref = useRef<HTMLElement | null>(null);
@@ -45,12 +48,10 @@ export default function HomeSales({ sales, loading }: { sales: Sale[]; loading: 
           </div>
           {featured && <Link className="text-link section-link" href="/sales">View All <ArrowRight size={15} /></Link>}
         </div>
-        {featured ? <SaleCard sale={featured} featured /> : <SaleCardSkeleton featured />}
-        {others.length > 0 && (
-          <div className="sales-grid">
-            {others.slice(0, MORE_SHOWN).map((s) => <SaleCard key={s.saleId || s.slug} sale={s} />)}
-          </div>
-        )}
+        <div className="home-sale-stage" data-count={1 + more.length}>
+          <div className="home-sale-cell">{featured ? <SaleCard sale={featured} featured /> : <SaleCardSkeleton featured />}</div>
+          {more.map((s) => <div key={s.saleId || s.slug} className="home-sale-cell"><SaleCard sale={s} /></div>)}
+        </div>
       </div>
     </section>
   );

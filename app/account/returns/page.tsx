@@ -8,7 +8,7 @@ import { useCurrency } from '../../../context/CurrencyContext';
 import { returnService } from '../../../services/return.service';
 import { useReturnPolicy } from '../../../hooks/use-return-policy';
 import { errorStatus } from '../../../lib/issues';
-import { findOrderItem, loadReturnOrder, type ReturnOrderInfo } from '../../../lib/return-orders';
+import { loadReturnOrder, returnLineName, returnLineProduct, type ReturnOrderInfo } from '../../../lib/return-orders';
 import {
   formatReturnDate,
   hasAmount,
@@ -117,9 +117,10 @@ export default function MyReturnsPage() {
             {returns.map((record) => {
               const status = returnStatusInfo(record.status);
               const info = record.orderId ? orders[record.orderId] : undefined;
-              const lines = (record.items ?? []).map((line) => ({ line, item: findOrderItem(info, line.variantId) }));
-              const first = lines[0]?.item;
-              const image = first?.productId ? info?.images[first.productId] : undefined;
+              const lines = (record.items ?? []).map((line) => ({ line, product: returnLineProduct(line, info?.items) }));
+              const first = lines[0]?.product;
+              const image = first?.imageUrl || (first?.productId ? info?.images[first.productId] : undefined);
+              const loadingProducts = info === undefined && Boolean(record.orderId);
               const units = lines.reduce((sum, l) => sum + (Number(l.line.quantity) || 0), 0);
               const href = `/account/returns/${encodeURIComponent(record.returnId)}`;
               const refund = hasAmount(record.refunded) ? record.refunded : null;
@@ -137,7 +138,7 @@ export default function MyReturnsPage() {
                       <span className="returns-card-products">
                         {lines.length === 0
                           ? 'Items'
-                          : lines.map(({ line, item }) => `${item?.productName || 'Item'}${item?.variantName ? ` (${item.variantName})` : ''} × ${line.quantity ?? '—'}`).join(', ')}
+                          : lines.map(({ line, product }) => `${returnLineName(product, loadingProducts)}${product.variant ? ` (${product.variant})` : ''} × ${line.quantity ?? '—'}`).join(', ')}
                       </span>
                       <span className="returns-card-meta">
                         {record.orderNumber && <span>Order {record.orderNumber}</span>}

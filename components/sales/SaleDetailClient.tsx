@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import OpenAtTop from '../common/OpenAtTop';
 import StoreHeader from '../layout/StoreHeader';
 import ProductCard from '../catalog/ProductCard';
 import { ProductSkeleton } from '../catalog/ProductGrid';
@@ -14,6 +15,7 @@ import { resolveSaleProducts } from '../../lib/sale-products';
 import { isNewYearSale, percentOffLabel, saleCountLabel, salePhase } from '../../lib/sales';
 import type { ProductSummary } from '../../types/product.types';
 import type { Sale } from '../../types/sale.types';
+import './sale-detail.css';
 
 const BATCH = 12;
 
@@ -58,6 +60,7 @@ export default function SaleDetailClient({ initialSale }: { initialSale: Sale })
 
   return (
     <main className="sales-page sale-detail-page">
+      <OpenAtTop />
       <StoreHeader showSubNav />
       <nav className="wrap catalog-breadcrumbs" aria-label="Breadcrumb">
         <Link href="/">Home</Link>
@@ -68,7 +71,7 @@ export default function SaleDetailClient({ initialSale }: { initialSale: Sale })
       </nav>
 
       <section className="wrap sales-page-body">
-        {!gone && !upcoming && <SaleCelebration saleId={sale.saleId || sale.slug} newYear={newYear} />}
+        {!gone && <SaleCelebration saleId={sale.saleId || sale.slug} newYear={newYear} soft={upcoming} />}
         <header className={`sale-hero is-${gone ? 'ended' : phase}${sale.bannerUrl ? ' has-banner' : ''}${newYear && !gone ? ' is-new-year' : ''}`}>
           {sale.bannerUrl && <div className="sale-hero-banner"><SaleBanner src={sale.bannerUrl} alt={sale.name} /></div>}
           <div className="sale-hero-text">
