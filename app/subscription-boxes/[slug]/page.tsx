@@ -18,10 +18,10 @@ const loadPlan = cache(async (slug: string): Promise<SubscriptionPlan | null> =>
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const plan = await loadPlan(params.slug).catch(() => null);
-  if (!plan) return { title: 'Subscription Box | Bihar Basket' };
+  if (!plan) return { title: 'Subscription Box | SanskarVirasat' };
   return {
-    title: `${plan.name} | Bihar Basket`,
-    description: plan.description || `${plan.name}: a subscription box from Bihar Basket.`,
+    title: `${plan.name} | SanskarVirasat`,
+    description: plan.description || `${plan.name}: a subscription box from SanskarVirasat.`,
     openGraph: plan.imageUrl ? { images: [{ url: plan.imageUrl, alt: plan.name }] } : undefined,
   };
 }

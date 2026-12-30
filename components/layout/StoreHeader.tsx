@@ -66,12 +66,12 @@ function StoreHeaderContent({
       </div>
 
       <div className="topbar wrap">
-        <Link href="/" className="brand" aria-label="Bihar Basket Home">
+        <Link href="/" className="brand" aria-label="SanskarVirasat Home">
           <span className="brand-logo" aria-hidden>
             <img className="brand-logo-image" src="/logo.jpeg" alt="" />
           </span>
           <span className="brand-wordmark">
-            <strong>Bihar Basket</strong>
+            <strong>Sanskar<wbr />Virasat</strong>
             <small>Authentic Flavours of Bihar</small>
           </span>
         </Link>

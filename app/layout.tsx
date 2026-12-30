@@ -9,7 +9,7 @@ import {
 import type { PublicPageSummary, PublicStoreInfo } from '../types/store.types';
 
 export const metadata: Metadata = {
-  title: 'Bihar Basket | Authentic Flavours of Bihar',
+  title: 'SanskarVirasat | Authentic Flavours of Bihar',
   description: 'Premium Bihari foods delivered across the USA.',
 };
 

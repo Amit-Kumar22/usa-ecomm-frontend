@@ -80,7 +80,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
           <AdminHeader onMenuClick={() => setSidebarOpen(true)} />
           <main className="admin-content" id="admin-main-content">{children}</main>
           <footer className="admin-footer">
-            <span>© {new Date().getFullYear()} Bihari Bazaar · {isWarehouseOnly(user?.role) ? 'Warehouse app' : 'Admin panel'}</span>
+            <span>© {new Date().getFullYear()} SanskarVirasat · {isWarehouseOnly(user?.role) ? 'Warehouse app' : 'Admin panel'}</span>
           </footer>
         </div>
       </div>

@@ -5,7 +5,7 @@ import StoreHeader from '../../components/layout/StoreHeader';
 import { CombosListBody } from '../../components/combos/ComboOffers';
 
 export const metadata: Metadata = {
-  title: 'Combo Offers | Bihar Basket',
+  title: 'Combo Offers | SanskarVirasat',
   description: 'Bundles of Bihari favourites at a combo price. Buy together and save.',
 };
 

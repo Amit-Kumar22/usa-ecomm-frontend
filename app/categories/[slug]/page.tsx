@@ -21,9 +21,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   const { tree } = await resolveCategory(params.slug);
   const path = findCategoryPath(tree, params.slug);
   const node = path[path.length - 1];
-  if (!node) return { title: 'Category | Bihar Basket' };
+  if (!node) return { title: 'Category | SanskarVirasat' };
   return pageMetadata({
-    title: `${node.name} | Bihar Basket`,
+    title: `${node.name} | SanskarVirasat`,
     description: metaDescription(node.description, `Shop ${node.name} online and get authentic Bihari flavours delivered across the USA.`),
     path: categoryHref(node.slug),
     image: node.imageUrl,

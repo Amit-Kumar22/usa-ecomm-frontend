@@ -19,9 +19,9 @@ const loadCombo = cache(async (slug: string): Promise<Loaded> => {
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const { combo } = await loadCombo(params.slug);
-  if (!combo) return { title: 'Combo offer | Bihar Basket' };
+  if (!combo) return { title: 'Combo offer | SanskarVirasat' };
   return pageMetadata({
-    title: `${combo.name} | Bihar Basket`,
+    title: `${combo.name} | SanskarVirasat`,
     description: metaDescription(combo.description, `${combo.name}: buy together and save.`),
     path: `/combos/${encodeURIComponent(combo.slug || params.slug)}`,
     image: combo.imageUrl || combo.items?.find((item) => item.imageUrl)?.imageUrl,

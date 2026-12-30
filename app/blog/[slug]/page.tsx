@@ -2,14 +2,15 @@ import type { Metadata } from 'next';
 import { cache, Suspense } from 'react';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { ArrowLeft, CalendarDays, Clock, CookingPot, Timer, UserRound, Users } from 'lucide-react';
-import BlogCard, { BlogCardSkeletons } from '../../../components/blog/BlogCard';
-import BlogImage from '../../../components/blog/BlogImage';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
+import { BlogCardSkeletons, BlogGrid } from '../../../components/blog/BlogCard';
+import BlogPostHeader from '../../../components/blog/BlogPostHeader';
 import MarkdownRenderer from '../../../components/common/MarkdownRenderer';
+import OpenAtTop from '../../../components/common/OpenAtTop';
 import ProductSlider from '../../../components/catalog/ProductSlider';
 import StoreHeader from '../../../components/layout/StoreHeader';
 import JsonLd from '../../../components/seo/JsonLd';
-import { BLOG_PATH, blogListHref, blogPostHref, formatBlogDate, formatMinutes } from '../../../lib/blog';
+import { BLOG_PATH, blogKindInfo, blogPostHref, splitParagraphs } from '../../../lib/blog';
 import { absoluteUrl, metaDescription, pageMetadata, SITE_NAME } from '../../../lib/seo';
 import { publicBlogService } from '../../../services/public/public-blog.service';
 import type { BlogPost } from '../../../types/blog.types';
@@ -44,15 +45,18 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 }
 
 async function MoreToRead({ post }: { post: BlogPost }) {
-  const related = await publicBlogService.related(post, 3);
-  if (related.length === 0) return null;
+  const { posts, sameKind } = await publicBlogService.related(post, 3);
+  if (posts.length === 0) return null;
+  const { plural, href } = blogKindInfo(post.kind);
   return (
     <section className="wrap blog-section blog-related" aria-labelledby="blog-related-title">
       <div className="blog-section-head">
-        <h2 id="blog-related-title">More from our kitchen</h2>
-        <Link className="blog-view-all" href={BLOG_PATH}>View all posts</Link>
+        <h2 id="blog-related-title">{sameKind ? `Related ${plural}` : 'More from our kitchen'}</h2>
+        <Link className="blog-view-all" href={sameKind ? href : BLOG_PATH}>
+          View all{sameKind ? ` ${plural.toLowerCase()}` : ''} <ArrowRight size={14} aria-hidden="true" />
+        </Link>
       </div>
-      <div className="blog-grid is-compact is-three">{related.map((item) => <BlogCard key={item.slug} post={item} variant="compact" />)}</div>
+      <BlogGrid posts={posts} />
     </section>
   );
 }
@@ -61,24 +65,16 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
   const post = await loadPost(params.slug);
   if (!post) notFound();
 
-  const recipe = post.kind === 'RECIPE';
-  const published = formatBlogDate(post.publishedAt);
-  const prep = post.prepMinutes ?? 0;
-  const cook = post.cookMinutes ?? 0;
-  const facts = recipe
-    ? [
-      { label: 'Preparation', value: formatMinutes(prep), Icon: Timer },
-      { label: 'Cooking', value: formatMinutes(cook), Icon: CookingPot },
-      { label: 'Total time', value: formatMinutes(prep + cook), Icon: Clock },
-      { label: 'Servings', value: post.servings ? String(post.servings) : '', Icon: Users },
-    ].filter((fact) => fact.value)
-    : [];
+  const { recipe, plural, href: listHref } = blogKindInfo(post.kind);
   const ingredients = recipe ? (post.ingredients ?? []).filter((item) => item?.trim()) : [];
-  const tags = Array.from(new Set((post.tags ?? []).filter((tag) => tag?.trim())));
   const products = post.products ?? [];
+  const body = splitParagraphs(post.body?.trim() ?? '');
+  // Numbered steps get a heading, unless the post brings its own.
+  const untitledSteps = recipe && /^\d+[.)]\s/m.test(body) && !/^#{1,6}\s/m.test(body);
 
   return (
-    <main className="policy-page blog-page">
+    <main className={`policy-page blog-page blog-post ${recipe ? 'is-recipe' : 'is-story'}`}>
+      <OpenAtTop key={post.slug} />
       <JsonLd json={structuredData(post)} />
       <StoreHeader showSubNav />
       <nav className="wrap catalog-breadcrumbs" aria-label="Breadcrumb">
@@ -86,61 +82,35 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
         <span className="crumb-sep">/</span>
         <Link href={BLOG_PATH}>Blog &amp; Recipes</Link>
         <span className="crumb-sep">/</span>
+        <Link href={listHref}>{plural}</Link>
+        <span className="crumb-sep">/</span>
         <span aria-current="page">{post.title}</span>
       </nav>
 
       <article className={`wrap blog-article${ingredients.length > 0 ? ' has-ingredients' : ''}`}>
-        <header className="blog-head">
-          <span className={`blog-kind${recipe ? ' is-recipe' : ''}`}>{recipe ? 'Recipe' : 'Article'}</span>
-          <h1>{post.title}</h1>
-          {post.excerpt && <p className="blog-excerpt">{post.excerpt}</p>}
-          {(post.authorName || published) && (
-            <div className="blog-meta">
-              {post.authorName && <span><UserRound size={15} aria-hidden="true" /> {post.authorName}</span>}
-              {published && (
-                <span><CalendarDays size={15} aria-hidden="true" /> <time dateTime={post.publishedAt ?? undefined}>{published}</time></span>
-              )}
-            </div>
-          )}
-          {tags.length > 0 && (
-            <ul className="blog-tags" aria-label="Tags">
-              {tags.map((tag) => <li key={tag}><Link href={blogListHref({ tag })}>{tag}</Link></li>)}
-            </ul>
-          )}
-        </header>
+        <Link className="blog-back" href={listHref}><ArrowLeft size={15} aria-hidden="true" /> Back to {plural}</Link>
+        <BlogPostHeader post={post} />
 
-        {post.coverImageUrl && (
-          <div className="blog-cover">
-            <BlogImage src={post.coverImageUrl} alt={post.title} recipe={recipe} priority avoidCrop sizes="(max-width: 920px) 100vw, 880px" />
+        {(ingredients.length > 0 || body) && (
+          <div className="blog-body">
+            {ingredients.length > 0 && (
+              <section className="blog-ingredients" aria-labelledby="blog-ingredients-title">
+                <h2 id="blog-ingredients-title">Ingredients <span>{ingredients.length} {ingredients.length === 1 ? 'item' : 'items'}</span></h2>
+                <ul>
+                  {ingredients.map((item, index) => (
+                    <li key={`${item}-${index}`}><label><input type="checkbox" /><span>{item}</span></label></li>
+                  ))}
+                </ul>
+              </section>
+            )}
+            {body && (
+              <div className="blog-text">
+                {untitledSteps && <h2 className="blog-steps-title">How to make it</h2>}
+                <MarkdownRenderer content={body} />
+              </div>
+            )}
           </div>
         )}
-
-        {facts.length > 0 && (
-          <dl className="blog-facts" aria-label="Recipe information">
-            {facts.map(({ label, value, Icon }) => (
-              <div key={label}>
-                <Icon size={20} strokeWidth={1.7} aria-hidden="true" />
-                <dt>{label}</dt>
-                <dd>{value}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-
-        <div className="blog-body">
-          {ingredients.length > 0 && (
-            <section className="blog-ingredients" aria-labelledby="blog-ingredients-title">
-              <h2 id="blog-ingredients-title">Ingredients</h2>
-              <ul>
-                {ingredients.map((item, index) => (
-                  <li key={`${item}-${index}`}><label><input type="checkbox" /><span>{item}</span></label></li>
-                ))}
-              </ul>
-            </section>
-          )}
-          {post.body?.trim() && <MarkdownRenderer content={post.body} />}
-        </div>
-
       </article>
 
       {products.length > 0 && (
@@ -148,7 +118,7 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
         <div className="wrap product-page blog-products">
           <ProductSlider
             id="blog-products"
-            title={recipe ? 'Shop the Ingredients' : 'Shop from this article'}
+            title={recipe ? 'Shop the Ingredients' : 'Shop from this story'}
             subtitle="Products used in this post, ready to order."
             products={products}
             showDescription
@@ -157,12 +127,12 @@ export default async function BlogPostPage({ params }: { params: { slug: string 
         </div>
       )}
 
-      <Suspense fallback={<div className="wrap blog-section"><BlogCardSkeletons count={3} compact /></div>}>
+      <Suspense fallback={<div className="wrap blog-section"><BlogCardSkeletons count={3} /></div>}>
         <MoreToRead post={post} />
       </Suspense>
 
       <div className="wrap blog-end">
-        <Link className="blog-button" href={BLOG_PATH}><ArrowLeft size={14} aria-hidden="true" /> Back to Blog</Link>
+        <Link className="blog-button" href={listHref}><ArrowLeft size={14} aria-hidden="true" /> Back to {plural}</Link>
       </div>
     </main>
   );

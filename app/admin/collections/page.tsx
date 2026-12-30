@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, RefreshCw } from 'lucide-react';
-import CatalogSwitcher from '../../../components/admin/products/CatalogSwitcher';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminCollectionService } from '../../../services/admin/admin-collection.service';
@@ -145,7 +144,6 @@ function CollectionsInner() {
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <CatalogSwitcher active="collections" />
           <button type="button" className="btn ghost" onClick={loadCollections} disabled={loading}>
             <RefreshCw size={16} className={loading ? 'spin' : undefined} /> Refresh
           </button>

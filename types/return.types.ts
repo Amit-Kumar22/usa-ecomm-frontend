@@ -2,7 +2,7 @@ import type { Money } from './category.types';
 
 /**
  * B8 Returns — customer side (/api/v1/me/returns*, /api/v1/public/returns/policy).
- * Field names follow the OpenAPI document of the Bihari Bazaar API.
+ * Field names follow the OpenAPI document of the SanskarVirasat API.
  */
 
 export type ReturnReason = 'CHANGED_MIND' | 'DOES_NOT_FIT' | 'NOT_AS_DESCRIBED' | 'QUALITY' | 'OTHER';

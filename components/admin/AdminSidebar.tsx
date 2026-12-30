@@ -113,9 +113,9 @@ export default function AdminSidebar({
           className={`admin-brand ${styles.brand}`}
           onClick={() => onClose?.()}
         >
-          <span className={`brand-mark small ${styles.brandMark}`} aria-hidden="true">BB</span>
+          <span className={`brand-mark small ${styles.brandMark}`} aria-hidden="true">SV</span>
           <span className={styles.brandText}>
-            <b>Bihari Bazaar</b>
+            <b>SanskarVirasat</b>
             <small>{isWarehouseOnly(user?.role) ? 'Warehouse app' : 'Admin panel'}</small>
           </span>
         </Link>

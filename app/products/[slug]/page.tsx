@@ -23,7 +23,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       imageAlt: image?.altText || product.name,
     });
   } catch {
-    return { title: 'Product | Bihar Basket' };
+    return { title: 'Product | SanskarVirasat' };
   }
 }
 

@@ -515,7 +515,7 @@ export default function PageEditor({ slug }: PageEditorProps) {
                     maxLength={70}
                     disabled={saving || loadFailed}
                     onChange={(e) => setValues({ ...values, seoTitle: e.target.value })}
-                    placeholder={`${values.title || supportedMeta?.defaultTitle} | Bihar Basket`}
+                    placeholder={`${values.title || supportedMeta?.defaultTitle} | SanskarVirasat`}
                   />
                 </label>
 

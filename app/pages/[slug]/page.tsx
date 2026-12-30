@@ -47,13 +47,13 @@ export async function generateMetadata({ params }: { params: { slug: string } })
     const page = await getCachedPublicPage(params.slug);
     if (!page || page.published !== true) {
       return {
-        title: 'Page Not Found | Bihar Basket',
+        title: 'Page Not Found | SanskarVirasat',
         robots: { index: false, follow: false },
       };
     }
 
     return pageMetadata({
-      title: page.seoTitle?.trim() || `${page.title} | Bihar Basket`,
+      title: page.seoTitle?.trim() || `${page.title} | SanskarVirasat`,
       description: metaDescription(page.seoDescription, page.body),
       path: `/pages/${encodeURIComponent(page.slug || params.slug)}`,
       article: { publishedTime: page.publishedAt, modifiedTime: page.updatedAt },
@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   } catch (error) {
     if (getErrorStatus(error) === 404) {
       return {
-        title: 'Page Not Found | Bihar Basket',
+        title: 'Page Not Found | SanskarVirasat',
         robots: { index: false, follow: false },
       };
     }

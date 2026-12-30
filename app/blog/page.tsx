@@ -21,7 +21,7 @@ const INTRO = 'Traditional Bihari recipes, festival food and the stories behind 
 
 export function generateMetadata({ searchParams }: Props): Metadata {
   const filters = parseBlogFilters(searchParams);
-  const name = filters.kind === 'RECIPE' ? 'Recipes' : filters.kind === 'ARTICLE' ? 'Articles' : 'Blog & Recipes';
+  const name = filters.kind === 'RECIPE' ? 'Recipes' : filters.kind === 'ARTICLE' ? 'Stories' : 'Blog & Recipes';
   const title = [filters.tag ? `${name}: ${filters.tag}` : name, filters.page > 1 ? `Page ${filters.page}` : ''].filter(Boolean).join(' - ');
   return pageMetadata({ title: `${title} | ${SITE_NAME}`, description: INTRO, path: blogListHref(filters) });
 }
@@ -39,7 +39,7 @@ export default function BlogPage({ searchParams }: Props) {
       <div className="wrap blog-list">
         <header className="blog-hero">
           <div>
-            <p className="blog-label">BIHARI BAZAAR JOURNAL</p>
+            <p className="blog-label">SANSKARVIRASAT JOURNAL</p>
             <h1>Explore Stories &amp; Recipes</h1>
             <p>{INTRO}</p>
           </div>

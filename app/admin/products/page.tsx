@@ -2,12 +2,10 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, Loader2, Plus, Upload } from 'lucide-react';
-import CatalogSwitcher from '../../../components/admin/products/CatalogSwitcher';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminProductService } from '../../../services/admin/admin-product.service';
 import { adminCategoryService } from '../../../services/admin/admin-category.service';
-import { adminCollectionService } from '../../../services/admin/admin-collection.service';
 import { adminProductAiDraftService } from '../../../services/admin/admin-product-ai-draft.service';
 import type { AdminCategory } from '../../../types/category.types';
 import type { AdminProductSummary, ProductStatus } from '../../../types/product.types';
@@ -33,10 +31,6 @@ function ProductsInner() {
   const [categories, setCategories] = useState<AdminCategory[]>([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState('');
-  const [catalogCounts, setCatalogCounts] = useState({
-    categories: 0,
-    collections: 0,
-  });
   const [loading, setLoading] = useState(true);
   const [error, setErrorInfo] = useState<AdminErrorInfo | null>(null);
   const [errorProduct, setErrorProduct] = useState<AdminProductSummary | null>(null);
@@ -130,7 +124,6 @@ function ProductsInner() {
       .then((list) => {
         if (!active) return;
         setCategories(list);
-        setCatalogCounts((current) => ({ ...current, categories: list.length }));
       })
       .catch((cause: unknown) => {
         if (!active) return;
@@ -139,15 +132,6 @@ function ProductsInner() {
       })
       .finally(() => {
         if (active) setCategoriesLoading(false);
-      });
-    adminCollectionService
-      .list(accessToken)
-      .catch(() => [])
-      .then((collections) => {
-        setCatalogCounts((current) => ({
-          ...current,
-          collections: Array.isArray(collections) ? collections.length : 0,
-        }));
       });
     return () => {
       active = false;
@@ -331,7 +315,6 @@ function ProductsInner() {
             {exporting ? 'Exporting...' : 'Export'}
           </button>
         </div>
-        <CatalogSwitcher counts={catalogCounts} />
       </div>
 
       <AdminErrorAlert

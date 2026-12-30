@@ -108,7 +108,7 @@ export default function PlanDetailClient({ plan }: { plan: SubscriptionPlan }) {
             <PlanBadges plan={plan} />
           </div>
           <div className="sbx-hero-info">
-            <p className="sbx-eyebrow">Bihari Bazaar Subscription</p>
+            <p className="sbx-eyebrow">SanskarVirasat Subscription</p>
             <h1 id="sbx-plan-title">{plan.name}</h1>
             {plan.description && <p className="sbx-hero-text">{plan.description}</p>}
             {interval && <span className="sbx-frequency"><CalendarClock size={12} aria-hidden="true" /> {interval}</span>}

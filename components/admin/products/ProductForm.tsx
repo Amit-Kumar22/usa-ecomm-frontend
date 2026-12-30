@@ -1916,7 +1916,7 @@ export default function ProductForm({
                         value={form.seoTitle}
                         disabled={isReadOnly}
                         onChange={(e) => setForm({ ...form, seoTitle: e.target.value })}
-                        placeholder="Gaya Thekua - Authentic Bihari Sweet | Bihar Basket"
+                        placeholder="Gaya Thekua - Authentic Bihari Sweet | SanskarVirasat"
                         maxLength={160}
                       />
                       {aiTools('seoTitle')}

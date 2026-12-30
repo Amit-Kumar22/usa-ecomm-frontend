@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { Plus } from 'lucide-react';
-import CatalogSwitcher from '../../../components/admin/products/CatalogSwitcher';
 import AdminLayout from '../../../components/admin/AdminLayout';
 import { useAuth } from '../../../context/AuthContext';
 import { adminCategoryService } from '../../../services/admin/admin-category.service';
@@ -142,7 +141,6 @@ function CategoriesInner() {
           </p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <CatalogSwitcher active="categories" />
           <button
             type="button"
             className="btn primary"

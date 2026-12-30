@@ -5,7 +5,7 @@ import { publicCategoryService } from '../../services/public/public-category.ser
 import type { CategoryNode } from '../../types/category.types';
 
 export const metadata: Metadata = {
-  title: 'Shop by Category | Bihar Basket',
+  title: 'Shop by Category | SanskarVirasat',
   description:
     'Explore authentic Bihari sweets, snacks, sattu, makhana and regional specialities by category.',
 };

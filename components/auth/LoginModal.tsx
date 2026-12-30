@@ -23,7 +23,7 @@ export default function LoginModal() {
       <div className="auth-modal" role="dialog" aria-modal="true" aria-label="Sign in to continue" onClick={(e) => e.stopPropagation()} >
         <button className="auth-modal-close" onClick={closeAuthModal} aria-label="Close"><X size={18} /></button>
         <div className="auth-modal-head">
-          <span className="brand-mark small">BB</span>
+          <span className="brand-mark small">SV</span>
           <h2>Sign in to Continue</h2>
           <p>Create an account or sign in to add products to your cart and enjoy a seamless shopping experience.</p>
         </div>

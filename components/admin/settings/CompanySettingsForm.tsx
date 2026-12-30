@@ -380,7 +380,7 @@ export default function CompanySettingsForm({ onDirtyChange }: CompanySettingsFo
             <CompanyField
               {...fieldProps('legalName')}
               autoComplete="organization"
-              placeholder="e.g. Bihar Basket Foods Pvt Ltd"
+              placeholder="e.g. SanskarVirasat Foods Pvt Ltd"
               help="Registered business name printed on invoices and export papers."
             />
             <CompanyField

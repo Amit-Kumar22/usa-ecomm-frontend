@@ -60,17 +60,24 @@ export const publicBlogService = {
     }
   },
 
-  /** Other posts to read next: ones sharing the post's first tag, then the newest. */
-  async related(post: BlogPost, count = 4): Promise<BlogPostSummary[]> {
+  /**
+   * Other posts of the same kind to read next: ones sharing the post's first tag, then the newest.
+   * While there are none, the newest posts of any kind (`sameKind` is false).
+   */
+  async related(post: BlogPost, count = 4): Promise<{ posts: BlogPostSummary[]; sameKind: boolean }> {
+    const kind = post.kind === 'RECIPE' ? 'RECIPE' : 'ARTICLE';
     const tag = post.tags?.find((value) => value?.trim());
     const posts = (params: PublicBlogParams) => this.list(params).then((res) => res.content, () => []);
     const [sameTag, newest] = await Promise.all([
-      tag ? posts({ tag, size: count + 1 }) : [],
-      posts({ size: count + 1 }),
+      tag ? posts({ kind, tag, size: count + 1 }) : [],
+      posts({ kind, size: count + 1 }),
     ]);
     const seen = new Set([post.slug]);
-    return [...sameTag, ...newest]
+    const unseen = (items: BlogPostSummary[]) => items
       .filter((item) => !seen.has(item.slug) && Boolean(seen.add(item.slug)))
       .slice(0, count);
+    const same = unseen([...sameTag, ...newest]);
+    if (same.length > 0) return { posts: same, sameKind: true };
+    return { posts: unseen(await posts({ size: count + 1 })), sameKind: false };
   },
 };

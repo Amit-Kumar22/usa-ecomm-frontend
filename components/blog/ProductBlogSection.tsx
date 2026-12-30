@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, RotateCw } from 'lucide-react';
-import BlogCard, { BlogCardSkeletons } from './BlogCard';
+import { BlogCardSkeletons, BlogGrid } from './BlogCard';
 import { PRODUCT_BLOG_COUNT } from './product-blog';
 import { blogListHref } from '../../lib/blog';
 import { publicBlogService } from '../../services/public/public-blog.service';
@@ -39,10 +39,8 @@ export default function ProductBlogSection({ slug, initial }: { slug: string; in
           <Link className="blog-view-all" href={blogListHref({ product: slug })}>View all <ArrowRight size={14} aria-hidden="true" /></Link>
         )}
       </div>
-      {loading ? <BlogCardSkeletons count={PRODUCT_BLOG_COUNT} compact /> : data ? (
-        <div className="blog-grid is-compact">
-          {data.content.map((post) => <BlogCard key={post.slug} post={post} variant="compact" />)}
-        </div>
+      {loading ? <BlogCardSkeletons count={PRODUCT_BLOG_COUNT} columns={4} /> : data ? (
+        <BlogGrid posts={data.content} columns={4} />
       ) : (
         <div className="blog-inline-error" role="alert">
           <span>We couldn&apos;t load the recipes right now.</span>
@@ -57,7 +55,7 @@ export function ProductBlogSkeleton() {
   return (
     <section className="wrap blog-section product-blog" aria-hidden="true">
       <div className="skeleton blog-line" style={{ width: 240, height: 24, marginBottom: 14 }} />
-      <BlogCardSkeletons count={PRODUCT_BLOG_COUNT} compact />
+      <BlogCardSkeletons count={PRODUCT_BLOG_COUNT} columns={4} />
     </section>
   );
 }

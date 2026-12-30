@@ -121,9 +121,9 @@ export default function StoreFooter({
       <div className="site-footer-inner">
         <div className="site-footer-main">
           <div className="site-footer-brand">
-            <Link href="/" className="site-footer-logo" aria-label="Bihar Basket home">
+            <Link href="/" className="site-footer-logo" aria-label="SanskarVirasat home">
               <img src="/logo.jpeg" alt="" />
-              <strong>Bihari Bazaar</strong>
+              <strong>SanskarVirasat</strong>
             </Link>
             <p>
               Traditional food from Bihar, made by local kitchens and women&apos;s self-help groups.
@@ -229,7 +229,7 @@ export default function StoreFooter({
         </div>
 
         <div className="site-footer-bottom">
-          <span>© {new Date().getFullYear()} Bihari Bazaar. All rights reserved.</span>
+          <span>© {new Date().getFullYear()} SanskarVirasat. All rights reserved.</span>
           <span>
             {currency ? `Prices in ${displayCurrency} · ` : ''}
             Ships to all 50 US states

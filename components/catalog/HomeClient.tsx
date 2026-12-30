@@ -290,7 +290,7 @@ export default function HomeClient() {
             {promoCards.length === 0 && collections.length === 0 && (
               <Link className="promo-collection-card promo-collection-card-empty" href="/shop">
                 <div className="promo-collection-copy">
-                  <span className="promo-collection-tag">Bihar Basket</span>
+                  <span className="promo-collection-tag">SanskarVirasat</span>
                   <h3>Discover our range</h3>
                   <p>Authentic sweets, snacks and pickles made in Bihar.</p>
                   <span className="promo-collection-cta">Shop all <ArrowRight size={13} /></span>

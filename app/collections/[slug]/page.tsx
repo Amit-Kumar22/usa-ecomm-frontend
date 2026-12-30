@@ -34,10 +34,10 @@ async function resolveCollection(slug: string): Promise<ResolvedCollection> {
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const { collection, exists } = await resolveCollection(params.slug);
-  if (!exists) return { title: 'Collection | Bihar Basket' };
+  if (!exists) return { title: 'Collection | SanskarVirasat' };
   const name = collection?.name || humanizeSlug(params.slug);
   return pageMetadata({
-    title: `${name} | Bihar Basket`,
+    title: `${name} | SanskarVirasat`,
     description: metaDescription(collection?.description, `Shop the ${name} collection of authentic Bihari foods.`),
     path: collectionHref(collection?.slug || params.slug),
     image: collection?.imageUrl,

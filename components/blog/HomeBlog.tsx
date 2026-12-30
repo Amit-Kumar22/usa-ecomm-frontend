@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { RotateCw } from 'lucide-react';
 import HomeSectionHead from '../catalog/HomeSectionHead';
-import BlogCard, { BlogCardSkeletons } from './BlogCard';
+import { BlogCardSkeletons, BlogGrid } from './BlogCard';
 import { BLOG_PATH } from '../../lib/blog';
 import { publicBlogService } from '../../services/public/public-blog.service';
 import type { BlogPostSummary } from '../../types/blog.types';
@@ -36,19 +36,12 @@ export default function HomeBlog() {
           href={BLOG_PATH}
           linkLabel="View All Blogs"
         />
-        {posts?.length === 1 ? (
-          // One small card would leave the row empty.
-          <BlogCard post={posts[0]} variant="lead" />
-        ) : posts ? (
-          <div className="blog-grid is-compact" data-count={posts.length}>
-            {posts.map((post) => <BlogCard key={post.slug} post={post} variant="compact" />)}
-          </div>
-        ) : failed ? (
+        {posts ? <BlogGrid posts={posts} columns={4} /> : failed ? (
           <div className="blog-inline-error" role="alert">
             <span>We couldn&apos;t load the latest posts right now.</span>
             <button type="button" onClick={load}><RotateCw size={14} aria-hidden="true" /> Try again</button>
           </div>
-        ) : <BlogCardSkeletons count={SHOWN} compact />}
+        ) : <BlogCardSkeletons count={SHOWN} columns={4} />}
       </div>
     </section>
   );

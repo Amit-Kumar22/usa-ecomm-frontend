@@ -40,6 +40,13 @@ export function blogListHref({ kind, tag, product, page = 1 }: Partial<BlogFilte
   return text ? `${BLOG_PATH}?${text}` : BLOG_PATH;
 }
 
+/** What visitors see for each kind of post, and the list a post goes back to. */
+export function blogKindInfo(kind?: string | null) {
+  return kind === 'RECIPE'
+    ? { recipe: true, label: 'Recipe', plural: 'Recipes', href: blogListHref({ kind: 'RECIPE' }) }
+    : { recipe: false, label: 'Story', plural: 'Stories', href: blogListHref({ kind: 'ARTICLE' }) };
+}
+
 export const blogPostHref = (slug: string) => `${BLOG_PATH}/${encodeURIComponent(slug)}`;
 
 export function formatBlogDate(iso?: string | null): string {
@@ -47,6 +54,30 @@ export function formatBlogDate(iso?: string | null): string {
   return date && !Number.isNaN(date.getTime())
     ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
     : '';
+}
+
+/** "3 min read", from the words in the post; empty for a post without text. */
+export function readingTime(body?: string | null): string {
+  const words = body?.trim() ? body.trim().split(/\s+/).length : 0;
+  return words ? `${Math.max(1, Math.round(words / 200))} min read` : '';
+}
+
+/** Plain text: not a heading, list, quote, table, picture, HTML, rule or indented line. */
+const isProse = (line: string) => /^[^\s#>|<!\-*+=`~\d]|^\*\*|^\d+(?![.)\d])/.test(line);
+
+/**
+ * Posts are often typed with one line break between paragraphs, which Markdown joins into one block.
+ * A line that ends a sentence and is followed by another line of plain text becomes its own paragraph.
+ */
+export function splitParagraphs(body: string): string {
+  const lines = body.replace(/\r\n?/g, '\n').split('\n');
+  let code = false;
+  return lines.map((line, index) => {
+    if (/^\s*(```|~~~)/.test(line)) code = !code;
+    const next = lines[index + 1];
+    const ends = !code && isProse(line) && /[.!?:]["'”’)*_]*$/.test(line) && next !== undefined && isProse(next);
+    return ends ? `${line}\n` : line;
+  }).join('\n');
 }
 
 /** "1 hr 20 min"; empty when there is no time to show. */

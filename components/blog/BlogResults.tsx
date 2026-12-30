@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import BlogCard from './BlogCard';
+import BlogCard, { BlogGrid } from './BlogCard';
 import BlogRetry from './BlogRetry';
 import { blogListHref, BLOG_PAGE_SIZE, type BlogFilters } from '../../lib/blog';
 import { publicBlogService } from '../../services/public/public-blog.service';
@@ -64,15 +64,12 @@ export default async function BlogResults({ filters }: { filters: BlogFilters })
     );
   }
 
-  const [lead, ...rest] = content;
+  // The wide card only leads when a full row follows it; a short list is one row of equal cards.
+  const lead = content.length > 3 ? content[0] : null;
   return (
     <>
-      <BlogCard post={lead} variant="lead" headingLevel="h2" />
-      {rest.length > 0 && (
-        <div className="blog-grid">
-          {rest.map((post) => <BlogCard key={post.slug} post={post} headingLevel="h2" />)}
-        </div>
-      )}
+      {lead && <BlogCard post={lead} variant="lead" headingLevel="h2" />}
+      <BlogGrid posts={lead ? content.slice(1) : content} headingLevel="h2" />
       <Pagination filters={filters} total={totalPages} />
     </>
   );

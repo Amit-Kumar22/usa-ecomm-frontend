@@ -10,8 +10,8 @@ interface BlogImageProps {
   sizes: string;
   recipe?: boolean;
   priority?: boolean;
-  /** Show the whole picture when filling the frame would cut away more than about a quarter of it. */
-  avoidCrop?: boolean;
+  /** Show the whole picture when filling the frame would leave less than this share of it visible (true: 0.72). */
+  avoidCrop?: boolean | number;
 }
 
 /**
@@ -44,7 +44,7 @@ export default function BlogImage({ src, alt, sizes, recipe = false, priority = 
       onLoad={avoidCrop ? ({ currentTarget: image }) => {
         const picture = image.naturalWidth / image.naturalHeight;
         const frame = image.clientWidth / image.clientHeight;
-        setWhole(Math.min(picture / frame, frame / picture) < 0.72);
+        setWhole(Math.min(picture / frame, frame / picture) < (avoidCrop === true ? 0.72 : avoidCrop));
       } : undefined}
       onError={() => (direct ? setFailed(url) : setDirect(true))}
     />

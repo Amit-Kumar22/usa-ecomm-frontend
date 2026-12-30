@@ -88,7 +88,7 @@ export default function CartPage() {
         <main className="wrap cart-empty-page">
           <div className="empty-state cart-empty-state">
             <span className="cart-empty-icon"><ShoppingBag size={26} /></span>
-            <p className="eyebrow">YOUR BIHAR BASKET</p>
+            <p className="eyebrow">YOUR SANSKARVIRASAT</p>
             <h1>Your cart is taking a little break</h1>
             <p>Browse our authentic Bihari collection and add something delicious.</p>
             <Link className="btn primary" href="/shop">Explore the shop</Link>

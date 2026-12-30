@@ -17,9 +17,9 @@ const loadSale = cache(async (slug: string): Promise<Sale | null> => {
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
   const sale = await loadSale(params.slug).catch(() => null);
-  if (!sale) return { title: 'Sale | Bihar Basket' };
+  if (!sale) return { title: 'Sale | SanskarVirasat' };
   return {
-    title: `${sale.name} | Bihar Basket`,
+    title: `${sale.name} | SanskarVirasat`,
     description: sale.description || `${sale.name}: limited-time prices on Bihari favourites.`,
     openGraph: sale.bannerUrl ? { images: [{ url: sale.bannerUrl, alt: sale.name }] } : undefined,
   };

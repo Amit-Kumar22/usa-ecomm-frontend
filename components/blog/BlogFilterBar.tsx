@@ -6,7 +6,7 @@ import { publicBlogService } from '../../services/public/public-blog.service';
 const KINDS = [
   { value: undefined, label: 'All' },
   { value: 'RECIPE', label: 'Recipes' },
-  { value: 'ARTICLE', label: 'Articles' },
+  { value: 'ARTICLE', label: 'Stories' },
 ] as const;
 
 /** Every filter is a link that keeps the others and goes back to the first page. */

@@ -24,10 +24,10 @@ export default function AuthShell({ active, title, heading, description, note, c
   return (
     <main className={styles.page}>
       <section className={styles.promo}>
-        <Link href="/" className={styles.brand} aria-label="Bihari Bazaar home">
+        <Link href="/" className={styles.brand} aria-label="SanskarVirasat home">
           <img src="/logo.jpeg" alt="" />
           <span>
-            <strong>Bihari Bazaar</strong>
+            <strong>SanskarVirasat</strong>
             <small lang="hi">माँ के हाथ का स्वाद</small>
           </span>
         </Link>

@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 
-export const SITE_NAME = 'Bihar Basket';
+export const SITE_NAME = 'SanskarVirasat';
 
 const DESCRIPTION_MAX = 160;
 

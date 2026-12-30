@@ -3,7 +3,7 @@ import { Suspense } from 'react';
 import CatalogListing from '../../components/catalog/CatalogListing';
 
 export const metadata: Metadata = {
-  title: 'Shop All Products | Bihar Basket',
+  title: 'Shop All Products | SanskarVirasat',
   description:
     'Browse authentic Bihari sweets, snacks, sattu, makhana and regional specialities delivered across the USA.',
 };

@@ -3,7 +3,7 @@ import SetNewPassword from '../../components/auth/SetNewPassword';
 
 // The address holds a one-time token: keep it out of search engines and Referer headers.
 export const metadata: Metadata = {
-  title: 'Set New Password | Bihar Basket',
+  title: 'Set New Password | SanskarVirasat',
   robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };
